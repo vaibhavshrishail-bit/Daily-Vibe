@@ -62,14 +62,15 @@ const { open } = require('./lib');
   // ---- summary and share
   const share = await page.locator('#share-text').inputValue(); console.log('--- share text ---\n' + share + '\n------------------');
   ok(/of a possible 1,000/.test(await T.text()) && parseInt(await page.locator('.total').innerText()) === 0, 'blown wager leaves zero');
-  ok(!/Cairo|Kailash|Everest|Afghan|China|Wakhan|メトロ|katakana|Tokyo|31\.6|narrower|Nile/i.test(share), 'share text carries no answers'); ok(/wagered/.test(share) && /hint/.test(share) && /km/.test(share) && /№ 1/.test(share), 'share text shows hints, closeness and the wager');
+  ok(!/Cairo|Kailash|Everest|Afghan|China|Wakhan|メトロ|katakana|Tokyo|31\.6|narrower|Nile/i.test(share), 'share text carries no answers'); ok(share.split('\n').length <= 4 && /^Daily Vibe № 1: [\d,]+ pts\n[□◧■]( [□◧■]){4} [◆◇]/.test(share), 'share text is short: the day, the score and a square per round');
   await T.shot('d18-summary'); await T.reload(); ok(/of a possible 1,000/.test(await T.text()), 'refresh keeps the finished result');
-  await page.locator('#dock .btn, #view .btn').filter({ hasText: 'Copy result' }).click(); await page.waitForTimeout(300); ok(await page.locator('.toast').count() === 1, 'copy gives feedback: ' + (await page.locator('.toast').innerText().catch(() => '')));
+  await page.locator('#dock .btn, #view .btn').filter({ hasText: 'Copy as text' }).click(); await page.waitForTimeout(300); ok(await page.locator('.toast').count() === 1, 'copy gives feedback: ' + (await page.locator('.toast').innerText().catch(() => '')));
   // ---- map room and free play
   await page.locator('#home').click(); await page.waitForTimeout(300); ok(/Map room/.test(await T.text()) && /Finished with 0 points/.test(await T.text()) && /Field log/.test(await T.text()), 'map room shows the finished daily and the log'); await T.shot('d19-home');
   await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); ok(/Free play/.test(await T.text()), 'free play opens straight into a round'); const fid = (await T.state()).free.id;
   await T.reload(); ok((await T.state()).free.id === fid && /Free play/.test(await T.text()), 'refresh keeps the same free-play round');
   // next day: a new run, nothing lost for the gap
-  await page.clock.setFixedTime(new Date(2026, 11, 8, 9, 0, 0)); await T.reload(); ok(/Daily № 4, round 1 of 5/.test(await T.text()), 'three days later opens Daily № 4 with no penalty');
+  await page.clock.setFixedTime(new Date(2026, 11, 8, 9, 0, 0)); await T.reload(); ok(/Daily № 4/.test(await T.text()) && /Today’s run/.test(await T.text()) && /Start the clock/.test(await page.locator('#dock').innerText()), 'three days later opens Daily № 4 with no penalty, waiting at its start screen');
+  await T.dock(); ok(/Daily № 4, round 1 of 5/.test(await T.text()), 'and starts on round 1');
   const f = await T.done(); console.log(f ? `${f} FAILED` : 'DAILY RUN: ALL CHECKS PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

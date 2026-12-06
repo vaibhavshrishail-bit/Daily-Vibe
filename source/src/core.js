@@ -10,7 +10,7 @@ export function el(html) { const t = document.createElement('template'); t.inner
 
 /* ---------------------------------------------------------------- storage (one viewer, one browser) */
 const KEY = 'dailyvibe.v1', OLD_KEY = 'oxbow.v1'; // the game was called Oxbow until 7 December 2026; saves carry over
-const blank = () => ({ v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [], exp: [], hist: [], sky: [], life: [], arts: [] }, daily: {}, free: null, view: null, day: null, run: null, best: { streak: 0 }, name: '', dev: '', out: [], sent: {} });
+const blank = () => ({ v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [], exp: [], hist: [], sky: [], life: [], arts: [] }, daily: {}, free: null, view: null, day: null, run: null, best: { streak: 0 }, name: '', dev: '', out: [], sent: {}, asked: [] });
 let mem = null;
 export const store = {
   get data() {
@@ -94,10 +94,25 @@ export const dailyPlan = SCHED.plan;
 export const findFinal = id => B.finals.find(f => f.id === id) || (B.themes.find(t => t.final.id === id) || {}).final;
 
 /* ---------------------------------------------------------------- scoring */
+// Speed bonus for the daily run: [seconds, points, name], fastest first. It starts with a set daily number so no day's board mixes two rules.
+export const SPEED = [[3, 50, 'Lightning solve'], [10, 30, 'Sprint solve'], [30, 10, 'Normal solve']];
+export const SPEED_FROM = 3;
+export const speedTier = ms => SPEED.find(t => ms <= t[0] * 1000) || [Infinity, 0, 'Slowww solve'];
 export const HINT_COST = 20;
 export const cap = hints => 100 - HINT_COST * hints;
 // distance in km to a fraction of full credit: full inside `full`, then an exponential fall-off
 export const pinPct = (km, a) => km <= a.full ? 1 : Math.exp(-(km - a.full) / a.scale);
+// shortest distance in km from a point to a drawn line (a river), measured on a flat sheet centred on the point: good to about 1% within a few hundred km
+export function kmToLine(p, geom) {
+  const lines = geom.type === 'LineString' ? [geom.coordinates] : geom.type === 'MultiLineString' ? geom.coordinates : [], c = Math.cos(p[1] * Math.PI / 180), wrap = d => ((d + 540) % 360) - 180;
+  const xy = q => [wrap(q[0] - p[0]) * c, q[1] - p[1]]; let best = Infinity;
+  for (const line of lines) for (let i = 0; i < line.length; i++) {
+    const a = xy(line[i]), b = i + 1 < line.length ? xy(line[i + 1]) : a, dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / L)) : 0, d = Math.hypot(a[0] + t * dx, a[1] + t * dy);
+    if (d < best) best = d;
+  }
+  return best * Math.PI / 180 * KM;
+}
 export const linePct = (err, a) => err <= a.full ? 1 : Math.pow(Math.max(0, 1 - (err - a.full) / (a.zero - a.full)), 1.5);
 export function estPct(r, guess) {
   const ans = r.answer();

@@ -165,7 +165,7 @@ module.exports = async function buildGeo() {
       prompt: 'This river rises just 240 km from the ocean, then runs the other way for most of its 4,180 km. Pin the place where it finally reaches the sea.',
       hints: ['Coastline added to the plate.', 'The top of its arc is at Timbuktu, on the edge of the Sahara.'],
       views: [{ svg: trace(fr, 'Niger') }, { svg: mapped(fr, 'Niger') }, { svg: mapped(fr, 'Niger', [L.dot(tim, 'Timbuktu', { dy: -6, dx: -4, anchor: 'end' })]) }],
-      answer: { lon: mouth[0], lat: mouth[1], full: 170, scale: 900, kmax: 9, name: 'the Niger Delta' },
+      answer: { lon: mouth[0], lat: mouth[1], full: 170, scale: 900, kmax: 9, name: 'the Niger Delta', along: { km: 75, pct: 0.6, what: 'the river' } },
       overlay: slim(river('Niger')),
       reveal: { svg: mapped(fr, 'Niger', [L.ring(src, 1, 13), L.ring(bend, 2, 16), L.dot(mouth, 'mouth', { dy: 12, dx: -4, anchor: 'end' })]),
         notes: ['The source, in the Guinea Highlands, is 240 km from the Atlantic. The river heads directly away from the sea, into the Sahara.',
@@ -179,10 +179,10 @@ module.exports = async function buildGeo() {
     const dih = river('Dihang').coordinates.flat();
     const apex = dih.reduce((a, p) => p[1] > a[1] ? p : a, [0, -90]);
     R.push({ id: 'tsangpo', kind: 'globe', region: 'India', title: 'The hairpin',
-      prompt: 'A river runs east across a high plateau, hooks through the deepest canyon on Earth, then doubles back west. Pin the hairpin.',
+      prompt: 'A river runs east across a high plateau, hooks through the deepest canyon on Earth, then doubles back west. Find the river on the globe and pin the ringed hairpin, the bend where it turns.',
       hints: ['Coastline added to the plate.', 'The hairpin wraps around a 7,782 m peak at the eastern end of the Himalaya.'],
-      views: [{ svg: trace(fr, names) }, { svg: mapped(fr, names) }],
-      answer: { lon: +apex[0].toFixed(2), lat: +apex[1].toFixed(2), full: 130, scale: 700, kmax: 12, name: 'the Great Bend of the Yarlung Tsangpo' },
+      views: [{ svg: trace(fr, names, [L.spot(apex, 15)]) }, { svg: mapped(fr, names, [L.spot(apex, 15)]) }],
+      answer: { lon: +apex[0].toFixed(2), lat: +apex[1].toFixed(2), full: 130, scale: 700, kmax: 12, name: 'the Great Bend of the Yarlung Tsangpo', along: { km: 75, pct: 0.6, what: 'the river' } },
       overlay: slim(river(...names)),
       reveal: { svg: mapped(fr, names, [L.ring(apex, 1, 15), L.ring([91.7, 26.2], 2, 15)]),
         notes: ['The Yarlung Tsangpo makes a horseshoe bend around Namcha Barwa (7,782 m) where it leaves the Tibetan Plateau, cutting the Yarlung Tsangpo Grand Canyon.',
@@ -487,10 +487,10 @@ module.exports = async function buildGeo() {
     const fr = await sat('gangesdelta', [76, 12, 100, 30]);
     const mouth = [89.6, 21.9];
     R.push({ id: 'ganges-delta', kind: 'imgpin', region: 'India', opener: true, title: 'The largest delta',
-      prompt: 'Two great rivers meet in this view and build the largest river delta in the world. Tap the delta’s seaward edge.',
+      prompt: 'Two great rivers meet in this view and build the largest river delta in the world. Tap the delta’s seaward edge, where it meets the bay.',
       hints: ['One river arrives from the west along the foot of the mountains; the other swings in from the north-east.', 'The delta fills the head of the bay.'],
       views: [imgView(fr, 'gangesdelta')],
-      answer: { lon: mouth[0], lat: mouth[1], full: 150, scale: 350, name: 'the Ganges Delta' },
+      answer: { lon: mouth[0], lat: mouth[1], full: 180, scale: 350, name: 'the Ganges Delta' },
       reveal: { svg: svg(fr, [L.img('img/gangesdelta.jpg'), L.ring(mouth, 1, 20), L.ring([89.7, 25.6], 2, 14)]),
         notes: ['The Ganges Delta: more than 105,000 km², about two-thirds of it in Bangladesh and a third in West Bengal. Its seaward fringe is the Sundarbans, the world’s largest mangrove region.',
           'The Brahmaputra comes down from the north-east here to join the Ganges. Their combined water builds the delta, from the Hooghly in the west to the Meghna in the east.'] },
@@ -610,7 +610,7 @@ module.exports = async function buildGeo() {
       prompt: 'Two islands, 3.8 km apart. The clocks on the western one run 21 hours ahead of the eastern one. Pin the islands.',
       hints: ['Zoomed out: the fragment sits inside the box.', 'One island is Russian and the other American.'],
       views: [{ svg: svg(fr, [L.sea(), L.land(10), ...dots, L.scale(), L.raw(clocks)]) }, { svg: svg(fr2, [L.sea(), L.land(50), L.circle(mid, 330, 'pl-box')]) }],
-      answer: { lon: mid[0], lat: mid[1], full: 120, scale: 800, kmax: 9, name: 'the Diomede Islands' },
+      answer: { lon: mid[0], lat: mid[1], full: 120, scale: 800, kmax: 70, name: 'the Diomede Islands' },
       reveal: { svg: svg(fr, [L.sea(), L.land(10), ...dots, L.scale(), L.ring(mid, 1, 13)]),
         notes: ['The Diomede Islands, in the middle of the Bering Strait. Big Diomede belongs to Russia and Little Diomede to the United States.',
           'The border between them is also the International Date Line here, which is why they are nicknamed Tomorrow Island and Yesterday Island. The gap is 21 hours, or 20 in summer.'] },
@@ -639,7 +639,7 @@ module.exports = async function buildGeo() {
       prompt: 'This river passes four capital cities on its way across a continent. Pin the place where it reaches the sea.',
       hints: ['Coastline added to the plate.', 'It rises in Germany’s Black Forest and flows east.'],
       views: [{ svg: trace(fr, names) }, { svg: mapped(fr, names) }],
-      answer: { lon: mouth[0], lat: mouth[1], full: 110, scale: 600, kmax: 12, name: 'the Danube Delta' },
+      answer: { lon: mouth[0], lat: mouth[1], full: 110, scale: 600, kmax: 12, name: 'the Danube Delta', along: { km: 75, pct: 0.6, what: 'the river' } },
       overlay: slim(river(...names)),
       reveal: { svg: mapped(fr, names, [L.ring(mouth, 1, 13), L.ring([8.2, 48.1], 2, 11, { bx: 12, by: -12 })]),
         notes: ['The Danube reaches the Black Sea through the Danube Delta, in Romania and Ukraine.',
@@ -789,6 +789,44 @@ module.exports = async function buildGeo() {
       explain: 'Evaporation takes the water and leaves the salt. The end that a river keeps topping up stays fresh.',
       sources: [wp('Lake Balkhash', 'Lake_Balkhash'), S.nasa] });
   }
-  R.forEach(r => { r.mode = 'geo'; });
+  // What exactly the pin is scored against, said in plain words and shown beside the map while the player is pinning.
+  // It names the kind of spot (a mouth, a summit, a gap) without naming the place. The build stops if a dealt pin round has none.
+  const TARGET = {
+    'nile-fan': 'the centre of the capital city',
+    'indus-ribbon': 'the point where the river meets the sea',
+    everest: 'the summit itself',
+    'atlantic-ridge': 'anywhere on that island',
+    michigan: 'anywhere on that lake',
+    aral: 'what is left of that lake',
+    niger: 'the river’s mouth on the coast, not its source or its bend',
+    tsangpo: 'the ringed hairpin bend, not the river’s source or its mouth',
+    thames: 'the river’s source, the inland end where it begins',
+    bosporus: 'the city on the northern strait',
+    wakhan: 'the short red border at the tip of the panhandle',
+    antipode: 'the exit point on the far side of the Earth',
+    gibraltar: 'the narrowest point of the gap',
+    hormuz: 'the narrowest point of the gap',
+    'ganges-delta': 'anywhere along the delta’s seaward edge',
+    singapore: 'the city-state itself',
+    panama: 'anywhere along the canal',
+    tanganyika: 'anywhere on that lake',
+    diomede: 'the pair of islands',
+    'point-nemo': 'that single point in the ocean',
+    danube: 'the river’s mouth on the coast, not its source',
+    'hudson-tide': 'the point on the river where the tide stops',
+    baikal: 'anywhere on that lake',
+    'cook-strait': 'the narrowest part of the strait',
+    'amazon-mouth': 'anywhere in the river’s mouth',
+    'mississippi-delta': 'the delta’s seaward tip',
+    dover: 'the narrowest stretch of sea',
+    'hawaii-hotspot': 'anywhere on the youngest island',
+    'wallace-line': 'the gap between the two small islands',
+  };
+  const SHELVED = require('../src/shelf.json');
+  R.forEach(r => {
+    r.mode = 'geo';
+    if (r.kind === 'imgpin' || r.kind === 'globe') { if (TARGET[r.id]) r.target = TARGET[r.id]; else if (!SHELVED.includes(r.id)) throw new Error('pin round without a stated target: ' + r.id); }
+    if (r.answer.along && !r.overlay) throw new Error('credit along a feature needs the feature drawn: ' + r.id);
+  });
   return R;
 };

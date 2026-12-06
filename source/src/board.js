@@ -8,15 +8,21 @@ export const boardOn = () => !!(CFG.url && CFG.key);
 const headers = () => ({ apikey: CFG.key, 'Content-Type': 'application/json', ...(/^eyJ/.test(CFG.key) ? { Authorization: 'Bearer ' + CFG.key } : {}) });
 const timed = (url, opt) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 8000); return fetch(url, { ...opt, signal: c.signal }).finally(() => clearTimeout(t)); };
 
-// top scores for one day and one board ('daily' or 'endless'), best first; ties go to whoever posted first
+// top scores for one day and one board ('daily' or 'endless'), best first; ties go to whoever posted first.
+// detail is a daily run's round-by-round pattern (six digits, no answers); an older database without it still works.
 export async function fetchBoard(day, mode) {
-  const r = await timed(`${CFG.url}/rest/v1/board?select=name,score,updated_at&day=eq.${day}&mode=eq.${mode}&order=score.desc,updated_at.asc&limit=100`, { headers: headers() });
+  const get = cols => timed(`${CFG.url}/rest/v1/board?select=${cols}&day=eq.${day}&mode=eq.${mode}&order=score.desc,updated_at.asc&limit=100`, { headers: headers() });
+  let r = await get('name,score,detail,updated_at');
+  if (r.status === 400) r = await get('name,score,updated_at');
   if (!r.ok) throw new Error('board ' + r.status);
   return r.json();
 }
-// one score: { day, mode, device, name, score }. The database keeps one row per device per day per board.
+// one score: { day, mode, device, name, score, detail? }. The database keeps one row per device per day per board.
 export async function postScore(e) {
-  const r = await timed(`${CFG.url}/rest/v1/rpc/submit_score`, { method: 'POST', headers: headers(), body: JSON.stringify({ p_day: e.day, p_mode: e.mode, p_device: e.device, p_name: e.name, p_score: e.score }) });
+  const body = { p_day: e.day, p_mode: e.mode, p_device: e.device, p_name: e.name, p_score: e.score };
+  const call = (fn, b) => timed(`${CFG.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: headers(), body: JSON.stringify(b) });
+  let r = await call('submit_run', { ...body, p_detail: e.detail || null });
+  if (r.status === 404) r = await call('submit_score', body);
   if (!r.ok) throw new Error('post ' + r.status);
 }
 export const newDevice = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));

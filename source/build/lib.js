@@ -114,6 +114,8 @@ const L = {
   cross: (ll) => fr => { const p = pt(fr, ll), s = 5; return `<path class="pl-x" d="M${p[0] - s},${p[1] - s}l${2 * s},${2 * s}M${p[0] - s},${p[1] + s}l${2 * s},${-2 * s}"/>`; },
   letter: (ll, ch) => fr => { const p = pt(fr, ll); return `<circle class="pl-letter-bg" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="10"/><text class="pl-letter" x="${p[0].toFixed(1)}" y="${(p[1] + 4.2).toFixed(1)}" text-anchor="middle">${ch}</text>`; },
   // numbered reveal mark: dashed ring plus a numbered badge
+  // an unnumbered ring for the unsolved plate: "this is the spot to pin"
+  spot: (ll, r = 16) => fr => { const p = pt(fr, ll); return `<circle class="pl-ring-h" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}"/><circle class="pl-ring" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}"/>`; },
   ring: (ll, n, r = 16, o = {}) => fr => { const p = pt(fr, ll); const bx = p[0] + (o.bx ?? r * 0.75), by = p[1] - (o.by ?? r * 0.75); return `<circle class="pl-ring-h" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}"/><circle class="pl-ring" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}"/><circle class="pl-badge" cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="8.5"/><text class="pl-badge-t" x="${bx.toFixed(1)}" y="${(by + 3.8).toFixed(1)}" text-anchor="middle">${n}</text>`; },
   text: (ll, s, cls = 'pl-t pl-halo', o = {}) => fr => { const p = pt(fr, ll); return `<text class="${cls}" x="${(p[0] + (o.dx || 0)).toFixed(1)}" y="${(p[1] + (o.dy || 0)).toFixed(1)}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}>${esc(s)}</text>`; },
   scale: () => fr => {

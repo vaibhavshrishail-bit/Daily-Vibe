@@ -3,6 +3,7 @@
 import { geoOrthographic, geoPath, geoGraticule10, geoDistance, geoInterpolate } from 'd3-geo';
 import { feature } from 'topojson-client';
 import { clamp } from './core.js';
+const ZMAX = 160; // far enough in that an island 3 km across is plain to see
 
 const world = { lo: null, hi: null, lakes: null, borders: null, waiters: new Set() };
 const grat = geoGraticule10();
@@ -12,6 +13,7 @@ function loadWorld() {
   get('data/land-110m.json', 'lo', j => feature(j, j.objects.land));
   get('data/land-50m.json', 'hi', j => feature(j, j.objects.land));
   get('data/lakes.json', 'lakes', j => j);
+  get('data/islets.json', 'islets', j => j); // small islands near pin targets that the 1:50m land leaves out (build/site.js)
   get('data/borders.json', 'borders', j => j);
 }
 const css = (elm, name) => getComputedStyle(elm).getPropertyValue(name).trim();
@@ -54,7 +56,7 @@ export class Globe {
   }
   move(e) {
     if (!this.pts.has(e.pointerId) || !this.g) return; const p = this.xy(e); this.pts.set(e.pointerId, p);
-    if (this.pts.size >= 2 && this.pd) { const [a, b] = [...this.pts.values()]; this.k = clamp(this.pd.k * Math.hypot(a[0] - b[0], a[1] - b[1]) / this.pd.d, 1, 60); this.settle(); this.need(); return; }
+    if (this.pts.size >= 2 && this.pd) { const [a, b] = [...this.pts.values()]; this.k = clamp(this.pd.k * Math.hypot(a[0] - b[0], a[1] - b[1]) / this.pd.d, 1, ZMAX); this.settle(); this.need(); return; }
     if (this.g.pinch) return;
     const dx = p[0] - this.g.p[0], dy = p[1] - this.g.p[1];
     if (!this.g.moved && Math.hypot(dx, dy) < 7) return;
@@ -76,7 +78,7 @@ export class Globe {
     this.fly(ll, this.k);
   }
   touch() { if (!this.touched) { this.touched = true; this.setNote(); } this.onchange(this.c); }
-  zoom(f, anim) { const k = clamp(this.k * f, 1, 60); if (anim) this.fly(this.c, k); else { this.k = k; this.settle(); this.need(); } }
+  zoom(f, anim) { const k = clamp(this.k * f, 1, ZMAX); if (anim) this.fly(this.c, k); else { this.k = k; this.settle(); this.need(); } }
   fly(to, k, ms = 360) {
     cancelAnimationFrame(this.fly_);
     const from = this.c.slice(), k0 = this.k, it = geoInterpolate(from, to), t0 = performance.now();
@@ -87,7 +89,7 @@ export class Globe {
   }
   // after a guess: show both pins, the arc between them, and any round overlay (a river, say)
   showResult(guess, answer, overlay, kmax = 12) {
-    this.locked = true; this.res = { guess, answer, overlay }; this.setNote();
+    this.locked = true; this.res = { guess, answer, overlay, open: kmax >= 40 }; this.setNote(); // open: a deep zoom onto something small, so the answer mark must not sit on top of it
     const ang = geoDistance(guess, answer);
     if (ang > 2.6) return this.fly(answer, 1, 500);
     const mid = ang < 1e-6 ? answer : geoInterpolate(guess, answer)(0.5);
@@ -103,16 +105,17 @@ export class Globe {
     x.beginPath(); path(grat); x.strokeStyle = C.ink2; x.globalAlpha = 0.28; x.lineWidth = 0.6; x.stroke(); x.globalAlpha = 1;
     const land = this.moving ? (world.lo || world.hi) : (world.hi || world.lo);
     if (land) { x.beginPath(); path(land); x.fillStyle = C.land; x.fill(); x.strokeStyle = C.ink; x.lineWidth = 0.8; x.stroke(); }
+    if (world.islets && this.k >= 6) { x.beginPath(); path(world.islets); x.fillStyle = C.land; x.fill(); x.strokeStyle = C.ink; x.lineWidth = 0.8; x.stroke(); }
     if (world.borders) { x.beginPath(); path(world.borders); x.setLineDash([3, 2.5]); x.strokeStyle = C.ink2; x.globalAlpha = 0.6; x.lineWidth = 0.7; x.stroke(); x.setLineDash([]); x.globalAlpha = 1; x.strokeStyle = C.ink; }
     if (world.lakes && !this.moving) { x.beginPath(); path(world.lakes); x.fillStyle = C.water; x.fill(); x.lineWidth = 0.6; x.stroke(); }
     x.beginPath(); path({ type: 'Sphere' }); x.strokeStyle = C.ink; x.lineWidth = 1.5; x.stroke();
     const vis = ll => geoDistance(ll, this.c) < Math.PI / 2 - 0.01;
     const pin = (p, col) => { x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[0] - 7, p[1] - 19); x.arc(p[0], p[1] - 22, 8, Math.PI * 0.8, Math.PI * 2.2); x.closePath(); x.fillStyle = col; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 1.6; x.stroke(); x.beginPath(); x.arc(p[0], p[1] - 22, 2.6, 0, 7); x.fillStyle = '#fff'; x.fill(); };
     if (this.res) {
-      const { guess, answer, overlay } = this.res;
+      const { guess, answer, overlay, open } = this.res;
       if (overlay) { x.beginPath(); path(overlay); x.strokeStyle = C.river; x.lineWidth = 2; x.lineJoin = 'round'; x.stroke(); }
       x.beginPath(); path({ type: 'LineString', coordinates: [guess, answer] }); x.setLineDash([6, 4]); x.strokeStyle = C.ink; x.lineWidth = 1.5; x.stroke(); x.setLineDash([]);
-      if (vis(answer)) { const p = this.proj(answer); x.beginPath(); x.arc(p[0], p[1], 9, 0, 7); x.strokeStyle = '#fff'; x.lineWidth = 5; x.stroke(); x.strokeStyle = C.ok; x.lineWidth = 2.6; x.stroke(); x.beginPath(); x.arc(p[0], p[1], 2.6, 0, 7); x.fillStyle = C.ok; x.fill(); }
+      if (vis(answer)) { const p = this.proj(answer), wide = open && !this.moving && this.k >= 30; x.beginPath(); x.arc(p[0], p[1], wide ? 30 : 9, 0, 7); x.strokeStyle = '#fff'; x.lineWidth = 5; x.stroke(); x.strokeStyle = C.ok; x.lineWidth = 2.6; x.stroke(); if (!wide) { x.beginPath(); x.arc(p[0], p[1], 2.6, 0, 7); x.fillStyle = C.ok; x.fill(); } }
       if (vis(guess)) pin(this.proj(guess), C.mag);
     } else {
       const cx = w / 2, cy = h / 2;

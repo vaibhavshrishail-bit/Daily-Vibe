@@ -7,7 +7,8 @@ require(path.join(ROOT, 'dist/bank-geo.js')); require(path.join(ROOT, 'src/bank.
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/core.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(ROOT, 'test/.core.cjs'), logLevel: 'error' });
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/exp.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(ROOT, 'test/.exp.cjs'), logLevel: 'error' });
 const C = require('./.core.cjs'), { EXP } = require('./.exp.cjs');
-let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; if (fails <= 60) console.log('FAIL', m); } };
+const d3 = require('d3-geo'), GEO = C.BANK.geo;
 const B = C.BANK;
 console.log('bank:', Object.fromEntries(['geo', 'lang', 'est', 'exp', 'finals', 'themes'].map(k => [k, B[k].length])));
 
@@ -101,11 +102,14 @@ ok(B.exp.every(r => EXP[r.id]), 'every experiment has a model');
   const L = d.listen('A')[0]; ok(L.freq.length === L.gain.length && L.freq[0] > 700 && L.freq[L.freq.length - 1] < 700 && [...L.gain].every(g => g > 0 && g < 0.2), 'doppler clip follows the model'); }
 ok(Array.isArray(EXP.bottles.listen('A')) && EXP.bottles.listen('A').length === 3 && EXP.bottles.listen('B')[0].tone === 620, 'bottle tones still wired');
 
-// quick rounds for the endless run: every template, many seeds, answers recomputed independently
+/* ---------------------------------------------------------------- the endless run's computed bank
+   Nothing here trusts the game's own arithmetic. Every calculated template is recomputed from the text the player sees, by a
+   different method; every map question is recomputed on the WGS84 ellipsoid with GeographicLib (the game uses a sphere);
+   every city is matched to the GeoNames gazetteer; every country area is re-measured from its mapped outline. */
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/quick.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(ROOT, 'test/.quick.cjs'), logLevel: 'error' });
 require(path.join(ROOT, 'dist/cities.js'));
 const Q = require('./.quick.cjs');
-const num = t => +String(t).replace(/[^\d.\-:]/g, '');
+const num = t => +String(t).replace(/−/g, '-').replace(/[^\d.\-:]/g, '');
 const CHECK = {
   pace: r => { const mi = num(r.given[0][1]), [a, b] = [r.given[1][1], r.given[2][1]].map(t => { const [m, s] = t.split(' ')[0].split(':').map(Number); return m * 60 + s; }); return mi * (a - b) / 60; },
   streak: r => Math.pow(num(r.given[0][1]) / 100, num(r.given[1][1])) * 100,
@@ -116,29 +120,103 @@ const CHECK = {
   product: r => { const [a, b] = r.given[0][1].split(' × ').map(Number); let t = 0; for (let i = 0; i < b; i++) t += a; return t; },
   bayes: r => { const p = num(r.given[0][1].split(' in ')[0]) / 100, s = num(r.given[1][1].split('%')[0]) / 100, f = num(r.given[2][1].split('%')[0]) / 100; return p * s / (p * s + (1 - p) * f) * 100; },
   atleast: r => { let all = 1; const p = num(r.given[0][1]) / 100, n = num(r.given[1][1]); for (let i = 0; i < n; i++) all *= p; return (1 - all) * 100; },
+  mult: r => { const [a, b] = r.given[0][1].split(' × ').map(Number); let t = 0; for (let i = 0; i < b; i++) t += a; return t; },
+  pct: r => { const n = num(r.given[0][1]), p = num(r.given[1][1]); let t = 0; for (let i = 0; i < p; i++) t += n; return t / 100; },
+  temp: r => { const t = r.given[0][1], v = num(t.slice(0, -2)); return /C$/.test(t) ? v * 1.8 + 32 : (v - 32) / 1.8; },
+  frac: r => { const m = r.given[0][1].match(/(\d+) out of (\d+)/); return 100 * m[1] / m[2]; },
+  thunder: r => num(r.given[0][1]) * num(r.given[1][1]) / 1000,
+  fall: r => { const t = num(r.given[0][1].split(' ')[0]), g = num(r.given[1][1].split(' ')[0]); let d = 0, v = 0; const n = 200000, dt = t / n; for (let i = 0; i < n; i++) { d += v * dt + g * dt * dt / 2; v += g * dt; } return d; }, // step-by-step, not the formula
+  signal: r => num(r.given[0][1].split(' ')[0]) * 1e6 / num(r.given[1][1].split(' ')[0]) / 60,
+  semitone: r => { let f = num(r.given[0][1]); const n = num(r.given[2][1]); for (let i = 0; i < n; i++) f *= Math.pow(2, 1 / 12); return f; },
+  heart: r => num(r.given[0][1]) * ({ '1 hour': 60, '24 hours': 24 * 60, '7 days': 7 * 24 * 60 })[r.given[1][1]],
+  halflife: r => 100 * Math.exp(-Math.LN2 * num(r.given[1][1].split(' ')[0]) / num(r.given[0][1].split(' ')[0])),
+  scale: r => num(r.given[1][1]) * num(r.given[0][1].split(':')[1]) / 100 / 1000,
+  compound: r => { let v = 1; const g = num(r.given[0][1].split('%')[0]), n = num(r.given[1][1]); for (let i = 0; i < n; i++) v += v * g / 100; return (v - 1) * 100; },
 };
-ok(Q.QUICK.templates.length === Object.keys(CHECK).length, 'a check for every quick template');
-let qn = 0;
-for (const t of Q.QUICK.templates) for (let seed = 1; seed <= 400; seed++) {
-  const id = `q:math:${t}:${seed}`, r = Q.quickRound(id), again = Q.quickRound(id), a = r.answer(); qn++;
-  ok(r.mode === 'est' && r.title && r.prompt && r.mental && Array.isArray(r.given), 'quick fields ' + id);
-  ok(JSON.stringify(r.given) === JSON.stringify(again.given) && again.answer() === a, 'quick round rebuilds identically ' + id);
+ok(Q.QUICK.templates.length === Object.keys(CHECK).length && Q.QUICK.templates.every(t => CHECK[t]), 'a check for every calculated template');
+let qn = 0; const distinct = {};
+for (const t of Q.QUICK.templates) { const sigs = new Set(); for (let seed = 1; seed <= 600; seed++) {
+  const id = `q:math:${t}:${seed}`, r = Q.quickRound(id), again = Q.quickRound(id), a = r.answer(); qn++; sigs.add(Q.quickSig(id));
+  ok(r.engine === 'est' && C.MODES[r.mode] && r.title && r.prompt && r.mental && Array.isArray(r.given), 'quick fields ' + id);
+  ok(JSON.stringify(r.given) === JSON.stringify(again.given) && again.answer() === a && Q.quickSig(id) === Q.quickSig(id), 'quick round rebuilds identically ' + id);
   ok(isFinite(a) && Math.abs(a - CHECK[t](r)) < 1e-6 * Math.max(1, Math.abs(a)), `quick answer ${id}: ${a} vs ${CHECK[t](r)}`);
   ok(C.estPct(r, a) === 1 && C.estPct(r, a + 3 * Math.abs(a) + 40) === 0, 'quick scoring ends ' + id);
   if (r.input.type === 'slider') { ok(a > r.input.min && a < r.input.max, 'quick slider holds answer ' + id + ' ' + a); const snap = Math.round(a / r.input.step) * r.input.step; ok(C.estPct(r, snap) === 1, 'quick slider stop earns full credit ' + id); }
-  else { const typed = C.parseNumber(String(Math.round(a * 10) / 10), r.input); ok(typed != null && C.estPct(r, typed) === 1, 'quick typed answer ' + id); }
-  ok(!/NaN|undefined|Infinity/.test(r.mental + r.prompt + JSON.stringify(r.given)), 'quick text clean ' + id);
-}
-const CITY = window.OXBOW_CITIES; ok(CITY.length >= 200 && Q.QUICK.cities === CITY.length, 'city list loaded');
-for (let i = 0; i < CITY.length; i++) { const c = CITY[i], r = Q.quickRound('q:pin:' + i);
+  else { const d = Math.pow(10, Math.max(1, r.digits || 0)), typed = C.parseNumber(String(Math.round(a * d) / d), r.input); ok(typed != null && C.estPct(r, typed) === 1, 'quick typed answer ' + id); ok(C.parseNumber('12 ' + (r.unit || ''), r.input) != null, 'typed unit is read ' + id + ' "' + r.unit + '"'); }
+  ok(!/NaN|undefined|Infinity/.test(r.mental + r.prompt + r.title + JSON.stringify(r.given)), 'quick text clean ' + id);
+  (r.sources || []).forEach(src => ok(/^https:\/\//.test(src.u) && src.t, 'quick source ' + id));
+} distinct[t] = sigs.size; }
+
+// ---- the tables behind the map questions, each against a second source
+const CITY = window.OXBOW_CITIES, LANDS = window.OXBOW_LANDS, QC = window.OXBOW_QCOUNT; ok(CITY.length >= 200 && Q.QUICK.cities === CITY.length && LANDS.length >= 100, 'tables loaded');
+ok(new Set(CITY.map(c => c[0])).size === CITY.length, 'no two cities share a name');
+{ const gn = require('all-the-cities'), plain = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const ALT = { Chattogram: 'Chittagong', Frankfurt: 'Frankfurt am Main', Naypyidaw: 'Nay Pyi Taw', 'New York': 'New York City', 'Panama City': 'Panama', Ulaanbaatar: 'Ulan Bator' }; // the same places under the gazetteer's spelling
+  const cell = new Map(); for (const g of gn) { const k = Math.floor(g.loc.coordinates[0]) + ':' + Math.floor(g.loc.coordinates[1]); (cell.get(k) || cell.set(k, []).get(k)).push(g); }
+  let worst = 0;
+  for (const c of CITY) { let best = Infinity; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const g of cell.get((Math.floor(c[2]) + i) + ':' + (Math.floor(c[3]) + j)) || []) { if (plain(g.name) !== plain(c[0]) && plain(g.name) !== plain(ALT[c[0]] || '')) continue; best = Math.min(best, d3.geoDistance([c[2], c[3]], g.loc.coordinates) * 6371); }
+    ok(best <= 15, `${c[0]} sits within 15 km of the same place in GeoNames (${best.toFixed(1)} km)`); if (best < Infinity) worst = Math.max(worst, best); }
+  console.log('cities matched to GeoNames:', CITY.length, 'largest gap', worst.toFixed(1), 'km'); }
+const neArea = new Map();
+{ const wc = new Map(require('world-countries').map(c => [c.name.common, c])), ne = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/ne/ne_50m_admin_0_countries.geojson')));
+  const byA3 = new Map(ne.features.map(f => [f.properties.ADM0_A3 || f.properties.adm0_a3, f]));
+  for (const [name, area] of LANDS) { const w = wc.get(name === 'Democratic Republic of the Congo' ? 'DR Congo' : name), f = w && byA3.get(w.cca3), outline = f ? d3.geoArea(f) * 6371.0088 ** 2 : NaN; neArea.set(name, outline);
+    ok(w && w.unMember && Math.round(w.area) === area && area >= 10000, 'country row ' + name); ok(Math.abs(outline / area - 1) <= 0.05, `${name}: listed area within 5% of its outline (${(outline / area).toFixed(3)})`); } }
+
+// ---- every map question, enumerated
+const { Geodesic } = require('geographiclib-geodesic'), WGS = Geodesic.WGS84, N = CITY.length;
+const sph = CITY.map(a => CITY.map(b => Q.greatCircleKm(a, b))), ell = CITY.map(a => CITY.map(b => WGS.Inverse(a[3], a[2], b[3], b[2]).s12 / 1000));
+const count = { pin: 0, ns: 0, km: 0, near: 0, area: 0 }; let worstModel = 0, tightNs = 99, tightNear = 99, tightArea = 99;
+for (let i = 0; i < N; i++) { const c = CITY[i], r = Q.quickRound('q:pin:' + i); count.pin++;
   ok(typeof c[0] === 'string' && c[0] && c[1] && Math.abs(c[2]) <= 180 && Math.abs(c[3]) <= 85, 'city row ' + c[0]);
   ok(r.mode === 'pin' && r.answer.lon === c[2] && r.answer.lat === c[3] && r.prompt.includes(c[0]) && r.hints.length >= 1 && r.sources.length === 1, 'pin round ' + c[0]);
   ok(!(c[2] > 73.5 && c[2] < 80.6 && c[3] > 32.2 && c[3] < 36.95), 'no pin inside the Kashmir box ' + c[0]); }
-ok(new Set(CITY.map(c => c[0] + '|' + c[1])).size === CITY.length, 'cities unique');
-ok(Q.quickRound('q:pin:99999') === null && Q.quickRound('q:math:nope:1') === null && Q.quickRound('nile-fan') === null, 'bad quick ids are refused');
-{ const list = []; for (let i = 0; i < 300; i++) { const id = Q.newQuick(list.slice(-12)); ok(Q.quickRound(id) && id.startsWith('q:math:'), 'newQuick makes a playable id'); ok(!list.slice(-3).map(x => x.split(':')[2]).includes(id.split(':')[2]), 'no template twice within four quick rounds'); list.push(id); } ok(new Set(list).size > 290, 'quick rounds vary'); }
-{ const o = Q.pinOrder(); ok(o.length === CITY.length && new Set(o).size === CITY.length, 'pin order covers every city once'); }
-console.log('quick rounds checked:', qn, 'math draws,', CITY.length, 'cities');
+for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+  const A = CITY[i], B = CITY[j], ns = Q.quickRound(`q:ns:${i}:${j}`), km = Q.quickRound(`q:km:${i}:${j}`), gap = Math.abs(A[3] - B[3]);
+  ok(!!ns === (gap >= 3 && gap <= 20), `north-or-south asked only with a clear gap ${A[0]}/${B[0]}`);
+  if (ns) { count.ns++; tightNs = Math.min(tightNs, gap); const north = /north\?$/.test(ns.prompt), want = (A[3] > B[3]) === north ? 0 : 1;
+    ok(/farther (north|south)\?$/.test(ns.prompt) && ns.correct === want && ns.choices[0].t.startsWith(A[0] + ', ') && ns.choices[1].t.startsWith(B[0] + ', ') && ns.explain.startsWith((want ? B : A)[0] + '.'), `north-or-south answer ${A[0]}/${B[0]}`); }
+  ok(!!km === (sph[i][j] >= 500), `distance asked only beyond 500 km ${A[0]}/${B[0]}`);
+  if (km) { count.km++; const a = km.answer(), e = ell[i][j]; worstModel = Math.max(worstModel, Math.abs(a - e) / e);
+    ok(Math.abs(a - d3.geoDistance([A[2], A[3]], [B[2], B[3]]) * 6371) < 1e-6 * a && Math.abs(a - e) / e < 0.006, `distance ${A[0]}–${B[0]}: ${a.toFixed(0)} km on the sphere, ${e.toFixed(0)} on the ellipsoid`);
+    ok(a < km.input.max && C.estPct(km, e) === 1 && C.estPct(km, Math.round(a / 100) * 100) === 1, `distance slider and credit ${A[0]}–${B[0]}`); }
+}
+ok(Q.quickRound('q:ns:5:5') === null && Q.quickRound('q:ns:9:3') === null && Q.quickRound('q:km:3:99999') === null && Q.quickRound('q:near:1:1:2') === null && Q.quickRound('q:near:1:5:3') === null, 'malformed map ids are refused');
+for (let x = 0; x < N; x++) for (let i = 0; i < N; i++) { if (i === x) continue; for (let j = i + 1; j < N; j++) { if (j === x) continue;
+  const lo = Math.min(sph[x][i], sph[x][j]), q = Math.max(sph[x][i], sph[x][j]) / lo; if (!(lo >= 300 && q >= 1.3 && q <= 2.5)) continue; count.near++; tightNear = Math.min(tightNear, q);
+  if ((sph[x][i] < sph[x][j]) !== (ell[x][i] < ell[x][j])) ok(false, `closer-to answer differs between sphere and ellipsoid: ${CITY[x][0]} / ${CITY[i][0]} / ${CITY[j][0]}`); } }
+{ const r = C.rng(77); let built = 0; while (built < 20000) { const x = Math.floor(r() * N), i = Math.floor(r() * N), j = Math.floor(r() * N); if (x === i || x === j || i >= j) continue; const R = Q.quickRound(`q:near:${x}:${i}:${j}`), lo = Math.min(sph[x][i], sph[x][j]), q = Math.max(sph[x][i], sph[x][j]) / lo;
+    ok(!!R === (lo >= 300 && q >= 1.3 && q <= 2.5), 'closer-to asked only with a clear margin'); if (!R) continue; built++;
+    ok(R.correct === (ell[x][i] < ell[x][j] ? 0 : 1) && R.prompt.includes(CITY[x][0]) && R.choices[0].t.startsWith(CITY[i][0]) && R.choices[1].t.startsWith(CITY[j][0]) && R.explain.startsWith(CITY[R.correct ? j : i][0] + ','), `closer-to answer ${R.id}`); } }
+for (let i = 0; i < LANDS.length; i++) for (let j = i + 1; j < LANDS.length; j++) { const A = LANDS[i], B = LANDS[j], R = Q.quickRound(`q:area:${i}:${j}`), q = Math.max(A[1], B[1]) / Math.min(A[1], B[1]);
+  ok(!!R === (q >= 1.25 && q <= 5), `area asked only with a clear margin ${A[0]}/${B[0]}`); if (!R) continue; count.area++; tightArea = Math.min(tightArea, q);
+  ok(R.correct === (A[1] > B[1] ? 0 : 1) && R.correct === (neArea.get(A[0]) > neArea.get(B[0]) ? 0 : 1) && R.choices[R.correct].t === (A[1] > B[1] ? A : B)[0] && R.explain.startsWith(R.choices[R.correct].t + ','), `area answer agrees in both sources ${A[0]}/${B[0]}`); }
+ok(['pin', 'ns', 'km', 'near', 'area'].every(k => count[k] === QC[k]) && QC.total === count.pin + count.ns + count.km + count.near + count.area, `the published counts match the enumeration ${JSON.stringify(count)} vs ${JSON.stringify(QC)}`);
+ok(QC.total >= 100000 && count.ns + count.km + count.area + count.pin >= 50000, 'the bank holds well over 100,000 map questions');
+ok(Q.quickRound('q:pin:99999') === null && Q.quickRound('q:math:nope:1') === null && Q.quickRound('nile-fan') === null && Q.quickRound('q:area:0:99999') === null, 'bad quick ids are refused');
+
+// ---- dealing: nothing asked twice, and nothing from the written bank
+{ const asked = new Set(), ids = [], ROTA = ['pin', 'math', 'ns', 'math', 'near', 'km', 'math', 'area']; let recent = [];
+  for (let n = 0; n < 6000; n++) { let got = null; for (let k = 0; k < ROTA.length && !got; k++) got = Q.nextQuick(ROTA[(n + k) % ROTA.length], asked, recent);
+    ok(got && Q.quickRound(got.id) && got.id.startsWith('q:') && !C.ROUND[got.id], 'a dealt question is playable and computed'); ok(!asked.has(got.sig), 'never the same question twice: ' + got.id); asked.add(got.sig); ids.push(got.id);
+    if (got.id.startsWith('q:math:')) { const t = got.id.split(':')[2]; ok(!recent.slice(-2).includes(t) || Q.QUICK.templates.length < 4, 'calculation types are spread out'); recent = [...recent, t].slice(-5); } }
+  const pins = ids.filter(i => i.startsWith('q:pin:')); ok(new Set(pins).size === pins.length && pins.length === N, `all ${N} city pins come up once each and are then retired (${pins.length})`);
+  const texts = new Set(ids.filter(i => i.startsWith('q:math:')).map(i => { const r = Q.quickRound(i); return r.prompt + JSON.stringify(r.given); })); ok(texts.size === ids.filter(i => i.startsWith('q:math:')).length, 'no calculation repeats with the same numbers');
+  const fam = {}; ids.forEach(i => { const f = i.split(':')[1]; fam[f] = (fam[f] || 0) + 1; }); console.log('6,000 deals by family:', JSON.stringify(fam)); }
+console.log('computed bank verified:', qn, 'calculation draws;', JSON.stringify(count), '| sphere vs ellipsoid, worst distance gap', (worstModel * 100).toFixed(2) + '%', '| tightest margins: latitude', tightNs.toFixed(2) + '°, closer-to ×' + tightNear.toFixed(3) + ', area ×' + tightArea.toFixed(3));
+console.log('distinct questions seen per calculation type in 600 draws:', JSON.stringify(distinct));
+
+// ---- pin targets, credit along a river, islets, and the speed bonus
+{ const pins = GEO.filter(r => r.kind === 'imgpin' || r.kind === 'globe'); ok(pins.length >= 25 && pins.every(r => typeof r.target === 'string' && r.target.length > 8), 'every pin round says what the pin is scored against');
+  const ts = GEO.find(r => r.id === 'tsangpo'); ok(/ringed/.test(ts.prompt) && /ringed/.test(ts.target) && ts.views.every(v => v.svg.includes('pl-ring')), 'the hairpin is ringed on the plate and named in the prompt');
+  for (const r of GEO.filter(r => r.answer.along)) { const line = r.overlay.coordinates.flat(), far = line.reduce((a, p) => d3.geoDistance(p, [r.answer.lon, r.answer.lat]) > d3.geoDistance(a, [r.answer.lon, r.answer.lat]) ? p : a, line[0]);
+    ok(C.kmToLine(far, r.overlay) < 1 && C.kmToLine([far[0], -60], r.overlay) > 1000 && C.pinPct(d3.geoDistance(far, [r.answer.lon, r.answer.lat]) * 6371, r.answer) < r.answer.along.pct, `${r.id}: the far end of the river is on the line and would otherwise score under the river credit`); }
+  const p = [90.7, 23.2], ln = { type: 'LineString', coordinates: [[90, 23], [91, 23]] }; ok(Math.abs(C.kmToLine(p, ln) - 0.2 * 111.19) < 0.5 && Math.abs(C.kmToLine([92, 23], ln) - d3.geoDistance([92, 23], [91, 23]) * 6371) < 1, 'distance to a line');
+  const islets = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist/data/islets.json'))), dio = GEO.find(r => r.id === 'diomede'), nearDio = islets.coordinates.filter(([ring]) => ring.some(q => d3.geoDistance(q, [dio.answer.lon, dio.answer.lat]) * 6371 < 8));
+  ok(nearDio.length >= 2 && dio.answer.kmax >= 40, `both Diomede islands are drawn on the globe and the result zooms in to them (${nearDio.length})`);
+  ok(islets.coordinates.every(([ring]) => d3.geoArea({ type: 'Polygon', coordinates: [ring] }) < 0.01), 'islet outlines wind the right way');
+  ok(/ZMAX = 1[0-9]{2}/.test(fs.readFileSync(path.join(ROOT, 'src/globe.js'), 'utf8')), 'the globe zooms far enough to show an islet');
+  ok(C.speedTier(0)[1] === 50 && C.speedTier(3000)[1] === 50 && C.speedTier(3001)[1] === 30 && C.speedTier(10000)[1] === 30 && C.speedTier(10001)[1] === 10 && C.speedTier(30000)[1] === 10 && C.speedTier(30001)[1] === 0 && C.speedTier(30001)[2] === 'Slowww solve', 'speed tiers at their edges'); }
 
 console.log('race times', rA.tA.toFixed(3), rA.tB.toFixed(3), rB.tB.toFixed(3));
 console.log(fails ? `${fails} FAILED` : 'ALL UNIT CHECKS PASSED');

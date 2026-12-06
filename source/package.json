@@ -1,7 +1,7 @@
 {
-  "name": "daily-vibe",
+  "name": "oxbow",
   "version": "1.0.0",
-  "description": "Daily Vibe: a mobile-first educational arcade",
+  "description": "",
   "main": "index.js",
   "directories": {
     "test": "test"
@@ -22,5 +22,16 @@
     "three-globe": "^2.45.7",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "@fontsource/noto-nastaliq-urdu": "^5.3.1",
+    "@fontsource/noto-sans-devanagari": "^5.3.2",
+    "@fontsource/noto-sans-kannada": "^5.3.1",
+    "@fontsource/noto-sans-malayalam": "^5.3.1",
+    "@fontsource/noto-sans-tamil": "^5.3.1",
+    "@fontsource/noto-sans-telugu": "^5.3.1",
+    "all-the-cities": "^3.1.0",
+    "geographiclib-geodesic": "^2.2.0",
+    "world-countries": "^5.1.0"
   }
 }

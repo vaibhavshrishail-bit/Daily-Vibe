@@ -3,7 +3,7 @@ const http = require('http');
 const { open } = require('./lib');
 const PORT = 8791, KEY = 'test-key', DAY = '2026-12-05';
 const db = { rows: [], posts: [], fail: false, gets: 0 };
-const reset = () => { db.rows = [{ day: DAY, mode: 'daily', name: 'Mira', score: 780, t: 1, device: 'a' }, { day: DAY, mode: 'daily', name: 'Jonas', score: 455, t: 2, device: 'b' }, { day: DAY, mode: 'endless', name: 'Mira', score: 9, t: 3, device: 'a' }, { day: '2026-12-04', mode: 'daily', name: 'Old Timer', score: 300, t: 0, device: 'c' }]; db.posts = []; db.fail = false; db.gets = 0; };
+const reset = () => { db.rows = [{ day: DAY, mode: 'daily', name: 'Mira', score: 780, t: 1, device: 'a', detail: '221201' }, { day: DAY, mode: 'daily', name: 'Jonas', score: 455, t: 2, device: 'b' }, { day: DAY, mode: 'endless', name: 'Mira', score: 9, t: 3, device: 'a' }, { day: '2026-12-04', mode: 'daily', name: 'Old Timer', score: 300, t: 0, device: 'c' }]; db.posts = []; db.fail = false; db.gets = 0; db.old = false; };
 const server = http.createServer((req, res) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, authorization, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
@@ -12,14 +12,15 @@ const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   if (req.method === 'GET' && u.pathname === '/rest/v1/board') {
     db.gets++; const day = (u.searchParams.get('day') || '').replace('eq.', ''), mode = (u.searchParams.get('mode') || '').replace('eq.', '');
-    const out = db.rows.filter(r => r.day === day && r.mode === mode).sort((a, b) => b.score - a.score || a.t - b.t).map(r => ({ name: r.name, score: r.score, updated_at: new Date(r.t).toISOString() }));
+    const out = db.rows.filter(r => r.day === day && r.mode === mode).sort((a, b) => b.score - a.score || a.t - b.t).map(r => ({ name: r.name, score: r.score, ...((u.searchParams.get('select') || '').includes('detail') ? { detail: r.detail || null } : {}), updated_at: new Date(r.t).toISOString() }));
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); return res.end(JSON.stringify(out));
   }
-  if (req.method === 'POST' && u.pathname === '/rest/v1/rpc/submit_score') {
+  if (req.method === 'POST' && u.pathname === '/rest/v1/rpc/submit_run' && db.old) { res.writeHead(404, cors); return res.end('{}'); } // an older database without the newer function
+  if (req.method === 'POST' && (u.pathname === '/rest/v1/rpc/submit_score' || u.pathname === '/rest/v1/rpc/submit_run')) {
     let body = ''; req.on('data', c => { body += c; }); req.on('end', () => {
-      const p = JSON.parse(body); db.posts.push(p);
+      const p = JSON.parse(body); p.fn = u.pathname.split('/').pop(); db.posts.push(p);
       const cur = db.rows.find(r => r.day === p.p_day && r.mode === p.p_mode && r.device === p.p_device);
-      if (!cur) db.rows.push({ day: p.p_day, mode: p.p_mode, device: p.p_device, name: p.p_name, score: p.p_score, t: Date.now() });
+      if (!cur) db.rows.push({ day: p.p_day, mode: p.p_mode, device: p.p_device, name: p.p_name, score: p.p_score, detail: /^[0-2]{5}[01]$/.test(p.p_detail || '') ? p.p_detail : null, t: Date.now() });
       else { cur.name = p.p_name; if (p.p_mode === 'endless') cur.score = Math.max(cur.score, p.p_score); }
       res.writeHead(204, cors); res.end();
     }); return;
@@ -52,14 +53,30 @@ let fails = 0;
     T.ok(st.name === 'Vaibhav S', 'name is trimmed: ' + st.name);
     T.ok(db.posts.length === 1 && db.posts[0].p_mode === 'daily' && db.posts[0].p_day === DAY && db.posts[0].p_score === 640 && db.posts[0].p_name === 'Vaibhav S' && /^[0-9a-f-]{36}$/.test(db.posts[0].p_device), 'joining posts today’s finished run ' + JSON.stringify(db.posts));
     T.ok(st.out.length === 0 && st.sent[DAY + '|daily'] === 640, 'outbox emptied and send recorded');
-    T.ok((await page.locator('.board .rows li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')).join('; ') === '1 Mira 780; 2 Vaibhav S 640; 3 Jonas 455', 'own row appears in rank order');
+    T.ok((await page.locator('.board .rows li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')).join('; ') === '1 Mira 780; 2 Vaibhav S you 640; 3 Jonas 455', 'own row appears in rank order');
+    T.ok(db.posts[0].fn === 'submit_run' && db.posts[0].p_detail === '212211', 'the round-by-round pattern is posted with the score ' + db.posts[0].p_detail);
+    T.ok(/Top of the board\. 1st: Mira, 780; 2nd: Vaibhav S, 640; 3rd: Jonas, 455/.test(await page.locator('svg.ridge').getAttribute('aria-label')), 'the podium names the top three');
+    T.ok(/^2nd/.test((await page.locator('.place').innerText()).trim()) && /of 3 so far today/.test(await page.locator('.place').innerText()) && /640 points/.test(await page.locator('.place').innerText()), 'place card: ' + (await page.locator('.place').innerText()).replace(/\s+/g, ' '));
+    T.ok(await page.locator('.rows.reg .sq').count() === 2 && /Round by round: solid, solid, partly, solid, missed; final clue right/.test(await page.locator('.rows.reg li').first().locator('.sq').getAttribute('aria-label')), 'rows show each run as squares, described for screen readers');
+    T.ok(/Next run in \d+ h \d+ min/.test(await page.locator('.bhead').innerText()), 'countdown to the next run: ' + (await page.locator('.bhead').innerText()).replace(/\s+/g, ' '));
+    await page.locator('.place .btn', { hasText: 'Share my result' }).click(); await page.waitForTimeout(900);
+    T.ok(await page.locator('.cardview canvas').count() === 1 && await page.locator('.cardview .btn').count() >= 2, 'share card opens with its buttons');
+    { const c = await page.locator('.cardview canvas').evaluate(el => ({ w: el.width, h: el.height, label: el.getAttribute('aria-label'), ink: (() => { const d = el.getContext('2d').getImageData(0, 0, el.width, el.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4000) if (d[i] > 200) lit++; return lit; })() }));
+      T.ok(c.w === 1080 && c.h === 1350 && c.ink > 40 && /Daily Vibe № 1: 640 pts/.test(c.label) && /2nd of 3/.test(c.label), 'the card is drawn and carries a text description: ' + c.label.slice(0, 90)); }
+    await page.screenshot({ path: require('path').join(__dirname, 'shots', 'b-card.png') });
+    await page.locator('.cardview .btn', { hasText: 'Close' }).click(); await page.waitForTimeout(200); T.ok(await page.locator('.cardview').count() === 0, 'the card closes');
+    await page.locator('.board .btn', { hasText: 'Share this board' }).click(); await page.waitForTimeout(900); T.ok(/1\. Mira {2}780/.test(await page.locator('.cardview canvas').getAttribute('aria-label')) && /#board/.test(await page.locator('.cardview canvas').getAttribute('aria-label')), 'the board card lists the leaders and links to the board');
+    await page.screenshot({ path: require('path').join(__dirname, 'shots', 'b-card-board.png') }); await page.locator('.cardview .btn', { hasText: 'Close' }).click(); await page.waitForTimeout(200);
     T.ok(await page.locator('.board .rows li.me').count() === 1 && /Vaibhav S/.test(await page.locator('.board .rows li.me').innerText()), 'own row is highlighted'); await T.shot('b-board-1');
     await page.locator('.seg button', { hasText: 'Endless' }).click(); await page.waitForTimeout(500);
-    T.ok((await page.locator('.board .rows li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')).join('; ') === '1 Mira 9', 'endless board is separate'); await T.shot('b-board-2');
+    T.ok((await page.locator('.board .rows li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')).join('; ') === '1 Mira 9', 'endless board is separate'); T.ok(await page.locator('svg.ridge').count() === 1 && await page.locator('.place').count() === 0, 'a one-summit podium, and no place card without a streak'); await T.shot('b-board-2');
     await T.reload(); T.ok(/Leaderboard/.test(await T.text()) && (await T.state()).name === 'Vaibhav S', 'refresh keeps the tab and the name');
     await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(300);
     T.ok(/Daily Vibe № 1/.test(await page.locator('#share-text').inputValue()) && /example\.test\/daily-vibe/.test(await page.locator('#share-text').inputValue()), 'share text carries the new name and the site link');
     T.ok(!/Kailash|nile|wakhan/i.test(await page.locator('#share-text').inputValue()), 'share text still gives nothing away');
+    { const t = await page.locator('#share-text').inputValue(); console.log('--- share text ---\n' + t + '\n------------------');
+      T.ok(t.split('\n').length === 4 && /^Daily Vibe № 1: 640 pts\n■ ◧ ■ ■ ◧ ◆\n2nd of 3\nhttps:\/\/example\.test\/daily-vibe\/$/.test(t), 'share text is four short lines with the rank'); }
+    T.ok(/2nd of 3 on today’s board/.test(await page.locator('.rankline').innerText()), 'the result screen shows the standing'); await T.shot('b-summary');
     fails += await T.done(); }
 
   // 2. Finishing the daily with a name already set posts on its own; an endless streak posts as it grows
@@ -101,6 +118,16 @@ let fails = 0;
     T.ok(/Your score on this device: 640/.test(await T.text()) && db.gets === 0, 'own score still shown; no requests made');
     await page.locator('.namebox input').fill('Solo'); await page.locator('.namebox .btn').click(); await page.waitForTimeout(300);
     T.ok((await T.state()).name === 'Solo' && db.posts.length === 0, 'name saved locally without a database'); await T.shot('b-board-off');
+    fails += await T.done(); }
+
+  // 4b. A database without the newer function still takes scores; a link ending in #board opens the leaderboard
+  reset(); db.old = true;
+  { const s = base(); s.daily[DAY] = finished({ done: true }); s.name = 'Rhea'; s.dev = '11111111-2222-4333-8444-555555555555'; s.out = [{ mode: 'daily', day: DAY, score: 640, detail: '222221' }]; s.view = 'home';
+    const T = await open({ state: s, config }); const { page } = T;
+    await page.goto('http://127.0.0.1:8767/dist/index.html#board'); await page.waitForTimeout(900);
+    T.ok(/Leaderboard/.test(await page.locator('.bhead').innerText()) && !/#board/.test(page.url()), 'a #board link opens the leaderboard');
+    T.ok(db.posts.some(p => p.fn === 'submit_score' && p.p_score === 640) && /Rhea/.test(await page.locator('.board .rows li.me').innerText()), 'falls back to the older function ' + JSON.stringify(db.posts.map(p => p.fn)));
+    T.errs.splice(0, T.errs.length, ...T.errs.filter(e => !/submit_run/.test(e))); // the browser logs the expected 404
     fails += await T.done(); }
 
   // 5. Stepping back a day
