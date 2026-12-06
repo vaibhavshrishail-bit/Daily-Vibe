@@ -4,6 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Vibe</title>
+<meta name="description" content="A daily five-round game of maps, languages, science and mental math, with a wagered final clue and a leaderboard.">
+<meta name="theme-color" content="#14243a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Daily Vibe">
+<meta property="og:title" content="Daily Vibe">
+<meta property="og:description" content="Five rounds and a wagered final clue. Maps, languages, science and mental math. Same run for everyone, every day.">
+<meta property="og:url" content="https://vaibhavshrishail-bit.github.io/Daily-Vibe/">
+<meta property="og:image" content="https://vaibhavshrishail-bit.github.io/Daily-Vibe/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Daily Vibe: five rounds and a wagered final clue">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Daily Vibe">
+<meta name="twitter:description" content="Five rounds and a wagered final clue. Maps, languages, science and mental math.">
+<meta name="twitter:image" content="https://vaibhavshrishail-bit.github.io/Daily-Vibe/og.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Daily Vibe">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 /* Oxbow: a survey chart you can play. Chart-paper ground, buff land, shoal-blue water, navy ink,
    and chart magenta for every mark the player or the answer makes. One column, controls in thumb reach. */
@@ -255,6 +277,11 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 .cardimg{flex:1 1 0;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}.cardimg canvas{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.55)}
 .cardbtns{display:flex;gap:8px;width:100%;max-width:440px}.cardbtns .btn{flex:1;min-height:50px;padding:8px 10px;font-size:15.5px;background:#fbfdfb;color:#14243a;border-color:#fbfdfb}
 .cardbtns .btn.ghost{background:transparent;color:#fbfdfb}
+/* a country outline above a question; the report link under the sources; the new-version notice */
+.fig{border:1.5px solid var(--ink);background:var(--sheet);padding:6px}.shape{display:block;width:100%;height:auto;max-height:42vh}.shape path{fill:var(--land);stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.srcwrap{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.report{border:0;background:none;padding:6px 0;font:500 13px var(--ui);color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+.update{border:1.5px solid var(--mag);border-radius:10px;background:var(--sheet);padding:10px 12px;font:600 14.5px var(--ui);color:var(--ink);text-align:left}
 /* speed bonus */
 .clock{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:58px;padding:4px 8px;border:1.5px solid var(--ink);border-radius:12px;background:var(--sheet);font-variant-numeric:tabular-nums}
 .clock b{font:700 17px/1.1 var(--ui)}.clock span{font:700 13px/1.1 var(--ui);color:var(--mag)}.clock[data-t="0"] span{color:var(--ink2)}

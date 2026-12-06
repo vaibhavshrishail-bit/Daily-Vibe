@@ -827,6 +827,13 @@ module.exports = async function buildGeo() {
     r.mode = 'geo';
     if (r.kind === 'imgpin' || r.kind === 'globe') { if (TARGET[r.id]) r.target = TARGET[r.id]; else if (!SHELVED.includes(r.id)) throw new Error('pin round without a stated target: ' + r.id); }
     if (r.answer.along && !r.overlay) throw new Error('credit along a feature needs the feature drawn: ' + r.id);
+    // A tap is only as exact as a fingertip. On the narrowest common phone a plate is 343 px wide, and the full-marks zone
+    // must be at least 18 px in radius there. A smaller zone is widened to fit, and its fall-off kept at least twice as wide.
+    if (r.kind === 'imgpin' && !r.answer.region) {
+      const g = r.views[0].geo, x = lon => (lon - g.lw) / (g.le - g.lw) * g.w, kmPerPx = d3.geoDistance([g.lw, r.answer.lat], [g.le, r.answer.lat]) * 6371 / 343, need = Math.ceil(18 * kmPerPx / 5) * 5;
+      if (!(kmPerPx > 0)) throw new Error('cannot size the target of ' + r.id);
+      if (r.answer.full < need) { console.log(`  target widened: ${r.id} ${r.answer.full} -> ${need} km`); r.answer.full = need; r.answer.scale = Math.max(r.answer.scale, need * 2); }
+    }
   });
   return R;
 };

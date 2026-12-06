@@ -3,6 +3,7 @@
 // and the leaderboard tab shows only this device's results.
 const CFG = window.DAILY_VIBE || {};
 export const SITE = CFG.site || '';
+export const OFFLINE = !!CFG.sw; // the website copy installs a service worker; the copy inside Claude does not
 export const boardOn = () => !!(CFG.url && CFG.key);
 // the key goes in the apikey header; an older JWT-style key is also sent as a bearer token
 const headers = () => ({ apikey: CFG.key, 'Content-Type': 'application/json', ...(/^eyJ/.test(CFG.key) ? { Authorization: 'Bearer ' + CFG.key } : {}) });

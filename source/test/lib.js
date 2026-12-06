@@ -11,6 +11,8 @@ async function open(opts = {}) {
   const page = await ctx.newPage(); const errs = [];
   page.on('pageerror', e => errs.push('PAGEERROR ' + e.message)); page.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.location().url || '')) errs.push('CONSOLE ' + m.text() + ' ' + (m.location().url || '')); });
   await page.addInitScript(css => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); }); }, FONT_CSS);
+  // most tests are about play, not about joining: they start with a name already chosen unless they ask to be a new visitor
+  if (opts.state && opts.state.name === undefined && !opts.anon) opts.state = { ...opts.state, name: 'Tester', dev: '99999999-aaaa-4bbb-8ccc-dddddddddddd' };
   if (opts.state) await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('dailyvibe.v1', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(opts.state));
   // tests never talk to the real leaderboard: config.js is swapped for a blank one, or for one a test supplies
   await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.DAILY_VIBE=' + JSON.stringify(opts.config || { site: 'https://example.test/daily-vibe/' }) + ';' }));

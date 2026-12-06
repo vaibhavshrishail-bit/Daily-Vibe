@@ -2,6 +2,15 @@
 const { open } = require('./lib');
 (async () => {
   const T = await open(); const { page, ok } = T;
+  // ---- a new visitor names themselves before anything is played
+  ok(/Welcome to Daily Vibe/.test(await T.text()) && /Your leaderboard name/.test(await T.text()) && await page.locator('.plate, .opt, .globe').count() === 0, 'a new visitor sees the name screen first, with no round behind it');
+  ok(!(await T.state()).daily || Object.keys((await T.state()).daily).length === 0, 'no run starts before the name is given');
+  await T.dock(); ok(!(await T.state()).name && /Type a name to start/.test(await T.text()), 'a blank name is refused');
+  await T.shot('d00-name');
+  await page.locator('.tabs button', { hasText: 'Games' }).click(); await page.waitForTimeout(300); ok(/Map room/.test(await T.text()), 'the Games tab can still be opened without a name');
+  await page.locator('.today.run .btn').click(); await page.waitForTimeout(300); ok(/Welcome to Daily Vibe/.test(await T.text()) && /Start the endless run/.test(await page.locator('#dock').innerText()) && !(await T.state()).run, 'the endless run asks for the name first too');
+  await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(300);
+  await page.locator('#player-name').fill('  Vaibhav   S  '); await T.dock(); ok((await T.state()).name === 'Vaibhav S', 'the name is saved, trimmed: ' + (await T.state()).name);
   let s = await T.state(); const D0 = Object.values(s.daily)[0];
   console.log('plan:', D0.rounds.join(', '), '| final', D0.fid);
   // ---- round 1: satellite pin, one hint, near miss
@@ -67,10 +76,16 @@ const { open } = require('./lib');
   await page.locator('#dock .btn, #view .btn').filter({ hasText: 'Copy as text' }).click(); await page.waitForTimeout(300); ok(await page.locator('.toast').count() === 1, 'copy gives feedback: ' + (await page.locator('.toast').innerText().catch(() => '')));
   // ---- map room and free play
   await page.locator('#home').click(); await page.waitForTimeout(300); ok(/Map room/.test(await T.text()) && /Finished with 0 points/.test(await T.text()) && /Field log/.test(await T.text()), 'map room shows the finished daily and the log'); await T.shot('d19-home');
-  await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); ok(/Free play/.test(await T.text()), 'free play opens straight into a round'); const fid = (await T.state()).free.id;
-  await T.reload(); ok((await T.state()).free.id === fid && /Free play/.test(await T.text()), 'refresh keeps the same free-play round');
+  ok((await page.locator('.mode em').allInnerTexts()).every(t => t === 'opens soon'), 'on day 1 no single game is open yet: nothing has been in a past daily');
+  await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); ok(/Nothing to replay here yet/.test(await T.text()) && !(await T.state()).free, 'a single game with nothing past explains why and deals nothing');
+  await T.dock(1);
   // next day: a new run, nothing lost for the gap
   await page.clock.setFixedTime(new Date(2026, 11, 8, 9, 0, 0)); await T.reload(); ok(/Daily № 4/.test(await T.text()) && /Today’s run/.test(await T.text()) && /Start the clock/.test(await page.locator('#dock').innerText()), 'three days later opens Daily № 4 with no penalty, waiting at its start screen');
   await T.dock(); ok(/Daily № 4, round 1 of 5/.test(await T.text()), 'and starts on round 1');
+  // single games on day 4: only rounds from days 1 to 3
+  await page.locator('#menu').click(); await page.waitForTimeout(300); const labels = await page.locator('.mode em').allInnerTexts(); ok(/^\d+ (new|open)$/.test(labels[0]) && labels.filter(t => t === 'opens soon').length >= 3, 'on day 4 the games that were in days 1 to 3 are open: ' + labels.join(' | '));
+  await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); const fid = (await T.state()).free.id;
+  ok(/Single game, \d of 6 open/.test(await T.text()) && ['nile-fan', 'wakhan', 'africa-equator', 'nyc-delhi', 'dover', 'thames'].includes(fid), 'a single game deals a round from a past daily: ' + fid);
+  await T.reload(); ok((await T.state()).free.id === fid && /Single game/.test(await T.text()), 'refresh keeps the same single-game round');
   const f = await T.done(); console.log(f ? `${f} FAILED` : 'DAILY RUN: ALL CHECKS PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -19,24 +19,37 @@ for (const r of B.geo) { ok(r.sources.length >= 1, 'geo source ' + r.id); ok(r.r
 for (const r of [...B.lang, ...B.exp]) ok(r.sources.length >= 1, 'source ' + r.id);
 const idsAll = Object.keys(C.ROUND); ok(idsAll.length === [B.geo, ...C.SIDE.map(m => B[m])].flat().length, 'no id collisions across categories'); ok(new Set(idsAll).size === idsAll.length, 'unique ids');
 
-// schedule: 200 days, valid ids, no final spoiled by a round, every deck used up before any round returns
-const MODES_ALL = ['geo', ...C.SIDE];
+// schedule, 400 days: a written geography round, three written rounds from three other games, and a computed geography round.
+// No written round and no final clue is ever dealt twice. When the written bank is spent, computed rounds take the empty slots.
 console.log('decks:', Object.entries(C._POOL).map(([k, v]) => k + ' ' + v.length).join(', '));
-const seen = Object.fromEntries(Object.keys(C._POOL).map(k => [k, []])); let themed = 0; const usedCat = Object.fromEntries(C.SIDE.map(m => [m, 0]));
 const SERVED3 = [['nile-fan', 'tokyo-metro', 'free-throws', 'hoop', 'wakhan', 'f-kailash'], ['africa-equator', 'doubling', 'tank', 'hangul-block', 'nyc-delhi', 'f-eastriver'], ['dover', 'mirror', 'polynesian', 'sun-volume', 'thames', 'f-greenland']];
 SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...p.rounds, p.final.id]) === JSON.stringify(d), 'day ' + (i + 1) + ' stays as it was served'); });
-for (let n = 1; n <= 200; n++) {
-  const p = C.dailyPlan(n); ok(p.rounds.length === 5 && p.rounds.every(id => C.ROUND[id]), 'plan rounds day ' + n); ok(p.final && p.final.clue && p.final.accept.length, 'plan final day ' + n);
-  ok(!(p.final.avoid || []).some(a => p.rounds.includes(a)), 'final spoiled day ' + n + ' ' + p.final.id);
-  ok(new Set(p.rounds).size === 5, 'distinct rounds day ' + n);
-  if (p.themed) { themed++; continue; }
-  ok(C.ROUND[p.rounds[0]].opener, 'opener first day ' + n); ok(C.ROUND[p.rounds[0]].mode === 'geo' && C.ROUND[p.rounds[4]].mode === 'geo', 'geo bookends ' + n);
-  const mids = p.rounds.slice(1, 4).map(id => C.ROUND[id].mode); ok(new Set(mids).size === 3 && mids.every(m => C.SIDE.includes(m)), 'three different side categories ' + n); mids.forEach(m => usedCat[m]++);
-  for (const id of p.rounds) { const r = C.ROUND[id], k = r.mode === 'geo' ? (r.opener ? 'opener' : 'geo') : r.mode; const pool = C._POOL[k]; if (seen[k].length === pool.length) seen[k] = []; ok(!seen[k].includes(id), `repeat before deck used up: ${id} day ${n}`); seen[k].push(id); }
-}
-ok(Math.max(...Object.values(usedCat)) - Math.min(...Object.values(usedCat)) <= 3, 'side categories share the daily slots evenly ' + JSON.stringify(usedCat));
+{ const usedR = new Set(), usedF = new Set(); let themed = 0, lastWritten = 0, firstGap = 0, firstFillFinal = 0;
+  for (let n = 1; n <= 400; n++) {
+    const p = C.dailyPlan(n); ok(p.rounds.length === 5 && new Set(p.rounds).size === 5, 'five distinct rounds day ' + n);
+    for (const id of p.rounds) { if (C.ROUND[id]) { ok(!usedR.has(id), `written round dealt twice: ${id} day ${n}`); usedR.add(id); lastWritten = n; } else ok(new RegExp(`^fill:${n}:[0-4]$`).test(id), 'a slot without a written round holds that day’s computed round ' + id); }
+    ok(p.final && p.final.id && !usedF.has(p.final.id), `final clue dealt twice: ${p.final && p.final.id} day ${n}`); usedF.add(p.final.id);
+    if (p.final.fill) { ok(p.final.id === 'fillfinal:' + n, 'computed final ' + n); firstFillFinal = firstFillFinal || n; } else { ok(p.final.clue && p.final.accept.length, 'plan final day ' + n); ok(!(p.final.avoid || []).some(a => p.rounds.includes(a)), 'final spoiled day ' + n + ' ' + p.final.id); }
+    if (p.themed) { themed++; ok(p.rounds.every(id => C.ROUND[id]), 'a themed day is all written ' + n); continue; }
+    if (n <= 3) continue;
+    ok(p.rounds[4] === `fill:${n}:4`, 'the fifth round is the computed one, day ' + n);
+    const written = p.rounds.slice(0, 4).filter(id => C.ROUND[id]); if (written.length < 4 && !firstGap) firstGap = n;
+    if (C.ROUND[p.rounds[0]]) ok(C.ROUND[p.rounds[0]].mode === 'geo', 'a written geography round opens day ' + n);
+    const mids = p.rounds.slice(1, 4).filter(id => C.ROUND[id]).map(id => C.ROUND[id].mode); ok(mids.every(m => C.SIDE.includes(m)), 'middle rounds come from the other games ' + n);
+    if (!firstGap && n < 12) ok(new Set(mids).size === 3, 'three different games in the middle ' + n);
+  }
+  ok(usedR.size === Object.keys(C.ROUND).length, `every written round is dealt exactly once (${usedR.size} of ${Object.keys(C.ROUND).length})`);
+  ok(themed === B.themes.length, 'each themed day runs once: ' + themed);
+  console.log('daily runway: written rounds last to day', lastWritten, '| first day short of four written rounds:', firstGap, '| first computed final: day', firstFillFinal); }
 ok(C.dailyPlan(4).rounds.slice(1, 4).some(id => ['hist', 'sky', 'life', 'arts'].includes(C.ROUND[id].mode)), 'new categories appear on day 4');
 ok(C.dailyPlan(0) === C.dailyPlan(1) && C.dailyPlan(-5) === C.dailyPlan(1), 'days before the start fall back to day 1');
+// the ledger: once a day is in it, that day is fixed, and the days after it still never repeat a round
+{ const ledger = [1, 2, 3, 4, 5, 6, 7].map(n => { const p = C.dailyPlan(n); return { rounds: p.rounds, final: p.final.id, ...(p.themed ? { themed: true } : {}) }; }), S2 = C.makeSchedule(999, ledger), seen2 = new Set();
+  for (let n = 1; n <= 7; n++) ok(JSON.stringify(S2.plan(n).rounds) === JSON.stringify(C.dailyPlan(n).rounds) && S2.plan(n).final.id === C.dailyPlan(n).final.id, 'a day in the ledger is served as recorded, whatever the shuffle: day ' + n);
+  for (let n = 1; n <= 120; n++) for (const id of S2.plan(n).rounds) { if (!C.ROUND[id]) continue; ok(!seen2.has(id), 'no repeat after a longer ledger: ' + id); seen2.add(id); } }
+ok(C.pastRounds(1).length === 0 && C.pastRounds(4).length === 15 && C.pastRounds(4).every(id => SERVED3.flat().includes(id)), 'single games may deal only rounds from days already past');
+for (const r of Object.values(C.ROUND)) { const t = C.readSecs(r); ok(t >= 2 && t <= 15 && Number.isInteger(t), 'reading time ' + r.id + ' ' + t); }
+ok(C.readSecs({ prompt: 'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen' }) === 4 && C.readSecs({ prompt: 'Short' }) === 2, 'reading time is a quarter of a second a word');
 // every written round and most finals carry a longer story; new-category rounds are complete
 for (const r of Object.values(C.ROUND)) { ok(typeof r.deep === 'string' && r.deep.split(' ').length >= 25, 'longer story ' + r.id); ok(r.deep !== r.explain, 'longer story adds to the explanation ' + r.id); ok(!/undefined|NaN/.test(r.deep), 'clean text ' + r.id); }
 ok(B.finals.filter(f => !f.deep).length <= 2, 'finals without a longer story: ' + B.finals.filter(f => !f.deep).map(f => f.id));
@@ -49,7 +62,6 @@ for (const m of ['hist', 'sky', 'life', 'arts']) { ok(B[m].length >= 6, m + ' ha
 { const g = id => B.hist.concat(B.sky, B.life, B.arts).find(r => r.id === id).answer();
   ok(g('h-east-west') === 977 && g('h-flight-moon') === 66 && g('a-numerals') === 1813 && g('a-octave') === 1760 && g('l-codons') === 64 && g('l-mendel') === 25 && g('l-cell') === 4 && g('l-breath') === 8640 && g('s-ocean') === 2500 && g('s-quake') === 1000, 'new-category arithmetic');
   ok(Math.abs(g('s-moons') - 3.668) < 0.001 && Math.abs(g('s-echo') - 2.533) < 0.001, 'moon sums'); ok(Math.abs(152.1 / 147.1 - 1.034) < 0.001, 'orbit varies by about 3%'); ok(2600 - 30 > 30 + 1969, 'Cleopatra is nearer the Moon landing'); ok(1325 - 1096 > 200, 'Oxford is older by two centuries'); }
-ok(themed === 33, 'themed every sixth day: ' + themed);
 console.log('day 1:', C.dailyPlan(1).rounds.join(', '), '| final', C.dailyPlan(1).final.id); console.log('day 2:', C.dailyPlan(2).rounds.join(', '), '| final', C.dailyPlan(2).final.id); console.log('day 6:', C.dailyPlan(6).rounds.join(', '), '| final', C.dailyPlan(6).final.id);
 ok(C.dayNo(new Date(2026, 11, 5)) === 1 && C.dayNo(new Date(2026, 11, 6, 23, 59)) === 2 && C.dayNo(new Date(2027, 2, 15)) === 101, 'day numbers across DST');
 
@@ -191,13 +203,74 @@ for (let x = 0; x < N; x++) for (let i = 0; i < N; i++) { if (i === x) continue;
 for (let i = 0; i < LANDS.length; i++) for (let j = i + 1; j < LANDS.length; j++) { const A = LANDS[i], B = LANDS[j], R = Q.quickRound(`q:area:${i}:${j}`), q = Math.max(A[1], B[1]) / Math.min(A[1], B[1]);
   ok(!!R === (q >= 1.25 && q <= 5), `area asked only with a clear margin ${A[0]}/${B[0]}`); if (!R) continue; count.area++; tightArea = Math.min(tightArea, q);
   ok(R.correct === (A[1] > B[1] ? 0 : 1) && R.correct === (neArea.get(A[0]) > neArea.get(B[0]) ? 0 : 1) && R.choices[R.correct].t === (A[1] > B[1] ? A : B)[0] && R.explain.startsWith(R.choices[R.correct].t + ','), `area answer agrees in both sources ${A[0]}/${B[0]}`); }
-ok(['pin', 'ns', 'km', 'near', 'area'].every(k => count[k] === QC[k]) && QC.total === count.pin + count.ns + count.km + count.near + count.area, `the published counts match the enumeration ${JSON.stringify(count)} vs ${JSON.stringify(QC)}`);
+ok(['pin', 'ns', 'km', 'near', 'area'].every(k => count[k] === QC[k]), `the published counts match the enumeration ${JSON.stringify(count)} vs ${JSON.stringify(QC)}`);
 ok(QC.total >= 100000 && count.ns + count.km + count.area + count.pin >= 50000, 'the bank holds well over 100,000 map questions');
 ok(Q.quickRound('q:pin:99999') === null && Q.quickRound('q:math:nope:1') === null && Q.quickRound('nile-fan') === null && Q.quickRound('q:area:0:99999') === null, 'bad quick ids are refused');
 
+// ---- knowledge questions (capitals, borders, outlines), each fact set against the countries dataset again here
+const CAPS = window.OXBOW_CAPS, BORD = window.OXBOW_BORD;
+{ const wcAll = require('world-countries'), byName = new Map(wcAll.map(c => [c.name.common === 'DR Congo' ? 'Democratic Republic of the Congo' : c.name.common, c]));
+  ok(CAPS.length >= 150 && !CAPS.some(c => ['Equatorial Guinea', 'Indonesia', 'Egypt', 'Iran', 'Israel', 'Burundi', 'South Africa', 'Bolivia', 'Netherlands', 'Malaysia', 'Sri Lanka'].includes(c[0])), 'countries whose capital is moving, split or contested are left out');
+  ok(QC.cap === CAPS.length * 2 && QC.shape === LANDS.filter(l => l[3]).length, 'capital and outline counts');
+  CAPS.forEach((c, i) => { const w = byName.get(c[0]); ok(w && w.unMember && w.capital.length === 1 && w.capital[0] === c[1], 'capital row ' + c[0]);
+    for (const kind of ['cap', 'capof']) { const r = Q.quickRound(`q:${kind}:${i}`), right = kind === 'cap' ? c[1] : c[0];
+      ok(r && r.choices.length === 4 && new Set(r.choices.map(o => o.t)).size === 4 && r.choices[r.correct].t === right && JSON.stringify(Q.quickRound(r.id).choices) === JSON.stringify(r.choices), `${kind} round ${c[0]}`);
+      r.choices.forEach((o, k) => { if (k === r.correct) return; if (kind === 'cap') ok(o.t !== c[1] && CAPS.some(q => q[1] === o.t), 'a wrong capital is another country’s capital'); else ok(byName.get(o.t) && !byName.get(o.t).capital.includes(c[1]), 'a wrong country has a different capital'); }); } });
+  let bdN = 0; const code = i => byName.get(BORD.n[i][0]).cca3, held = (x, z) => BORD.hold.some(([p, q]) => (p === x && q === z) || (p === z && q === x));
+  for (const [x0, y0] of BORD.adj) for (const [x, y] of [[x0, y0], [y0, x0]]) { const r = Q.quickRound(`q:bd:${x}:${y}`), wx = byName.get(BORD.n[x][0]);
+    ok(wx.borders.includes(code(y)), 'an agreed border is in the dataset: ' + BORD.n[x][0] + ' / ' + BORD.n[y][0]);
+    if (BORD.skip.includes(x) || BORD.skip.includes(y)) { ok(r === null, 'a country with a disputed border is never asked about'); continue; }
+    ok(r && r.choices.length === 4 && new Set(r.choices.map(o => o.t)).size === 4 && r.choices[r.correct].t === BORD.n[y][0], `border round ${BORD.n[x][0]} / ${BORD.n[y][0]}`); if (!r) continue; bdN++;
+    r.choices.forEach((o, k) => { if (k === r.correct) return; const z = BORD.n.findIndex(q => q[0] === o.t), wz = byName.get(o.t);
+      ok(z >= 0 && !wx.borders.includes(wz.cca3) && !wz.borders.includes(wx.cca3) && !BORD.skip.includes(z) && !held(x, z), `a wrong option does not border ${BORD.n[x][0]}: ${o.t}`); }); }
+  ok(bdN === QC.bd, `border count ${bdN} vs ${QC.bd}`);
+  const names = new Set(LANDS.map(l => l[0]));
+  LANDS.forEach((l, i) => { const r = Q.quickRound('q:shape:' + i); if (!l[3]) { ok(r === null && true, 'no outline round ' + l[0]); return; }
+    ok(/^M[\d ML Z]+Z$/.test(l[3]) && l[3].match(/\d+/g).every(v => +v >= 0 && +v <= 480), 'outline path is clean ' + l[0]);
+    ok(r && r.figure.includes(l[3]) && r.choices.length === 4 && new Set(r.choices.map(o => o.t)).size === 4 && r.choices[r.correct].t === l[0] && r.choices.every(o => names.has(o.t) && LANDS.find(q => q[0] === o.t)[3]), 'outline round ' + l[0]); });
+  ok(['India', 'Pakistan', 'China', 'Russia'].every(n => !LANDS.find(l => l[0] === n) || !LANDS.find(l => l[0] === n)[3]), 'outlines that depend on a disputed boundary are not drawn');
+  QC.total === ['pin', 'ns', 'km', 'near', 'area', 'shape', 'cap', 'bd'].reduce((a, k) => a + QC[k], 0) || ok(false, 'published total'); }
+
+// ---- four-option questions: 60,000 random draws of each kind, answers re-derived on the ellipsoid and from the outlines
+{ const r = C.rng(4242), pick = (m, k) => { const st = new Set(); while (st.size < k) st.add(Math.floor(r() * m)); return [...st].sort((a, b) => a - b); }; let made = { n4: 0, c4: 0, a4: 0 };
+  for (let t = 0; t < 60000; t++) {
+    const p = pick(N, 4), R4 = Q.quickRound('q:n4:' + p.join(':')), north = p.reduce((a, b) => a + b, 0) % 2 === 0, byLat = p.slice().sort((a, b) => north ? CITY[b][3] - CITY[a][3] : CITY[a][3] - CITY[b][3]), clear = Math.abs(CITY[byLat[0]][3] - CITY[byLat[1]][3]) >= 3;
+    ok(!!R4 === clear, 'farthest-north asked only with a clear leader'); if (R4) { made.n4++; ok(R4.correct === p.indexOf(byLat[0]) && new RegExp(north ? 'north' : 'south').test(R4.prompt) && R4.choices.every((o, k) => o.t.startsWith(CITY[p[k]][0] + ', ')), 'farthest-north answer ' + R4.id); }
+    const x = Math.floor(r() * N), q = pick(N, 4); if (!q.includes(x)) { const R5 = Q.quickRound(`q:c4:${x}:${q.join(':')}`), ds = q.map(i => sph[x][i]).sort((a, b) => a - b), ok5 = ds[0] >= 300 && ds[1] / ds[0] >= 1.3, best = q.slice().sort((a, b) => ell[x][a] - ell[x][b])[0];
+      ok(!!R5 === ok5, 'closest-of-four asked only with a clear margin'); if (R5) { made.c4++; ok(R5.correct === q.indexOf(best) && R5.prompt.includes(CITY[x][0]), 'closest-of-four answer agrees on the ellipsoid ' + R5.id); } }
+    const a = pick(LANDS.length, 4), R6 = Q.quickRound('q:a4:' + a.join(':')), big = a.slice().sort((i, j) => LANDS[j][1] - LANDS[i][1]), ok6 = LANDS[big[0]][1] / LANDS[big[1]][1] >= 1.25, bigNE = a.slice().sort((i, j) => neArea.get(LANDS[j][0]) - neArea.get(LANDS[i][0]))[0];
+    ok(!!R6 === ok6, 'largest-of-four asked only with a clear margin'); if (R6) { made.a4++; ok(R6.correct === a.indexOf(big[0]) && big[0] === bigNE, 'largest-of-four answer agrees in both sources ' + R6.id); }
+  }
+  ok(Q.quickRound('q:n4:3:2:5:9') === null && Q.quickRound('q:n4:1:2:3') === null && Q.quickRound('q:c4:5:1:5:7:9') === null && Q.quickRound('q:a4:1:1:2:3') === null, 'malformed four-option ids are refused');
+  console.log('four-option draws that made a fair question, of 60,000 each:', JSON.stringify(made)); }
+
+// ---- difficulty levels: each level only ever offers questions inside its own limits
+{ const tierOf = name => CITY.find(c => name === c[0] || name.startsWith(c[0] + ','))[5];
+  for (const lv of [0, 1, 2]) { const L = Q.LEVELS[lv]; for (const fam of ['pin', 'ns', 'near', 'km', 'area', 'shape', 'cap']) for (let t = 0; t < 150; t++) {
+    const g = Q.nextQuick(fam, new Set(), [], lv), R = g && Q.quickRound(g.id); ok(!!R, `level ${lv} can deal ${fam}`); if (!R) continue; const v = g.id.split(':').slice(2).map(Number), kind = g.id.split(':')[1];
+    if (['pin', 'ns', 'km', 'near', 'n4', 'c4'].includes(kind)) ok(v.every(i => CITY[i][5] <= L.tier), `level ${lv} keeps to its city tier: ${g.id}`);
+    if (fam === 'ns' || fam === 'near' || fam === 'area') ok((R.choices.length === 4) === L.four, `level ${lv} offers ${L.four ? 'four' : 'two'} options: ${g.id}`);
+    if (kind === 'ns') ok(Math.abs(CITY[v[0]][3] - CITY[v[1]][3]) >= L.ns, 'latitude margin at level ' + lv);
+    if (kind === 'n4') { const lat = v.map(i => CITY[i][3]).sort((a, b) => /north/.test(R.prompt) ? b - a : a - b); ok(Math.abs(lat[0] - lat[1]) >= L.ns, 'four-way latitude margin at level ' + lv); }
+    if (kind === 'near' || kind === 'c4') { const d = v.slice(1).map(i => sph[v[0]][i]).sort((a, b) => a - b); ok(d[1] / d[0] >= L.near, 'distance margin at level ' + lv); }
+    if (kind === 'area' || kind === 'a4') { const ar = v.map(i => LANDS[i][1]).sort((a, b) => b - a); ok(ar[0] / ar[1] >= L.area && ar.every(x => x >= L.land), 'area margin at level ' + lv); }
+    if (kind === 'shape') ok(LANDS[v[0]][1] >= L.land, 'outline size at level ' + lv);
+  } }
+  ok(Q.levelFor(0) === 0 && Q.levelFor(4) === 0 && Q.levelFor(5) === 1 && Q.levelFor(14) === 1 && Q.levelFor(15) === 2 && Q.levelFor(400) === 2, 'the level follows the streak');
+  ok(CITY.filter(c => c[5] === 1).length >= 40 && CITY.every(c => [1, 2, 3].includes(c[5])) && Math.max(...Object.values(CITY.filter(c => c[5] === 1).reduce((a, c) => (a[c[1]] = (a[c[1]] || 0) + 1, a), {}))) <= 3, 'city tiers: enough first-tier cities, and no more than three from one country'); }
+
+// ---- the daily run's computed round and computed final: fixed by the day, and always playable
+for (let n = 4; n <= 400; n++) { for (const slot of [0, 1, 2, 3, 4]) { const id = `fill:${n}:${slot}`, r = Q.fillRound(id), again = Q.fillRound(id);
+    ok(r && r.id === id && r.fill && C.MODES[r.mode] && ['lang', 'est'].includes(r.engine) && r.prompt && JSON.stringify(r.choices || r.given) === JSON.stringify(again.choices || again.given), 'computed daily round ' + id);
+    if (slot === 4) ok(r.mode === 'geo' && C.readSecs(r) >= 2, 'the fifth round is a geography question ' + id);
+    if (r.engine === 'lang') ok(r.correct >= 0 && r.correct < r.choices.length && r.hints.length >= 1 && r.explain, 'computed choice round is complete ' + id); else ok(isFinite(r.answer()) && C.estPct(r, r.answer()) === 1, 'computed estimate round is complete ' + id); }
+  const f = Q.fillFinal('fillfinal:' + n); ok(f && f.clue && f.answer && f.accept.includes(f.answer) && C.matches(f.answer, f.accept) && C.matches(f.answer.toLowerCase(), f.accept) && CAPS.some(c => c[1] === f.answer && f.clue.includes(c[0])), 'computed final clue ' + n); }
+ok(Q.fillRound('fill:x:1') === null && Q.fillRound('q:pin:1') === null && Q.fillFinal('f-kailash') === null, 'other ids are not computed rounds');
+{ const kinds = {}; for (let n = 4; n <= 200; n++) { const r = Q.fillRound(`fill:${n}:4`); const k = r.tag || r.title.split(' ')[0]; kinds[k] = (kinds[k] || 0) + 1; } console.log('fifth-round kinds over 197 days:', JSON.stringify(kinds)); }
+
 // ---- dealing: nothing asked twice, and nothing from the written bank
-{ const asked = new Set(), ids = [], ROTA = ['pin', 'math', 'ns', 'math', 'near', 'km', 'math', 'area']; let recent = [];
-  for (let n = 0; n < 6000; n++) { let got = null; for (let k = 0; k < ROTA.length && !got; k++) got = Q.nextQuick(ROTA[(n + k) % ROTA.length], asked, recent);
+{ const asked = new Set(), ids = [], ROTA = ['pin', 'math', 'ns', 'shape', 'math', 'near', 'km', 'cap', 'math', 'area', 'bd', 'math']; let recent = [];
+  for (let n = 0; n < 6000; n++) { let got = null; for (let k = 0; k < ROTA.length && !got; k++) got = Q.nextQuick(ROTA[(n + k) % ROTA.length], asked, recent, n < 40 ? 0 : n < 200 ? 1 : 2);
     ok(got && Q.quickRound(got.id) && got.id.startsWith('q:') && !C.ROUND[got.id], 'a dealt question is playable and computed'); ok(!asked.has(got.sig), 'never the same question twice: ' + got.id); asked.add(got.sig); ids.push(got.id);
     if (got.id.startsWith('q:math:')) { const t = got.id.split(':')[2]; ok(!recent.slice(-2).includes(t) || Q.QUICK.templates.length < 4, 'calculation types are spread out'); recent = [...recent, t].slice(-5); } }
   const pins = ids.filter(i => i.startsWith('q:pin:')); ok(new Set(pins).size === pins.length && pins.length === N, `all ${N} city pins come up once each and are then retired (${pins.length})`);
@@ -216,6 +289,7 @@ console.log('distinct questions seen per calculation type in 600 draws:', JSON.s
   ok(nearDio.length >= 2 && dio.answer.kmax >= 40, `both Diomede islands are drawn on the globe and the result zooms in to them (${nearDio.length})`);
   ok(islets.coordinates.every(([ring]) => d3.geoArea({ type: 'Polygon', coordinates: [ring] }) < 0.01), 'islet outlines wind the right way');
   ok(/ZMAX = 1[0-9]{2}/.test(fs.readFileSync(path.join(ROOT, 'src/globe.js'), 'utf8')), 'the globe zooms far enough to show an islet');
+  for (const r of GEO.filter(r => r.kind === 'imgpin' && !r.answer.region)) { const g = r.views[0].geo, px = r.answer.full / (d3.geoDistance([g.lw, r.answer.lat], [g.le, r.answer.lat]) * 6371 / 343); ok(px >= 17.9, `${r.id}: the full-marks zone is at least a fingertip wide (${px.toFixed(1)} px)`); }
   ok(C.speedTier(0)[1] === 50 && C.speedTier(3000)[1] === 50 && C.speedTier(3001)[1] === 30 && C.speedTier(10000)[1] === 30 && C.speedTier(10001)[1] === 10 && C.speedTier(30000)[1] === 10 && C.speedTier(30001)[1] === 0 && C.speedTier(30001)[2] === 'Slowww solve', 'speed tiers at their edges'); }
 
 console.log('race times', rA.tA.toFixed(3), rA.tB.toFixed(3), rB.tB.toFixed(3));

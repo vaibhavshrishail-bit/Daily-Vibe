@@ -39,7 +39,7 @@ let fails = 0;
   // 1. Tabs, an existing board, joining, and posting a finished daily
   reset();
   { const s = base(); s.daily[DAY] = finished({ done: true });
-    const T = await open({ state: s, config }); const { page } = T;
+    const T = await open({ anon: true, state: s, config }); const { page } = T;
     T.ok((await page.locator('.tabs button').allInnerTexts()).join('|') === 'Today|Games|Leaderboard', 'three tabs on the home screen');
     await page.locator('.tabs button', { hasText: 'Leaderboard' }).click(); await page.waitForTimeout(500);
     T.ok(/Leaderboard/.test(await T.text()) && /Today, Daily № 1/.test(await T.text()), 'leaderboard header and day');
@@ -82,7 +82,7 @@ let fails = 0;
   // 2. Finishing the daily with a name already set posts on its own; an endless streak posts as it grows
   reset();
   { const s = base(); s.name = 'Asha'; s.dev = '11111111-1111-4111-8111-111111111111'; s.view = 'daily'; s.daily[DAY] = finished({ cur: {} });
-    const T = await open({ state: s, config }); const { page } = T;
+    const T = await open({ anon: true, state: s, config }); const { page } = T;
     T.ok(/Correct: /.test(await T.text()) && await page.locator('.deep').count() === 1, 'final clue reveal shows the longer story');
     await T.dock(); await page.waitForTimeout(700);
     T.ok(db.posts.length === 1 && db.posts[0].p_mode === 'daily' && db.posts[0].p_score === 640 && db.posts[0].p_device === s.dev, 'finishing the run posts the score once ' + JSON.stringify(db.posts));
@@ -99,7 +99,7 @@ let fails = 0;
   // 3. No connection: the score waits in the outbox and goes out later
   reset(); db.fail = true;
   { const s = base(); s.name = 'Asha'; s.dev = '22222222-2222-4222-8222-222222222222'; s.view = 'daily'; s.daily[DAY] = finished({ cur: {} });
-    const T = await open({ state: s, config }); const { page } = T;
+    const T = await open({ anon: true, state: s, config }); const { page } = T;
     await T.dock(); await page.waitForTimeout(700);
     let st = await T.state(); T.ok(st.out.length === 1 && st.out[0].score === 640 && !st.sent[DAY + '|daily'], 'failed post stays in the outbox');
     await page.locator('.tabs button', { hasText: 'Leaderboard' }).click(); await page.waitForTimeout(900);
@@ -113,7 +113,7 @@ let fails = 0;
   // 4. A copy with no database configured (the Claude artifact): plays as before and says where the board lives
   reset();
   { const s = base(); s.daily[DAY] = finished({ done: true }); s.view = 'board';
-    const T = await open({ state: s }); const { page } = T;
+    const T = await open({ anon: true, state: s }); const { page } = T;
     T.ok(/not connected in this copy/.test(await T.text()) && await page.locator('.board a').getAttribute('href') === 'https://example.test/daily-vibe/', 'unconnected copy points to the website');
     T.ok(/Your score on this device: 640/.test(await T.text()) && db.gets === 0, 'own score still shown; no requests made');
     await page.locator('.namebox input').fill('Solo'); await page.locator('.namebox .btn').click(); await page.waitForTimeout(300);
@@ -123,7 +123,7 @@ let fails = 0;
   // 4b. A database without the newer function still takes scores; a link ending in #board opens the leaderboard
   reset(); db.old = true;
   { const s = base(); s.daily[DAY] = finished({ done: true }); s.name = 'Rhea'; s.dev = '11111111-2222-4333-8444-555555555555'; s.out = [{ mode: 'daily', day: DAY, score: 640, detail: '222221' }]; s.view = 'home';
-    const T = await open({ state: s, config }); const { page } = T;
+    const T = await open({ anon: true, state: s, config }); const { page } = T;
     await page.goto('http://127.0.0.1:8767/dist/index.html#board'); await page.waitForTimeout(900);
     T.ok(/Leaderboard/.test(await page.locator('.bhead').innerText()) && !/#board/.test(page.url()), 'a #board link opens the leaderboard');
     T.ok(db.posts.some(p => p.fn === 'submit_score' && p.p_score === 640) && /Rhea/.test(await page.locator('.board .rows li.me').innerText()), 'falls back to the older function ' + JSON.stringify(db.posts.map(p => p.fn)));
@@ -133,11 +133,11 @@ let fails = 0;
   // 5. Stepping back a day
   reset();
   { const s = base(); s.day = '2026-12-05'; s.view = 'board';
-    const T = await open({ state: s, config }); const { page } = T;
+    const T = await open({ anon: true, state: s, config }); const { page } = T;
     T.ok(await page.locator('.step button').first().isDisabled(), 'day 1 has no earlier day');
     fails += await T.done();
     const s2 = base(); s2.day = '2026-12-06'; s2.view = 'board';
-    const T2 = await open({ state: s2, config, date: new Date(2026, 11, 6, 9, 0, 0) });
+    const T2 = await open({ anon: true, state: s2, config, date: new Date(2026, 11, 6, 9, 0, 0) });
     T2.ok(/No scores for this day yet/.test(await T2.text()), 'an empty day says so');
     await T2.page.locator('.step button').first().click(); await T2.page.waitForTimeout(500);
     T2.ok(/Daily № 1/.test(await T2.text()) && /Mira/.test(await T2.text()), 'the previous day’s board loads');

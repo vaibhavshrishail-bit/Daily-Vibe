@@ -27,14 +27,16 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
       await T.dock(); await page.waitForTimeout(900);
       T.ok(/you were|exactly there/.test(await page.locator('.verdict').innerText()) && /of 80/.test(await page.locator('.stamp').innerText()), 'pin verdict and hint-capped score');
       T.ok(/Natural Earth/.test(await page.locator('.src').innerText()), 'pin source shown');
-    } else if (f === 'ns' || f === 'near' || f === 'area') {
-      const q = await page.locator('.prompt').innerText();
-      T.ok(await page.locator('.opt').count() === 2 && (f === 'ns' ? /^Which city is farther (north|south)\?$/ : f === 'near' ? /^Which is closer to .+: .+ or .+\?$/ : /^Which country is larger in area: .+ or .+\?$/).test(q), `${f} question reads cleanly: ${q}`);
+    } else if (['ns', 'near', 'area', 'n4', 'c4', 'a4', 'shape', 'cap', 'capof', 'bd'].includes(f)) {
+      const q = await page.locator('.prompt').innerText(), n = await page.locator('.opt').count(), two = ['ns', 'near', 'area'].includes(f);
+      const ask = { ns: /^Which city is farther (north|south)\?$/, near: /^Which is closer to .+: .+ or .+\?$/, area: /^Which country is larger in area: .+ or .+\?$/, n4: /^Which of these four cities is farthest (north|south)\?$/, c4: /^Which of these four cities is closest to .+\?$/, a4: /^Which of these four countries is the largest in area\?$/, shape: /^Which country has this outline\?$/, cap: /^What is the capital of .+\?$/, capof: /^.+ is the capital of which country\?$/, bd: /^Which of these countries shares a land border with .+\?$/ }[f];
+      T.ok(n === (two ? 2 : 4) && ask.test(q), `${f} question reads cleanly with ${two ? 'two' : 'four'} options: ${q}`);
+      if (f === 'shape') T.ok(await page.locator('.fig svg.shape path').count() === 1 && (await page.locator('.fig svg').boundingBox()).height > 120, 'the outline is drawn');
       if (first) await T.shot('e-' + f + '-0');
       await page.locator('.opt').first().click(); await T.dock(await page.locator('#dock .btn').count() - 1);
       const body = await T.text();
-      T.ok(/Correct: |It was: /.test(body) && (f === 'ns' ? /The latitudes/ : f === 'near' ? /The distances/ : /The areas/).test(body) && (f === 'area' ? /million km²|km²/ : f === 'ns' ? /°[NS]/ : / km/).test(body), `${f} reveal shows the numbers behind the answer`);
-      T.ok((f === 'area' ? /mledoze\/countries/ : /Natural Earth/).test(await page.locator('.src').innerText()), f + ' source shown');
+      T.ok(/Correct: |It was: /.test(body) && ({ ns: /The latitudes/, n4: /The latitudes/, near: /The distances/, c4: /The distances/, area: /The areas/, a4: /The areas/, shape: /The outline is drawn north-up/, cap: /is the capital of/, capof: /is the capital of/, bd: /Land neighbours of/ })[f].test(body), `${f} reveal explains the answer`);
+      T.ok((['area', 'a4', 'shape', 'cap', 'capof', 'bd'].includes(f) ? /mledoze\/countries/ : /Natural Earth/).test(await page.locator('.src').innerText()) && await page.locator('.report').count() === 1, f + ' source and report link shown');
       if (first) await T.shot('e-' + f + '-1');
     } else if (f === 'km') {
       T.ok(/How far apart are they/.test(await page.locator('.prompt').innerText()) && await page.locator('input[type=range]').getAttribute('max') === '20100', 'distance question with a slider that reaches the far side of the Earth');
@@ -54,14 +56,20 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
   }
   const st = await T.state();
   T.ok(new Set(ids).size === ids.length && new Set(st.asked).size === st.asked.length && st.asked.length === 25, 'no question repeats, and each is on the record (' + st.asked.length + ')');
-  T.ok(['pin', 'ns', 'near', 'km', 'area', 'math'].every(k => fam[k] >= 3), 'every family comes round: ' + JSON.stringify(fam));
+  const got = k => k.reduce((a, x) => a + (fam[x] || 0), 0);
+  T.ok(got(['pin']) === 2 && got(['ns', 'n4']) === 2 && got(['near', 'c4']) === 2 && got(['area', 'a4']) === 2 && got(['km']) === 2 && got(['shape']) === 2 && got(['cap', 'capof']) === 2 && got(['bd']) === 2 && got(['math']) === 8, 'every family comes round in turn: ' + JSON.stringify(fam));
   T.ok(Object.values(st.seen).flat().length === 0, 'no written round is used, so none is spent for the daily or the single games');
   T.ok(st.run.pts >= 0 && st.run.n === 24 && st.best.streak >= st.run.streak, 'run totals saved');
   T.ok(!st.daily['2026-12-05'] || !st.daily['2026-12-05'].results.length, 'the daily run is untouched');
   await page.locator('#menu').click(); await page.waitForTimeout(400);
-  T.ok(/24 rounds so far/.test(await T.text()) && /Keep going/.test(await T.text()) && /has been asked 25 of them so far, and none is asked twice/.test(await T.text()), 'map room shows the run and the record'); await T.shot('e-home-1');
+  T.ok(/24 rounds so far/.test(await T.text()) && /Keep going/.test(await T.text()) && /has been asked 25 so far, and none is asked twice/.test(await T.text()), 'map room shows the run and the record'); await T.shot('e-home-1');
   await page.locator('.today.run .btn').click(); await page.waitForTimeout(400);
   T.ok(/Endless run, round 25/.test(await T.text()), 'the run picks up where it stopped');
   console.log(ids.map((id, i) => `${String(i + 1).padStart(2)} ${id}`).join('\n'));
+  // difficulty follows the streak: the same slot in the rota gives two easy options at streak 0 and four options from streak 5
+  for (const [streak, kind, n] of [[0, 'ns', 2], [6, 'n4', 4], [20, 'n4', 4]]) {
+    const T2 = await open({ state: { ...seed, view: 'run', run: { n: 10, d: 2, pts: 500, streak, q: 2, recent: [], cur: null }, best: { streak } }, wait: 500 });
+    const id = (await T2.state()).run.cur.id; T2.ok(id.split(':')[1] === kind && await T2.page.locator('.opt').count() === n, `at a streak of ${streak} the latitude question has ${n} options (${id})`);
+    if (streak === 6) await T2.shot('e-level1'); T.fails += await T2.done(); }
   const f = await T.done(); console.log(f ? `${f} FAILED` : 'ENDLESS RUN: ALL CHECKS PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

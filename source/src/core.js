@@ -1,5 +1,6 @@
 // Shared pieces: storage, the daily schedule, scoring, answer matching.
 import SHELF from './shelf.json';
+import LEDGER from './served.json';
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -61,28 +62,34 @@ const RESERVE = ['f-fermi', 'f-meander']; // stand-ins when the scheduled final 
 /* Every regular day: a geography opener, three rounds from three different side categories, a second geography
    round, then a final clue. Each category deals from its own shuffled deck, so nothing repeats until its deck is
    used up. The first three days stay exactly as they were served before the bank grew. */
-const SERVED = [
-  { rounds: ['nile-fan', 'tokyo-metro', 'free-throws', 'hoop', 'wakhan'], final: 'f-kailash' },
-  { rounds: ['africa-equator', 'doubling', 'tank', 'hangul-block', 'nyc-delhi'], final: 'f-eastriver' },
-  { rounds: ['dover', 'mirror', 'polynesian', 'sun-volume', 'thames'], final: 'f-greenland' },
-];
+/* The ledger of days already served (src/served.json). A day in the ledger never changes, whatever is later added to the bank.
+   Run build/freeze.js before changing the bank on a day after the last one listed: it adds every day up to tomorrow. */
+function findFinal(id) { return B.finals.find(f => f.id === id) || (B.themes.find(t => t.final.id === id) || {}).final; }
+export { findFinal };
+const SERVED = LEDGER;
 const deckOf = r => r.mode === 'geo' ? (r.opener ? 'opener' : 'geo') : r.mode;
-export function makeSchedule(seed) {
-  const themed = new Set(B.themes.flatMap(t => t.rounds)), served = SERVED.flatMap(d => d.rounds).filter(id => ROUND[id]);
+/* A day is one written geography round, three written rounds from three other games, and one computed geography round
+   (an id beginning "fill:", built by src/quick.js from the day number, the same for everyone). No written round is ever dealt twice:
+   when a game's deck runs out its slot goes to another game's deck, and when every deck is empty, to a computed round.
+   Final clues work the same way, falling back to a computed capital-city clue ("fillfinal:"). */
+export function makeSchedule(seed, ledger = SERVED) {
+  const themed = new Set(B.themes.flatMap(t => t.rounds)), served = ledger.flatMap(d => d.rounds).filter(id => ROUND[id]);
   const deck = (list, sd, head) => [...head.filter(id => list.some(r => r.id === id)), ...shuffled(ids(list.filter(r => !themed.has(r.id) && !head.includes(r.id))), sd)];
   const POOL = {};
   ['opener', 'geo', ...SIDE].forEach((k, i) => { POOL[k] = deck(Object.values(ROUND).filter(r => deckOf(r) === k), seed + i * 7919, served); });
-  const FINALS = deck(B.finals.filter(f => !RESERVE.includes(f.id)), seed + 99991, SERVED.map(d => d.final)).map(id => B.finals.find(f => f.id === id));
-  const ptr = Object.fromEntries(Object.keys(POOL).map(k => [k, 0])), plans = []; let side = 3, fin = 0; // side starts at 3 so day 4 opens with the new categories
-  const next = k => POOL[k][ptr[k]++ % POOL[k].length];
+  const FINALS = deck(B.finals.filter(f => !RESERVE.includes(f.id)), seed + 99991, ledger.map(d => d.final)).map(id => B.finals.find(f => f.id === id));
+  const ptr = Object.fromEntries(Object.keys(POOL).map(k => [k, 0])), plans = [], used = new Set(), usedFinal = new Set(); let side = 3, themeNo = 0;
+  const take = (keys, n, slot) => { for (const k of keys) while (ptr[k] < POOL[k].length) { const id = POOL[k][ptr[k]++]; if (!used.has(id)) { used.add(id); return id; } } return `fill:${n}:${slot}`; };
   const build = n => {
-    const i = n - 1, d = SERVED[i];
-    if (d && d.rounds.every(id => ROUND[id])) { d.rounds.forEach(id => { ptr[deckOf(ROUND[id])]++; }); fin++; return { rounds: d.rounds.slice(), final: B.finals.find(f => f.id === d.final), themed: false }; }
-    if (mod(i, THEME_EVERY) === THEME_EVERY - 1 && B.themes.length) { const t = B.themes[mod(Math.floor(i / THEME_EVERY), B.themes.length)]; return { rounds: t.rounds.slice(), final: t.final, themed: true }; }
+    const i = n - 1, d = ledger[i], themeDay = mod(i, THEME_EVERY) === THEME_EVERY - 1;
+    if (d) { d.rounds.forEach(id => used.add(id)); usedFinal.add(d.final); if (d.themed) themeNo++; else if (i >= 3) side += 3; return { rounds: d.rounds.slice(), final: findFinal(d.final) || { id: d.final, fill: true }, themed: !!d.themed }; }
+    if (themeDay && themeNo < B.themes.length) { const t = B.themes[themeNo++]; t.rounds.forEach(id => used.add(id)); usedFinal.add(t.final.id); return { rounds: t.rounds.slice(), final: t.final, themed: true }; }
     const sides = [0, 1, 2].map(j => SIDE[(side + j) % SIDE.length]); side += 3;
-    const rounds = [next('opener'), ...sides.map(next), next('geo')], k = fin++;
-    let final = FINALS[k % FINALS.length];
-    if ((final.avoid || []).some(a => rounds.includes(a))) final = B.finals.find(f => f.id === RESERVE[k % RESERVE.length]);
+    const rounds = [take(['opener', 'geo'], n, 0), ...sides.map((k, j) => take([k, ...SIDE.filter(o => o !== k)], n, j + 1)), `fill:${n}:4`];
+    let final = FINALS.find(f => !usedFinal.has(f.id) && !(f.avoid || []).some(a => rounds.includes(a)));
+    if (!final) final = RESERVE.map(id => B.finals.find(f => f.id === id)).find(f => f && !usedFinal.has(f.id) && !(f.avoid || []).some(a => rounds.includes(a)));
+    if (!final) final = { id: `fillfinal:${n}`, fill: true };
+    usedFinal.add(final.id);
     return { rounds, final, themed: false };
   };
   const plan = n => { n = Math.max(1, n); while (plans.length < n) plans.push(build(plans.length + 1)); return plans[n - 1]; };
@@ -91,12 +98,16 @@ export function makeSchedule(seed) {
 const SCHED = makeSchedule(20261207);
 export const _POOL = SCHED.POOL;
 export const dailyPlan = SCHED.plan;
-export const findFinal = id => B.finals.find(f => f.id === id) || (B.themes.find(t => t.final.id === id) || {}).final;
+// written rounds that have already appeared in a daily before day n: the only ones the single games may deal
+export const pastRounds = n => { const out = []; for (let d = 1; d < n; d++) for (const id of dailyPlan(d).rounds) if (ROUND[id]) out.push(id); return out; };
 
 /* ---------------------------------------------------------------- scoring */
 // Speed bonus for the daily run: [seconds, points, name], fastest first. It starts with a set daily number so no day's board mixes two rules.
 export const SPEED = [[3, 50, 'Lightning solve'], [10, 30, 'Sprint solve'], [30, 10, 'Normal solve']];
 export const SPEED_FROM = 3;
+const wordsIn = v => v == null ? 0 : typeof v === 'string' ? (v.trim() ? v.trim().split(/\s+/).length : 0) : Array.isArray(v) ? v.reduce((a, x) => a + wordsIn(x), 0) : typeof v === 'object' ? ['prompt', 'choices', 't', 'n', 'en', 'tr', 'lines', 'cap'].reduce((a, k) => a + wordsIn(v[k]), 0) : 0;
+// seconds allowed for reading before the speed clock counts: a quarter of a second a word, between 2 and 15
+export const readSecs = r => Math.max(2, Math.min(15, Math.ceil((wordsIn(r.prompt) + wordsIn(r.setup) + wordsIn(r.given) + wordsIn(r.ev) + wordsIn(r.sign) + wordsIn(r.choices) + wordsIn(r.q1) + wordsIn(r.q2) + wordsIn(r.vary) + wordsIn(r.answer && r.answer.choices)) / 4)));
 export const speedTier = ms => SPEED.find(t => ms <= t[0] * 1000) || [Infinity, 0, 'Slowww solve'];
 export const HINT_COST = 20;
 export const cap = hints => 100 - HINT_COST * hints;

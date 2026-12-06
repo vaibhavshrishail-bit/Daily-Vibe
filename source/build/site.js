@@ -4,7 +4,13 @@ const d3 = require('d3-geo'), { feature } = require('topojson-client');
 const { ROOT, D } = require('./lib');
 const dist = p => path.join(ROOT, 'dist', p), nm = p => path.join(ROOT, 'node_modules', p);
 fs.mkdirSync(dist('fonts'), { recursive: true }); fs.mkdirSync(dist('data'), { recursive: true });
-esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/app.js')], bundle: true, minify: true, format: 'iife', target: ['safari15', 'chrome100'], outfile: dist('app.js'), legalComments: 'none' });
+const crypto = require('crypto');
+const srcHash = crypto.createHash('sha1'); for (const dir of ['src', 'build']) for (const f of fs.readdirSync(path.join(ROOT, dir)).sort()) { const fp = path.join(ROOT, dir, f); if (fs.statSync(fp).isFile()) srcHash.update(fs.readFileSync(fp)); }
+const BUILD = new Date().toISOString().slice(0, 10) + '.' + srcHash.digest('hex').slice(0, 7);
+esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/app.js')], bundle: true, minify: true, format: 'iife', target: ['safari15', 'chrome100'], outfile: dist('app.js'), legalComments: 'none', define: { __BUILD__: JSON.stringify(BUILD) } });
+for (const f of fs.readdirSync(path.join(ROOT, 'src/brand'))) fs.copyFileSync(path.join(ROOT, 'src/brand', f), dist(f));
+fs.writeFileSync(dist('manifest.webmanifest'), JSON.stringify({ name: 'Daily Vibe', short_name: 'Daily Vibe', description: 'Five rounds and a wagered final clue: maps, languages, science and mental math.', start_url: './', scope: './', display: 'standalone', background_color: '#e9efee', theme_color: '#14243a',
+  icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, null, 1));
 for (const f of ['index.html', 'bank.js', 'bank-more.js', 'deep.js', 'config.js']) fs.copyFileSync(path.join(ROOT, 'src', f), dist(f));
 fs.copyFileSync(nm('@fontsource-variable/besley/files/besley-latin-wght-normal.woff2'), dist('fonts/besley.woff2'));
 fs.copyFileSync(nm('@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2'), dist('fonts/hanken.woff2'));
@@ -42,8 +48,9 @@ walk(dist('')); console.log('dist built:', (total / 1024).toFixed(0), 'KB;', 'bo
   const NAME = { 'København': 'Copenhagen', 'Washington,  D.C.': 'Washington, D.C.', 'St.  Petersburg': 'Saint Petersburg', 'Shenyeng': 'Shenyang', 'Xian': 'Xi’an', 'Ōsaka': 'Osaka', 'Bogota': 'Bogotá' };
   const LAND = { 'United States of America': 'the United States', 'Congo (Kinshasa)': 'the Democratic Republic of the Congo', 'Congo (Brazzaville)': 'the Republic of the Congo', 'Hong Kong S.A.R.': 'China', 'United Kingdom': 'the United Kingdom', 'Netherlands': 'the Netherlands', 'Philippines': 'the Philippines', 'United Arab Emirates': 'the United Arab Emirates', 'Central African Republic': 'the Central African Republic', 'Dominican Republic': 'the Dominican Republic', 'Maldives': 'the Maldives', 'eSwatini': 'Eswatini', 'Guinea Bissau': 'Guinea-Bissau', 'Solomon Islands': 'the Solomon Islands', 'Comoros': 'the Comoros', 'The Gambia': 'the Gambia', 'The Bahamas': 'the Bahamas' };
   const rows = P.filter(p => !SKIP.has(p.name) && ((p.featurecla === 'Admin-0 capital' && p.pop_max >= 100000) || (p.pop_max >= 2.5e6 && (p.worldcity === 1 || p.megacity === 1))))
-    .map(p => [NAME[p.name] || p.name, LAND[p.adm0name] || p.adm0name, +p.ll[0].toFixed(2), +p.ll[1].toFixed(2), count[p.name] > 1 ? 1 : 0])
+    .map(p => { const cap = p.featurecla === 'Admin-0 capital', t = (cap && p.pop_max >= 3e6) || p.pop_max >= 9e6 ? 1 : (cap && p.pop_max >= 7e5) || p.pop_max >= 5e6 ? 2 : 3; return [NAME[p.name] || p.name, LAND[p.adm0name] || p.adm0name, +p.ll[0].toFixed(2), +p.ll[1].toFixed(2), count[p.name] > 1 ? 1 : 0, t, p.pop_max]; })
     .sort((a, b) => a[0].localeCompare(b[0]));
+  { const top = {}; rows.slice().sort((a, b) => b[6] - a[6]).forEach(r => { if (r[5] !== 1) return; top[r[1]] = (top[r[1]] || 0) + 1; if (top[r[1]] > 3) r[5] = 2; }); rows.forEach(r => r.pop()); } // at most three first-tier cities a country
   const seen = new Set(), out = rows.filter(r => { const k = r[0] + '|' + r[1]; if (seen.has(k)) return false; seen.add(k); return true; });
   // Countries for "which is larger": a country is used only when the area in the countries dataset agrees, within 5%,
   // with the area measured from its Natural Earth outline. That drops every country whose extent depends on a definition
@@ -60,9 +67,41 @@ walk(dist('')); console.log('dist built:', (total / 1024).toFixed(0), 'KB;', 'bo
   for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const g = Math.abs(out[i][3] - out[j][3]); if (g >= 3 && g <= 20) ns++; if (Dm[i][j] >= 500) km++; }
   for (let x = 0; x < N; x++) for (let i = 0; i < N; i++) { if (i === x) continue; for (let j = i + 1; j < N; j++) { if (j === x) continue; const lo = Math.min(Dm[x][i], Dm[x][j]), q = Math.max(Dm[x][i], Dm[x][j]) / lo; if (lo >= 300 && q >= 1.3 && q <= 2.5) near++; } }
   for (let i = 0; i < lands.length; i++) for (let j = i + 1; j < lands.length; j++) { const q = Math.max(lands[i][1], lands[j][1]) / Math.min(lands[i][1], lands[j][1]); if (q >= 1.25 && q <= 5) area++; }
-  const QC = { pin: N, ns, km, near, area }; QC.total = N + ns + km + near + area;
-  fs.writeFileSync(dist('cities.js'), 'window.OXBOW_CITIES=' + JSON.stringify(out) + ';\nwindow.OXBOW_LANDS=' + JSON.stringify(lands) + ';\nwindow.OXBOW_QCOUNT=' + JSON.stringify(QC) + ';\n');
-  console.log('endless bank:', JSON.stringify(QC), '| countries', lands.length);
+  /* Nations: capitals, land borders and outlines. Each fact is kept only where two independent sources agree:
+     the mledoze/countries dataset on one side, Natural Earth's places and outlines on the other. */
+  const plainName = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const neC = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/ne/ne_50m_admin_0_countries.geojson'))).features, neBy = new Map(neC.map(f => [f.properties.ADM0_A3 || f.properties.adm0_a3, f]));
+  const nat = [...wc.values()].filter(c => c.unMember && neBy.has(c.cca3)).map(c => ({ a3: c.cca3, name: LNAME[c.name.common] || c.name.common, region: c.subregion || c.region, cont: c.region, c })).sort((a, b) => a.name.localeCompare(b.name));
+  // capitals: one capital in each source, the same city in both, and no country whose capital is split, disputed or moving
+  const MOVING = new Set(['GNQ', 'IDN', 'EGY', 'IRN', 'ISR', 'BDI']); // Equatorial Guinea moved its capital in January 2026; the others are in transition or contested
+  const SETTLED = new Set(['JPN', 'NGA', 'PHL']);                       // their second listing in Natural Earth is a former or seasonal capital
+  const PL = D.places.features.map(f => f.properties);
+  const caps = nat.map(n => { const cap = n.c.capital || [], main = PL.filter(q => q.adm0_a3 === n.a3 && q.featurecla === 'Admin-0 capital'), alt = PL.filter(q => q.adm0_a3 === n.a3 && q.featurecla === 'Admin-0 capital alt');
+    if (MOVING.has(n.a3) || cap.length !== 1 || main.length !== 1 || (alt.length && !SETTLED.has(n.a3))) return null;
+    const m = main[0]; return [m.name, m.nameascii, ...String(m.namealt || '').split('|'), m.namepar, m.meganame].some(a => plainName(a) === plainName(cap[0])) ? [n.name, cap[0], n.cont, ...(plainName(m.name) !== plainName(cap[0]) ? [m.name] : [])] : null; }).filter(Boolean);
+  // land borders: adjacency measured from shared outline points, set against the dataset's border lists
+  const owner = new Map(); for (const f of neC) { const a = f.properties.ADM0_A3 || f.properties.adm0_a3; for (const poly of (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)) for (const ring of poly) for (const q of ring) { const k = q[0].toFixed(4) + ',' + q[1].toFixed(4); let st = owner.get(k); if (!st) owner.set(k, st = new Set()); st.add(a); } }
+  const shared = new Map(); for (const st of owner.values()) { if (st.size < 2) continue; const a = [...st].sort(); for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) shared.set(a[i] + '-' + a[j], (shared.get(a[i] + '-' + a[j]) || 0) + 1); }
+  const idx = new Map(nat.map((n, i) => [n.a3, i])), measured = new Set([...shared].filter(([, v]) => v >= 2).map(([k]) => k)), listed = new Set();
+  for (const n of nat) for (const b of n.c.borders || []) listed.add([n.a3, b].sort().join('-'));
+  const pairOf = k => k.split('-').map(a => idx.get(a)), inSet = k => k.split('-').every(a => idx.has(a));
+  const adj = [...measured].filter(k => listed.has(k) && inSet(k)).map(pairOf), hold = [...new Set([...measured, ...listed])].filter(k => measured.has(k) !== listed.has(k) && inSet(k)).map(pairOf);
+  const TOUCHY = ['IND', 'PAK', 'SRB', 'MAR', 'ISR', 'CYP', 'SOM', 'SDN']; // where a border's existence depends on a disputed territory: never asked about, never offered as an option
+  const bord = { n: nat.map(n => [n.name, n.cont]), adj, hold, skip: TOUCHY.map(a => idx.get(a)).filter(v => v != null) };
+  // outlines, for the countries whose area passed the check above: drawn north-up on an equal-area projection, small islands dropped
+  const NOSHAPE = new Set(['India', 'Pakistan', 'China', 'Russia']); // outlines that depend on a disputed boundary are not drawn
+  const dp = (pts, tol) => { if (pts.length < 3) return pts; let far = 0, at = 0; const [a, b] = [pts[0], pts[pts.length - 1]], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; for (let i = 1; i < pts.length - 1; i++) { const d = Math.abs(dy * (pts[i][0] - a[0]) - dx * (pts[i][1] - a[1])) / L; if (d > far) { far = d; at = i; } } return far <= tol ? [a, b] : [...dp(pts.slice(0, at + 1), tol).slice(0, -1), ...dp(pts.slice(at), tol)]; };
+  const natOf = new Map(nat.map(n => [n.name, n]));
+  for (const row of lands) { const n = natOf.get(row[0]), f = n && neBy.get(n.a3); row.push(n ? n.cont : ''); if (!f || NOSHAPE.has(row[0])) { row.push(''); continue; }
+    const c = d3.geoCentroid(f), proj = d3.geoAzimuthalEqualArea().rotate([-c[0], -c[1]]).fitExtent([[12, 12], [468, 348]], f), rings = []; let cur = null;
+    d3.geoPath(proj, { moveTo(x, y) { cur = [[x, y]]; rings.push(cur); }, lineTo(x, y) { cur.push([x, y]); }, closePath() {}, arc() {} })(f);
+    const size = r => { let a = 0; for (let i = 0; i < r.length; i++) { const q = r[(i + 1) % r.length]; a += r[i][0] * q[1] - q[0] * r[i][1]; } return Math.abs(a / 2); }, big = Math.max(...rings.map(size));
+    row.push(rings.filter(r => size(r) >= Math.max(40, big * 0.004)).map(r => { const half = r.length >> 1, s2 = [...dp(r.slice(0, half + 1), 0.9).slice(0, -1), ...dp(r.slice(half), 0.9)]; return 'M' + s2.map(q => Math.round(q[0]) + ' ' + Math.round(q[1])).join('L') + 'Z'; }).join('')); }
+  const QC = { pin: N, ns, km, near, area, shape: lands.filter(r => r[3]).length, cap: caps.length * 2, bd: adj.filter(([a, b]) => !bord.skip.includes(a) && !bord.skip.includes(b)).length * 2 }; QC.total = Object.values(QC).reduce((a, b) => a + b, 0);
+  fs.writeFileSync(dist('cities.js'), 'window.OXBOW_CITIES=' + JSON.stringify(out) + ';\nwindow.OXBOW_LANDS=' + JSON.stringify(lands) + ';\nwindow.OXBOW_CAPS=' + JSON.stringify(caps) + ';\nwindow.OXBOW_BORD=' + JSON.stringify(bord) + ';\nwindow.OXBOW_QCOUNT=' + JSON.stringify(QC) + ';\n');
+  console.log('endless bank:', JSON.stringify(QC), '| countries', lands.length, '| capitals agreed', caps.length, '| border pairs agreed', adj.length, 'held back', hold.length, '| cities.js', (fs.statSync(dist('cities.js')).size / 1024).toFixed(0), 'KB');
+  console.log('first-tier cities:', out.filter(r => r[5] === 1).map(r => r[0]).join(', '));
+  console.log('second tier:', out.filter(r => r[5] === 2).length, 'third:', out.filter(r => r[5] === 3).length);
   /* Islets. The globe draws land at 1:50m, which leaves out small islands. Anything a player is asked to pin has to be there to see,
      so every small island near a pin target (a globe round's answer or a city) that the 1:50m land lacks is added from the 1:10m data.
      The build stops if a round aimed at islets would not zoom in far enough on its result to show them. */
@@ -90,4 +129,22 @@ walk(dist('')); console.log('dist built:', (total / 1024).toFixed(0), 'KB;', 'bo
   const adrift = out.filter(c => !nearDrawn([c[2], c[3]])); if (adrift.length) throw new Error('cities with no drawn land within 12 km: ' + adrift.map(c => c[0]).join(', '));
   console.log('islets added to the globe:', islets.length, '(' + (fs.statSync(dist('data/islets.json')).size / 1024).toFixed(0) + ' KB); rounds aimed at them:', Object.keys(need).join(', ') || 'none');
   console.log('cities', out.length, 'needing a country in the prompt:', out.filter(r => r[4]).map(r => r[0] + ' / ' + r[1]).join('; '));
+}
+
+// The service worker: every file of the site goes into one cache named after this build, so the game opens at once and works offline.
+// A new build has a new name: the browser fetches it in the background, and the game offers a reload when it is ready.
+{
+  const files = []; const walkAll = (d, rel) => fs.readdirSync(d, { withFileTypes: true }).forEach(e => { if (e.isDirectory()) walkAll(path.join(d, e.name), rel + e.name + '/'); else if (!['sw.js', 'og.png'].includes(rel + e.name) && !e.name.startsWith('.')) files.push(rel + e.name); });
+  walkAll(dist(''), '');
+  fs.writeFileSync(dist('sw.js'), `// Daily Vibe offline cache, build ${BUILD}
+const V = 'dv-${BUILD}', FILES = ${JSON.stringify(['./', ...files.sort()])};
+self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('dv-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return; // the leaderboard always goes to the network
+  e.respondWith(caches.open(V).then(c => c.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request))));
+});
+`);
+  console.log('build', BUILD, '| offline cache lists', files.length + 1, 'files');
 }

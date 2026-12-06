@@ -214,34 +214,152 @@ function areaRound(id, i, j) {
 }
 
 const hash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
-export const QUICK = { cities: CITIES.length, lands: LANDS.length, templates: Object.keys(MATH), families: ['pin', 'ns', 'km', 'near', 'area', 'math'], count: window.OXBOW_QCOUNT || null };
+
+/* ---- four-option questions and knowledge questions (outlines, capitals, borders)
+   Options are fixed by the question's id, so a question reads the same for everyone and after a refresh. */
+const CAPS = window.OXBOW_CAPS || [];                                              // [country, capital, continent, other accepted spelling?]
+const BORD = window.OXBOW_BORD || { n: [], adj: [], hold: [], skip: [] };           // countries, agreed land borders, pairs the two sources disagree on, countries left out
+const NATSRC = [{ t: 'Countries dataset: mledoze/countries', u: 'https://github.com/mledoze/countries' }, { t: 'Checked against Natural Earth, public domain', u: 'https://www.naturalearthdata.com/' }];
+const seeded = id => rng((parseInt(hash(id), 36) % 2147483000) + 1);
+const shuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fourWay = (id, right, wrong) => { const r = seeded(id), opts = shuffle([right, ...shuffle(wrong, r).slice(0, 3)], r); return { choices: opts.map(t => ({ t })), correct: opts.indexOf(right) }; };
+const sortedInts = (list, max) => list.every(v => /^\d+$/.test(v) && +v < max) && list.every((v, k) => k === 0 || +list[k - 1] < +v);
+const label = c => `${c[0]}, ${plain(c)}`;
+const ADJ = BORD.n.map(() => new Set()), HOLD = BORD.n.map(() => new Set());
+BORD.adj.forEach(([a, b]) => { ADJ[a].add(b); ADJ[b].add(a); }); BORD.hold.forEach(([a, b]) => { HOLD[a].add(b); HOLD[b].add(a); });
+const SKIP = new Set(BORD.skip);
+
+function n4Round(id, idx) {
+  const C4 = idx.map(i => CITIES[i]), north = idx.reduce((a, b) => a + b, 0) % 2 === 0, order = C4.slice().sort((a, b) => north ? b[3] - a[3] : a[3] - b[3]);
+  if (Math.abs(order[0][3] - order[1][3]) < 3) return null;
+  return { id, mode: 'geo', engine: 'lang', quick: true, title: `Farthest ${north ? 'north' : 'south'}`, tag: 'Latitude',
+    prompt: `Which of these four cities is farthest ${north ? 'north' : 'south'}?`, choices: C4.map(c => ({ t: label(c) })), correct: C4.indexOf(order[0]),
+    hints: [`${order[1][0]} is at about ${Math.abs(Math.round(order[1][3]))}°${order[1][3] >= 0 ? 'N' : 'S'}.`],
+    partsTitle: 'The latitudes', parts: order.map(c => ({ n: latText(c), en: c[0] })),
+    explain: `${order[0][0]}, at ${latText(order[0])}. Next is ${order[1][0]} at ${latText(order[1])}.`, sources: [NE] };
+}
+function c4Round(id, x, idx) {
+  const X = CITIES[x], order = idx.map(i => ({ c: CITIES[i], d: greatCircleKm(X, CITIES[i]) })).sort((a, b) => a.d - b.d);
+  if (order[0].d < 300 || order[1].d / order[0].d < 1.3) return null;
+  return { id, mode: 'geo', engine: 'lang', quick: true, title: `Closest to ${X[0]}`, tag: 'Distance', ev: [{ n: X[0], en: plain(X) }],
+    prompt: `Which of these four cities is closest to ${X[0]}?`, choices: idx.map(i => ({ t: label(CITIES[i]) })), correct: idx.indexOf(CITIES.indexOf(order[0].c)),
+    hints: [`${order[1].c[0]} is about ${kmText(order[1].d)} from ${X[0]}.`],
+    partsTitle: 'The distances', parts: order.map(o => ({ n: kmText(o.d), en: `${X[0]} to ${o.c[0]}` })),
+    explain: `${order[0].c[0]}, at about ${kmText(order[0].d)}. Next is ${order[1].c[0]} at ${kmText(order[1].d)}. Distances are the shortest paths over the globe.`, sources: [NE] };
+}
+function a4Round(id, idx) {
+  const order = idx.map(i => LANDS[i]).sort((a, b) => b[1] - a[1]);
+  if (order[0][1] / order[1][1] < 1.25) return null;
+  return { id, mode: 'geo', engine: 'lang', quick: true, title: 'The largest of four', tag: 'Area',
+    prompt: 'Which of these four countries is the largest in area?', choices: idx.map(i => ({ t: LANDS[i][0] })), correct: idx.indexOf(LANDS.indexOf(order[0])),
+    hints: [`${cap1(withThe(order[1][0]))} covers about ${areaText(order[1][1])}.`],
+    partsTitle: 'The areas', parts: order.map(l => ({ n: areaText(l[1]), en: l[0] })),
+    explain: `${order[0][0]}, at about ${areaText(order[0][1])}. Next is ${withThe(order[1][0])} at ${areaText(order[1][1])}.`, sources: LANDSRC };
+}
+function shapeRound(id, i) {
+  const L = LANDS[i]; if (!L || !L[3]) return null;
+  const peers = LANDS.filter(o => o !== L && o[3] && o[2] === L[2]), near = peers.filter(o => Math.max(o[1], L[1]) / Math.min(o[1], L[1]) <= 5), pool = near.length >= 3 ? near : peers.length >= 3 ? peers : LANDS.filter(o => o !== L && o[3]);
+  return { id, mode: 'geo', engine: 'lang', quick: true, title: 'Whose outline?', tag: 'Outline', ...fourWay(id, L[0], pool.map(o => o[0])),
+    figure: `<svg viewBox="0 0 480 360" class="shape" role="img" aria-label="The outline of a country, drawn north-up"><path d="${L[3]}"/></svg>`,
+    prompt: 'Which country has this outline?', hints: [`It covers about ${areaText(L[1])}.`],
+    explain: `${L[0]}. It covers about ${areaText(L[1])}. The outline is drawn north-up from Natural Earth data, with the smallest islands left out.`, sources: NATSRC };
+}
+function capRound(id, i, reverse) {
+  const C = CAPS[i]; if (!C) return null; const peers = CAPS.filter(o => o !== C && o[2] === C[2]), pool = peers.length >= 3 ? peers : CAPS.filter(o => o !== C);
+  return reverse
+    ? { id, mode: 'geo', engine: 'lang', quick: true, title: `${C[1]} is the capital of…`, tag: 'Capitals', ...fourWay(id, C[0], pool.map(o => o[0])), prompt: `${C[1]} is the capital of which country?`,
+        hints: [`The country is in ${C[2] === 'Americas' ? 'the Americas' : C[2]}.`], explain: `${C[1]} is the capital of ${withThe(C[0])}.`, sources: NATSRC }
+    : { id, mode: 'geo', engine: 'lang', quick: true, title: `The capital of ${withThe(C[0])}`, tag: 'Capitals', ...fourWay(id, C[1], pool.map(o => o[1])), prompt: `What is the capital of ${withThe(C[0])}?`,
+        hints: [`It begins with the letter ${C[1][0]}.`], explain: `${C[1]} is the capital of ${withThe(C[0])}.`, sources: NATSRC };
+}
+function bdRound(id, x, y) {
+  if (!BORD.n[x] || !BORD.n[y] || SKIP.has(x) || SKIP.has(y) || !ADJ[x].has(y)) return null;
+  const free = z => z !== x && !SKIP.has(z) && !ADJ[x].has(z) && !HOLD[x].has(z), hop2 = new Set(); ADJ[x].forEach(n => ADJ[n].forEach(z => { if (free(z)) hop2.add(z); }));
+  const same = BORD.n.map((_, z) => z).filter(z => free(z) && BORD.n[z][1] === BORD.n[x][1] && !hop2.has(z)), r = seeded(id), wrong = [...shuffle([...hop2], r), ...shuffle(same, r)].slice(0, 3);
+  if (wrong.length < 3) return null;
+  const X = BORD.n[x][0], opts = shuffle([y, ...wrong], r), nb = [...ADJ[x]].map(z => BORD.n[z][0]).sort(); // the full agreed list, including neighbours this game never asks about
+  return { id, mode: 'geo', engine: 'lang', quick: true, title: `Next door to ${withThe(X)}`, tag: 'Borders', prompt: `Which of these countries shares a land border with ${withThe(X)}?`,
+    choices: opts.map(z => ({ t: BORD.n[z][0] })), correct: opts.indexOf(y), hints: [`${cap1(withThe(X))} has ${nb.length} land neighbour${nb.length === 1 ? '' : 's'} in this game’s data.`],
+    explain: `${BORD.n[y][0]}. Land neighbours of ${withThe(X)} that both sources agree on: ${nb.join(', ')}.`, sources: NATSRC };
+}
+
+export const QUICK = { cities: CITIES.length, lands: LANDS.length, templates: Object.keys(MATH), families: ['pin', 'ns', 'km', 'near', 'area', 'shape', 'cap', 'bd', 'math'], count: window.OXBOW_QCOUNT || null };
 // ids are self-describing, so a saved run can rebuild its round after a refresh
 export function quickRound(id) {
-  const [q, kind, a, b, c] = String(id).split(':'), n = CITIES.length, ok = v => Number.isInteger(+v) && +v >= 0 && +v < n;
+  const [q, kind, ...v] = String(id).split(':'), [a, b, c] = v, n = CITIES.length, ok = t => /^\d+$/.test(t) && +t < n;
   if (q !== 'q') return null;
-  if (kind === 'pin') return ok(a) ? pinRound(id, CITIES[+a]) : null;
-  if (kind === 'ns') return ok(a) && ok(b) && +a < +b && nsOK(CITIES[+a], CITIES[+b]) ? nsRound(id, +a, +b) : null;
-  if (kind === 'km') return ok(a) && ok(b) && +a < +b && kmOK(CITIES[+a], CITIES[+b]) ? kmRound(id, +a, +b) : null;
-  if (kind === 'near') return ok(a) && ok(b) && ok(c) && +b < +c && +a !== +b && +a !== +c && nearOK(CITIES[+a], CITIES[+b], CITIES[+c]) ? nearRound(id, +a, +b, +c) : null;
-  if (kind === 'area') { const m = LANDS.length, in2 = v => Number.isInteger(+v) && +v >= 0 && +v < m; return in2(a) && in2(b) && +a < +b && areaOK(LANDS[+a], LANDS[+b]) ? areaRound(id, +a, +b) : null; }
-  if (kind === 'math' && MATH[a]) return { id, mode: 'est', engine: 'est', quick: true, sources: [], ...MATH[a](rng(+b)) };
+  if (kind === 'pin') return v.length === 1 && ok(a) ? pinRound(id, CITIES[+a]) : null;
+  if (kind === 'ns') return v.length === 2 && ok(a) && ok(b) && +a < +b && nsOK(CITIES[+a], CITIES[+b]) ? nsRound(id, +a, +b) : null;
+  if (kind === 'km') return v.length === 2 && ok(a) && ok(b) && +a < +b && kmOK(CITIES[+a], CITIES[+b]) ? kmRound(id, +a, +b) : null;
+  if (kind === 'near') return v.length === 3 && ok(a) && ok(b) && ok(c) && +b < +c && +a !== +b && +a !== +c && nearOK(CITIES[+a], CITIES[+b], CITIES[+c]) ? nearRound(id, +a, +b, +c) : null;
+  if (kind === 'n4') return v.length === 4 && sortedInts(v, n) ? n4Round(id, v.map(Number)) : null;
+  if (kind === 'c4') return v.length === 5 && ok(a) && sortedInts(v.slice(1), n) && !v.slice(1).includes(a) ? c4Round(id, +a, v.slice(1).map(Number)) : null;
+  if (kind === 'a4') return v.length === 4 && sortedInts(v, LANDS.length) ? a4Round(id, v.map(Number)) : null;
+  if (kind === 'area') { const m = LANDS.length, in2 = t => /^\d+$/.test(t) && +t < m; return v.length === 2 && in2(a) && in2(b) && +a < +b && areaOK(LANDS[+a], LANDS[+b]) ? areaRound(id, +a, +b) : null; }
+  if (kind === 'shape') return v.length === 1 && /^\d+$/.test(a) ? shapeRound(id, +a) : null;
+  if (kind === 'cap' || kind === 'capof') return v.length === 1 && /^\d+$/.test(a) ? capRound(id, +a, kind === 'capof') : null;
+  if (kind === 'bd') return v.length === 2 && /^\d+$/.test(a) && /^\d+$/.test(b) ? bdRound(id, +a, +b) : null;
+  if (kind === 'math' && v.length === 2 && MATH[a] && /^\d+$/.test(b)) return { id, mode: 'est', engine: 'est', quick: true, sources: [], ...MATH[a](rng(+b)) };
   return null;
 }
-// what makes two questions "the same": the id for map questions, the wording and numbers for arithmetic
+// what makes two questions "the same": the id for map and knowledge questions, the wording and numbers for arithmetic
 export function quickSig(id) { if (!id.startsWith('q:math:')) return id; const r = quickRound(id); return 'm' + hash(r.prompt + JSON.stringify(r.given)); }
-// a question of one family that this device has not been asked; null when the family has nothing new to offer
-export function nextQuick(family, asked, recentMath = []) {
-  const n = CITIES.length, rnd = k => Math.floor(Math.random() * k);
-  for (let t = 0; t < 60; t++) {
-    let id = null;
-    if (family === 'pin') { if (!n) return null; id = 'q:pin:' + rnd(n); }
-    else if (family === 'ns' || family === 'km') { if (n < 2) return null; const i = rnd(n), j = rnd(n); if (i === j) continue; id = `q:${family}:${Math.min(i, j)}:${Math.max(i, j)}`; }
-    else if (family === 'area') { const m = LANDS.length; if (m < 2) return null; const i = rnd(m), j = rnd(m); if (i === j) continue; id = `q:area:${Math.min(i, j)}:${Math.max(i, j)}`; }
-    else if (family === 'near') { if (n < 3) return null; const x = rnd(n), i = rnd(n), j = rnd(n); if (x === i || x === j || i === j) continue; id = `q:near:${x}:${Math.min(i, j)}:${Math.max(i, j)}`; }
-    else { const pool = QUICK.templates.filter(k => !recentMath.includes(k)); id = `q:math:${pool[rnd(pool.length)]}:${1 + rnd(1e9)}`; }
-    if (!quickRound(id)) continue;
+
+/* Difficulty. A run starts on widely known cities, wide margins and two options, and tightens as the streak grows.
+   Every level is a subset of the fair questions above: a harder level only allows smaller (still safe) margins. */
+export const LEVELS = [{ tier: 1, ns: 8, near: 1.8, area: 2, four: false, land: 3e5 }, { tier: 2, ns: 5, near: 1.5, area: 1.5, four: true, land: 8e4 }, { tier: 3, ns: 3, near: 1.3, area: 1.25, four: true, land: 0 }];
+export const levelFor = streak => streak < 5 ? 0 : streak < 15 ? 1 : 2;
+const TIERED = [1, 2, 3].map(t => CITIES.map((c, i) => i).filter(i => (CITIES[i][5] || 3) <= t));
+const KNOWN = new Map(CITIES.map(c => [c[0], c[5] || 3]));
+const pickN = (pool, k, rnd) => { const out = new Set(); let guard = 0; while (out.size < k && guard++ < 200) out.add(pool[rnd(pool.length)]); return out.size === k ? [...out].sort((x, y) => x - y) : null; };
+// one candidate id for a family at a level, or null when the draw does not meet the level's margins; rnd(k) gives a whole number below k
+function candidate(family, lv, rnd, recentMath = []) {
+  const L = LEVELS[lv], pool = TIERED[L.tier - 1], n = CITIES.length;
+  if (!n && family !== 'math' && family !== 'area' && family !== 'shape' && family !== 'cap' && family !== 'bd') return null;
+  if (family === 'pin') return 'q:pin:' + pool[rnd(pool.length)];
+  if (family === 'km') { const p = pickN(pool, 2, rnd); return p && `q:km:${p[0]}:${p[1]}`; }
+  if (family === 'ns') {
+    if (L.four) { const p = pickN(pool, 4, rnd), r = p && quickRound('q:n4:' + p.join(':')); if (!r) return null; const lat = p.map(i => CITIES[i][3]).sort((x, y) => /north/.test(r.prompt) ? y - x : x - y); return Math.abs(lat[0] - lat[1]) >= L.ns ? r.id : null; }
+    const p = pickN(pool, 2, rnd); return p && Math.abs(CITIES[p[0]][3] - CITIES[p[1]][3]) >= L.ns ? `q:ns:${p[0]}:${p[1]}` : null;
+  }
+  if (family === 'near') {
+    const x = pool[rnd(pool.length)], p = pickN(pool.filter(i => i !== x), L.four ? 4 : 2, rnd); if (!p) return null;
+    const d = p.map(i => greatCircleKm(CITIES[x], CITIES[i])).sort((u, w) => u - w); if (d[1] / d[0] < L.near) return null;
+    return L.four ? `q:c4:${x}:${p.join(':')}` : `q:near:${x}:${p[0]}:${p[1]}`;
+  }
+  if (family === 'area') {
+    const all = LANDS.map((l, i) => i).filter(i => LANDS[i][1] >= L.land), p = all.length >= 4 ? pickN(all, L.four ? 4 : 2, rnd) : null; if (!p) return null;
+    const a = p.map(i => LANDS[i][1]).sort((u, w) => w - u); if (a[0] / a[1] < L.area) return null;
+    return L.four ? 'q:a4:' + p.join(':') : `q:area:${p[0]}:${p[1]}`;
+  }
+  if (family === 'shape') { const all = LANDS.map((l, i) => i).filter(i => LANDS[i][3] && LANDS[i][1] >= L.land); return all.length ? 'q:shape:' + all[rnd(all.length)] : null; }
+  if (family === 'cap') { const all = CAPS.map((c, i) => i).filter(i => (KNOWN.get(CAPS[i][1]) || 4) <= (lv === 0 ? 2 : lv === 1 ? 3 : 4)); return all.length ? `q:${rnd(2) ? 'cap' : 'capof'}:${all[rnd(all.length)]}` : null; }
+  if (family === 'bd') { if (!BORD.adj.length) return null; const [a, b] = BORD.adj[rnd(BORD.adj.length)]; return rnd(2) ? `q:bd:${a}:${b}` : `q:bd:${b}:${a}`; }
+  const tpl = QUICK.templates.filter(k => !recentMath.includes(k)); return `q:math:${tpl[rnd(tpl.length)]}:${1 + rnd(1e9)}`;
+}
+// a question of one family that this device has not been asked; null when the family has nothing new to offer.
+// It looks at the asked-for level first and then at the harder ones, so a small family is used up before it is skipped.
+export function nextQuick(family, asked, recentMath = [], level = 2) {
+  const rnd = k => Math.floor(Math.random() * k);
+  for (let lv = Math.max(0, Math.min(2, level)); lv <= 2; lv++) for (let t = 0; t < 80; t++) {
+    const id = candidate(family, lv, rnd, recentMath); if (!id || !quickRound(id)) continue;
     const sig = quickSig(id); if (!asked.has(sig)) return { id, sig };
   }
-  if (family === 'pin') { for (let i = 0; i < n; i++) if (!asked.has('q:pin:' + i)) return { id: 'q:pin:' + i, sig: 'q:pin:' + i }; } // the small family: look through all of it
+  const sweep = family === 'pin' ? CITIES.map((c, i) => 'q:pin:' + i) : family === 'shape' ? LANDS.map((l, i) => 'q:shape:' + i) : family === 'cap' ? CAPS.flatMap((c, i) => ['q:cap:' + i, 'q:capof:' + i]) : family === 'bd' ? BORD.adj.flatMap(([a, b]) => [`q:bd:${a}:${b}`, `q:bd:${b}:${a}`]) : [];
+  for (const id of sweep) if (!asked.has(id) && quickRound(id)) return { id, sig: id }; // the small families: look through all of them before giving up
   return null;
+}
+
+/* The daily run's computed round and its fall-back final clue. Both are fixed by the day number, so everyone gets the same one. */
+export function fillRound(id) {
+  const m = /^fill:(\d+):(\d)$/.exec(String(id)); if (!m) return null;
+  const day = +m[1], slot = +m[2], r = rng(day * 7919 + slot * 104729 + 17), rnd = k => Math.floor(r() * k);
+  const fams = slot === 0 || slot === 4 || day % 2 === 0 ? ['shape', 'bd', 'near', 'cap', 'ns', 'area', 'km'] : ['math'], family = fams[rnd(fams.length)];
+  for (let t = 0; t < 400; t++) { const qid = candidate(family, 1, rnd), round = qid && quickRound(qid); if (round) return { ...round, id, fill: true }; }
+  return { ...quickRound('q:math:pct:' + (day * 10 + slot + 1)), id, fill: true };
+}
+export function fillFinal(id) {
+  const m = /^fillfinal:(\d+)$/.exec(String(id)); if (!m || !CAPS.length) return null;
+  const known = CAPS.filter(c => (KNOWN.get(c[1]) || 4) <= 3), pool = known.length >= 20 ? known : CAPS, C = pool[Math.floor(rng(+m[1] * 15485863 + 5)() * pool.length)];
+  return { id, category: 'World capitals', clue: `This city is the capital of ${withThe(C[0])}.`, answer: C[1], accept: [C[1], ...(C[3] ? [C[3]] : [])], explain: `${C[1]} is the capital of ${withThe(C[0])}. Both datasets behind this game list it, and neither lists a second capital.`, sources: NATSRC, fill: true };
 }
