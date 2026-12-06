@@ -6,42 +6,52 @@ A mobile-first educational arcade. Open it on a phone:
 
 ## What is in it
 
-- **Today.** Five rounds and a final clue with a wager. Everyone gets the same run on the same day. From Daily
-  № 3, a solid answer (60 points or more) earns a speed bonus: +50 within 3 seconds, +30 within 10, +10 within 30.
-- **Endless run.** Computed questions only, so it never overlaps the daily: city pins, which city is farther
-  north, how far apart two cities are, which of two is closer, which country is larger, and 21 kinds of
-  calculation with fresh numbers. About 3.98 million map questions in all. Each device keeps a record of what it
-  has been asked and is never asked the same question twice.
-- **Eight games**, each playable on its own: Geography Detective, Language Detective, Close Enough,
-  Call the Experiment, Time Detective (history), Sky and Stone (space and Earth), Body of Evidence
-  (life science) and Art of the Matter (music, poetry, colour).
-- **Leaderboard.** A daily board for the day's run and one for the longest endless streak. The top three stand
-  as summits drawn to scale, each run shows as five squares and a diamond, and a result or the whole board can
-  be shared as a picture or as four lines of text. A link ending in `#board` opens it directly. Players pick a
-  name; there are no accounts.
+- **Name first.** A new player picks a leaderboard name before anything is played, so every finished run counts.
+- **Today.** Five rounds and a final clue with a wager, the same for everyone on the same day: one written
+  geography round, three written rounds from three other games, and one computed geography question. No written
+  round and no final clue is ever dealt twice.
+- **Speed bonus** (from Daily № 3). A solid answer, 60 points or more, earns +50 within 3 seconds, +30 within 10
+  and +10 within 30, counted after a reading allowance of a quarter of a second per word on screen.
+- **Endless run.** Computed questions only, so it never overlaps the daily: city pins, farther north or south,
+  distances, which is closer, country sizes, outlines, capitals, borders and 21 kinds of calculation. It starts
+  on well-known cities with wide margins and two options, and tightens after 5 and 15 solid rounds in a row.
+  Each device keeps a record of what it has been asked and is never asked the same question twice.
+- **Single games.** Eight games playable on their own. They deal only rounds that have already been in a daily.
+- **Leaderboard.** A daily board and an endless-streak board, shareable as a picture or four lines of text.
+  **Friends boards** show the same scores for one group, joined through an invite link.
+- **Your record and past dailies.** Streaks, averages by game and a four-week calendar. A missed day can be
+  played once for practice, off the leaderboard and off the streak.
+- **Works offline** after one visit, installs to the home screen, and shared links carry a preview picture.
 
-Every written round was checked against the source linked on its reveal, and each reveal carries a second,
-longer explanation ("The longer story"). Rounds that could not be verified were left out.
+## The written bank
+
+156 rounds (40 geography, 12 language, 24 estimation, 10 experiments, 17 history, 18 space and Earth, 18 life,
+17 arts), 28 final clues and 3 themed days. Every round was checked against the source linked on its reveal,
+which was read on the day the round was written, and each carries a second, longer explanation. Rounds that could
+not be verified were left out. `source/src/shelf.json` lists rounds kept in the files but not dealt.
 
 ## How the computed questions are kept accurate
 
-None of the endless run's questions is recalled from memory. Each is worked out from a table or from the
-numbers on screen, and `source/test/unit.js` checks all of them before a release:
+None of the endless run's questions is recalled from memory. Each is worked out from a table or from the numbers
+on screen, and `source/test/unit.js` checks all of them before a release:
 
 - **City positions** come from Natural Earth. Each of the 267 is matched to the same place in the GeoNames
   gazetteer; the largest gap is 10 km.
 - **Country areas** are used only where the listed figure agrees, within 5%, with the area measured from the
   country's Natural Earth outline. That leaves 135 countries and drops every one whose extent depends on a
   definition.
+- **Capitals and borders** are used only where the countries dataset and Natural Earth agree (168 capitals, 299
+  border pairs). Countries whose capital is moving, split or contested are left out, as are countries where a
+  border's existence depends on a disputed territory. Outlines that depend on a disputed boundary are not drawn.
 - **A comparison is asked only with a clear margin**: latitudes at least 3° apart, distances that differ by at
-  least 30%, areas by at least 25%. Giveaways are left out too.
+  least 30%, areas by at least 25%.
 - **Every answer is recalculated a second way.** All 35,227 distances are recomputed on the WGS84 ellipsoid with
   GeographicLib (the game uses a sphere; the worst gap is 0.55%, against a 10% full-marks band). All 3.9 million
-  which-is-closer answers are confirmed under both models. Each calculation type is recomputed from the text the
-  player sees, by a different method.
-- **Pin rounds say what is scored.** Each states its target and full-marks radius beside the map. A pin on the
-  right river but the wrong spot earns 60%. Small islands near any pin target are added to the globe, and the
-  build stops if a target could not be seen.
+  which-is-closer answers are confirmed under both models, and 180,000 four-option draws are re-derived.
+  Each calculation type is recomputed from the text the player sees, by a different method.
+- **Pin rounds say what is scored.** Each states its target and full-marks radius beside the map. The full-marks
+  zone is never smaller than a fingertip on a phone. A pin on the right river but the wrong spot earns 60%.
+  Small islands near any pin target are added to the globe, and the build stops if a target could not be seen.
 
 ## How the site is put together
 
@@ -49,37 +59,46 @@ The repository root is the finished site, served as-is by GitHub Pages. There is
 
 | File | What it holds |
 | --- | --- |
-| `index.html` | page shell and all styles |
+| `index.html` | page shell, styles, and the link-preview tags |
 | `app.js` | the game, bundled from `source/src` |
 | `bank-geo.js` | geography rounds with their maps, generated by `source/build` |
-| `bank.js`, `bank-more.js` | language, estimation, experiment, history, space, life and arts rounds, and the final clues |
+| `bank.js`, `bank-more.js` | every other written round and the final clues |
 | `deep.js` | the longer explanation for the older rounds |
-| `cities.js` | the tables behind the endless run: 267 cities, 135 countries, and the question counts |
+| `cities.js` | the tables behind the endless run: cities, countries, capitals, borders, outlines |
 | `config.js` | the site address and the leaderboard database |
+| `sw.js`, `manifest.webmanifest`, `og.png`, icons | offline copy, home-screen install, link preview |
 | `data/`, `img/`, `fonts/` | map data, NASA Blue Marble crops, typefaces |
 
-`source/` holds the readable code (`src`), the map builder (`build`) and the tests (`test`).
+`source/` holds the readable code (`src`), the builder (`build`) and the tests (`test`).
 Rebuilding the maps needs NASA Blue Marble and Natural Earth data, which are not stored here.
 
-## Adding or changing rounds
+## Changing the bank without changing a day already played
 
-- Add a round to `bank-more.js` (or `bank.js`) following the entries already there. A round needs its answer,
-  explanation, `deep` text, hints or a mental route, and at least one source that was actually read.
-- `source/src/shelf.json` lists rounds that stay in the files but are not dealt. Remove an id to bring it back.
-- The daily schedule is worked out from the bank by `source/src/core.js`. The first three days are pinned.
+`source/src/served.json` is a ledger of days already served. A day in the ledger never changes.
+**Before** adding, removing or shelving rounds on any day later than the last one in the ledger, run
+`node build/freeze.js`: it records every day up to tomorrow as currently planned. Then edit the bank.
+
+To add a round, follow the entries in `bank-more.js`. A round needs its answer, explanation, `deep` text, hints or
+a mental route, and at least one source that was actually read.
 
 ## The leaderboard
 
 Scores live in a free Supabase project. `supabase.sql` is the complete setup. The key in `config.js` is
-Supabase's publishable key: it is meant to be public. With it, a visitor can read names and scores and call one
-function, `submit_run` (with `submit_score` kept for older copies), which accepts a score only for yesterday,
-today or tomorrow, caps it, keeps the first daily score per device and the best endless streak. Device ids are
-never readable.
+Supabase's publishable key: it is meant to be public. With it a visitor can read names and scores and call a
+handful of functions. `submit_run` accepts a score only for yesterday, today or tomorrow, refuses offensive names,
+refuses a daily score that its own round pattern could not produce, keeps the first daily score per device and the
+best endless streak, and limits how many new players one network can add in a day. `create_group`, `join_group`
+and `group_board` run the friends boards. Device ids are never readable.
 
-Scores are sent by each player's own browser, so the board is for friends, not for prizes: someone determined
-could post a made-up score. To remove an entry, delete its row in the Supabase table editor.
+What is stored: the name a player chose, their scores, each daily run's round pattern, a random device id, and a
+one-day fingerprint of the network a score came from (a hash that changes daily, never the address).
+No accounts, no email, no tracking.
+
+Scores are sent by each player's own browser, so the board is for friends, not for prizes. To remove an entry,
+delete its row in the Supabase table editor.
 
 ## Credits
 
 Satellite views: NASA Blue Marble (Visible Earth), public domain. Relief: NOAA ETOPO1. Map data: Natural Earth,
-public domain. Country areas: the mledoze/countries dataset. City cross-check: GeoNames. Typefaces: Besley, Hanken Grotesk and Caveat, SIL Open Font License.
+public domain. Countries, capitals and borders: the mledoze/countries dataset. City cross-check: GeoNames.
+Typefaces: Besley, Hanken Grotesk and Caveat, SIL Open Font License.

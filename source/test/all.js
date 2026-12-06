@@ -49,7 +49,7 @@ const frac = (g, lon, lat) => g.type === 'lin' ? [(lon - g.lw) / (g.le - g.lw), 
     res.T.ok(res.score === 100 - 20 * r.hints.length, 'lang score ' + r.id + ' ' + res.stamp); res.T.ok(await res.T.page.locator('.parts').count() === 1, 'breakdown ' + r.id);
     fails += await res.T.done();
   }
-  const typed = { pace: '13:06', thunder: '3100 m', blocks: '1.6 h', heartbeats: '28.8k', 'heart-litres': '7.1k', eratosthenes: '250k', 'sun-volume': '1.3', 'h-east-west': '977', 's-ocean': '2.5k', 's-quake': '1k', 'l-codons': '64', 'l-breath': '8.6k', 'a-octave': '1760', 'a-numerals': '1813' };
+  const typed = { pace: '13:06', thunder: '3100 m', blocks: '1.6 h', heartbeats: '28.8k', 'heart-litres': '7.1k', eratosthenes: '250k', 'sun-volume': '1.3', 'h-east-west': '977', 's-ocean': '2.5k', 's-quake': '1k', 'l-codons': '64', 'l-breath': '8.6k', 'a-octave': '1760', 'a-numerals': '1813', 'e-around': '44.5', 'e-seconds': '31.5 million', 'e-fold': '105', 'h-sutra': '587', 'h-fire': '1666', 'h-cable': '1858', 's-mars-year': '687', 's-deep': '2.1 km', 'l-smallpox': '1980', 'l-penicillin': '1928', 'a-frames': '129,600' };
   for (const r of [...B.est, ...MORE.filter(r => r.engine === 'est')]) {
     if (only && !only.includes(r.id)) continue;
     const ans = r.answer();
