@@ -62,7 +62,7 @@ const tier0 = ms => ms <= 3000 ? ['Lightning solve', 50] : ms <= 10000 ? ['Sprin
     await T.dock(await page.locator('#dock .btn').count() - 1); if (/Second look/.test(await T.text())) await T.dock(0); await page.waitForTimeout(400);
     T.ok(await page.locator('.stamp').count() === 1 && await page.locator('.report').count() === 1, 'it reaches its reveal, with the report link'); }
   d = await D(); T.ok(d.results[4].tier && d.results[4].bonus === (d.results[4].score >= 60 ? tier0(Math.max(0, d.results[4].ms - d.results[4].read))[1] : 0), 'round 5 scored under the same rule');
-  await page.locator('.report').click(); await page.waitForTimeout(300); T.ok(/Copied|Could not copy/.test(await page.locator('.toast').innerText().catch(() => '')), 'the report link answers: ' + (await page.locator('.toast').innerText().catch(() => '')));
+  await page.locator('.report').click(); await page.waitForTimeout(300); T.ok(/Details copied|Could not copy/.test(await page.locator('.toast').innerText().catch(() => '')) && /github\.com\/vaibhavshrishail-bit\/Daily-Vibe\/issues\/new\?title=Question%20fill%3A4%3A4&body=/.test(await page.locator('.reportlink').getAttribute('href')), 'the report link copies the details and offers a ready-made report: ' + (await page.locator('.toast').innerText().catch(() => '')));
   await T.dock();
   // the final clue is not timed, and the bank it offers includes the bonuses
   const bank = d.results.reduce((a, r) => a + r.score + (r.bonus || 0), 0);

@@ -3,7 +3,7 @@ import { $, $$, el, esc, clamp, KM, fmt, store, BANK, ROUND, MODES, dayKey, dayN
 import { Globe } from './globe.js';
 import { EXP } from './exp.js';
 import { quickRound, nextQuick, QUICK, fillRound, fillFinal, levelFor } from './quick.js';
-import { SITE, OFFLINE, boardOn, fetchBoard, postScore, newDevice } from './board.js';
+import { SITE, OFFLINE, boardOn, fetchBoard, postScore, newDevice, createGroup, joinGroup, fetchGroup, nameOK } from './board.js';
 
 const FMT = fmt; // the estimation screens shadow fmt so that years print without a thousands comma
 
@@ -15,7 +15,8 @@ let globe = null;
 const getRound = id => ROUND[id] || quickRound(id) || fillRound(id);
 const getFinal = id => findFinal(id) || fillFinal(id);
 const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
-S.best ??= { streak: 0 }; S.asked ??= []; S.out ??= []; S.sent ??= {}; S.name ??= ''; S.dev ||= newDevice();
+const ISSUES = 'https://github.com/vaibhavshrishail-bit/Daily-Vibe/issues/new';
+S.best ??= { streak: 0 }; S.asked ??= []; S.groups ??= []; S.out ??= []; S.sent ??= {}; S.name ??= ''; S.dev ||= newDevice();
 Object.keys(MODES).forEach(m => { S.seen[m] ??= []; });
 
 /* ---------------------------------------------------------------- sound: three soft blips, off with one tap */
@@ -61,7 +62,7 @@ function reportText() {
 function sourcesBlock(r) {
   const list = (r.sources || []).map(s => `<span>${s.u ? `<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a>` : esc(s.t)}</span>`).join('');
   const box = el(`<div class="srcwrap">${list ? `<p class="src" aria-label="Sources">${list}</p>` : '<p class="src"><span>Worked out from the numbers shown. No outside facts.</span></p>'}</div>`);
-  const b = el('<button type="button" class="report">Report a problem with this question</button>'); b.addEventListener('click', () => copyText(reportText(), 'Copied. Paste it into your chat with Claude and say what looked wrong.')); box.append(b);
+  const b = el('<button type="button" class="report">Report a problem with this question</button>'); b.addEventListener('click', () => { const t = reportText(); copyText(t, 'Details copied. Send them to whoever shared the game with you.'); const old = $('.reportlink', box); if (old) old.remove(); box.append(el(`<a class="report reportlink" target="_blank" rel="noopener" href="${esc(ISSUES + '?title=' + encodeURIComponent('Question ' + (CUR ? CUR.r.id : '')) + '&body=' + encodeURIComponent(t))}">Or file it on GitHub (needs a GitHub account)</a>`)); }); box.append(b);
   return box;
 }
 function stamp(got, max, small) { return el(`<div class="stamp" aria-label="${got} of ${max} points">${got}<small>of ${max}${small ? '<br>' + esc(small) : ''}</small></div>`); }
@@ -423,7 +424,8 @@ function tabs(active) {
 }
 const ord = n => { const v = n % 100, s = ['th', 'st', 'nd', 'rd']; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 // days in a row with a finished daily run, counting back from today (or from yesterday while today is still open)
-function dayStreak() { let n = 0; const d = new Date(); if (!(S.daily[dayKey(d)] || {}).done) d.setDate(d.getDate() - 1); while ((S.daily[dayKey(d)] || {}).done) { n++; d.setDate(d.getDate() - 1); } return n; }
+const onTime = k => { const D = S.daily[k]; return !!(D && D.done && !D.late); };
+function dayStreak() { let n = 0; const d = new Date(); if (!onTime(dayKey(d))) d.setDate(d.getDate() - 1); while (onTime(dayKey(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
 // a run as six characters: how full each of the five rounds was (0, 1 or 2) and whether the final clue was right. No answers in it.
 const pattern = D => D.results.map(r => band(r.score)).join('') + (D.fin && D.fin.ok ? '1' : '0');
 const okPattern = p => typeof p === 'string' && /^[0-2]{5}[01]$/.test(p);
@@ -444,7 +446,11 @@ async function flushScores() {
   if (flushing || !boardOn() || !S.name || !S.out.length) return; flushing = true;
   for (const e of S.out.slice()) {
     try { await postScore({ ...e, name: S.name, device: S.dev }); S.sent[e.day + '|' + e.mode] = e.score; S.out = S.out.filter(x => !(x.mode === e.mode && x.day === e.day && x.score === e.score)); save(); }
-    catch (x) { break; } // try again on the next visit
+    catch (x) {
+      if (/name not allowed|name required/.test(x.reason || '')) { S.name = ''; save(); toast('That name is not allowed on the leaderboard. Pick another.'); flushing = false; render(); return; }
+      if (/does not match|out of range|unknown board/.test(x.reason || '')) { S.out = S.out.filter(q => q !== e && !(q.mode === e.mode && q.day === e.day)); save(); continue; } // it can never be accepted: stop resending it
+      break; // no connection, or the board is busy: try again on the next visit
+    }
   }
   flushing = false;
 }
@@ -536,11 +542,18 @@ function showCard(o, text, label) {
 const siteShort = () => (SITE || 'Daily Vibe').replace(/^https?:\/\//, '').replace(/\/$/, '');
 function shareResult(D, place) {
   const k = Object.keys(S.daily).find(q => S.daily[q] === D), streak = dayStreak(), [yy, mm, dd] = k.split('-').map(Number);
-  const lines = [...(place ? [`${ord(place.rank)} of ${place.total} on the day’s board`] : []), ...(streak >= 2 ? [`${streak}-day streak`] : [])];
+  const lines = [...(D.late ? ['Played late, for practice'] : []), ...(place ? [`${ord(place.rank)} of ${place.total} on the day’s board`] : []), ...(streak >= 2 && !D.late ? [`${streak}-day streak`] : [])];
   showCard({ tag: `№ ${D.n}`, big: fmt(D.total), bigLabel: `points on ${dayLabel(new Date(yy, mm - 1, dd))}`, pattern: pattern(D), lines, site: siteShort() }, shareText(D, place), `Result card for Daily number ${D.n}`);
 }
 
-const BV = { mode: 'daily', back: 0 }; // which board is showing, and how many days back
+const BV = { mode: 'daily', back: 0, grp: null, making: false }; // which board is showing, how many days back, and whose scores (everyone, or one friends board)
+const inviteText = g => `Join my Daily Vibe board “${g.name}”: ${SITE}#g=${g.code}`;
+// an invite link was opened: join that board as soon as there is a name to join with
+function settleJoin() {
+  const code = S.join; if (!code || !S.name || !boardOn() || settleJoin.busy) return; settleJoin.busy = true;
+  joinGroup(code, S.dev).then(name => { S.groups = [...S.groups.filter(g => g.code !== code), { code, name: String(name || 'Friends') }]; BV.grp = code; toast(`You joined ${name}`); }, x => { toast(/no such group/.test(x.reason || '') ? 'That invite link is no longer valid.' : /full|too many/.test(x.reason || '') ? 'That board cannot take more players.' : 'Could not join the board. Try the link again later.'); if (!x.reason) return 'keep'; })
+    .then(keep => { if (keep !== 'keep') delete S.join; settleJoin.busy = false; save(); if (S.view === 'board') render(); });
+}
 function boardUI() {
   const d = new Date(); d.setDate(d.getDate() - BV.back); const day = dayKey(d), n = dayNo(d), isToday = BV.back === 0;
   const head = el(`<div class="bhead"><h1 class="h1">Leaderboard</h1>${isToday && BV.mode === 'daily' ? `<span>Next run in ${nextRunIn()}</span>` : ''}</div>`);
@@ -550,31 +563,48 @@ function boardUI() {
   const step = el(`<div class="step"><button type="button" class="icon" aria-label="Previous day"${n <= 1 ? ' disabled' : ''}>‹</button><span>${isToday ? 'Today' : dayLabel(d)}, Daily № ${n}</span><button type="button" class="icon" aria-label="Next day"${isToday ? ' disabled' : ''}>›</button></div>`);
   const [prev, next] = $$('button', step); prev.addEventListener('click', () => { BV.back++; render(); }); next.addEventListener('click', () => { BV.back = Math.max(0, BV.back - 1); render(); });
   parts.push(seg, step);
+  // whose scores: everyone, or one of this player's friends boards
+  BV.grp = S.groups.some(g => g.code === BV.grp) ? BV.grp : null; const G = S.groups.find(g => g.code === BV.grp) || null;
+  if (boardOn()) {
+    if (S.join && !S.name) parts.push(P('explain', 'You have been invited to a friends board. Pick a name below to join it.'));
+    const who = el('<div class="who-row" role="group" aria-label="Whose scores"></div>');
+    [[null, 'Everyone'], ...S.groups.map(g => [g.code, g.name])].forEach(([code, label]) => { const b = el(`<button type="button" class="chip" aria-pressed="${BV.grp === code}">${esc(label)}</button>`); b.addEventListener('click', () => { BV.grp = code; BV.making = false; render(); }); who.append(b); });
+    const add = el('<button type="button" class="chip add">New friends board</button>'); add.addEventListener('click', () => { if (!S.name) { toast('Pick a name first'); return; } BV.making = !BV.making; render(); }); who.append(add); parts.push(who);
+    if (BV.making) {
+      const form = el('<div class="card namebox"><h3>New friends board</h3><div class="entry"><input id="group-name" type="text" maxlength="30" autocapitalize="words" spellcheck="false" aria-label="Name of the board" placeholder="Friday crew"></div></div>'), gi = $('input', form);
+      const make = button('Create and invite', () => { const v = gi.value.replace(/\s+/g, ' ').trim().slice(0, 30); if (!v) { toast('Give the board a name'); gi.focus(); return; } if (!nameOK(v)) { toast('That name is not allowed. Pick another.'); return; }
+        make.disabled = true; createGroup(v, S.dev).then(code => { S.groups.push({ code: String(code), name: v }); BV.grp = String(code); BV.making = false; save(); render(); toast('Board created. Send the invite to your friends.'); }, x => { make.disabled = false; toast(/too many/.test(x.reason || '') ? 'This device has made as many boards as it can.' : /not allowed/.test(x.reason || '') ? 'That name is not allowed. Pick another.' : 'Could not create the board. Check your connection.'); }); }, 'small');
+      form.append(make, P('fine', 'Anyone with the invite link can join and see this board. It shows the same scores as the main board, for its members only.')); parts.push(form);
+    }
+  }
 
   // this device's own line for the day
-  const D = S.daily[day], mine = BV.mode === 'daily' ? (D && D.done ? D.total : null) : (S.run && S.run.day && S.run.day.k === day ? S.run.day.best : null);
+  const D = onTime(day) ? S.daily[day] : null, mine = BV.mode === 'daily' ? (D ? D.total : null) : (S.run && S.run.day && S.run.day.k === day ? S.run.day.best : null);
   const unit = BV.mode === 'daily' ? 'points' : 'solid rounds in a row';
   const list = el('<div class="board" aria-live="polite"></div>'); parts.push(list);
   const own = () => mine == null ? '' : `<p class="fine">Your ${BV.mode === 'daily' ? 'score' : 'best streak'} on this device: <b>${fmt(mine)}</b>.</p>`;
-  const explain = BV.mode === 'daily' ? 'Everyone plays the same five rounds and final clue. Your score posts once, when you finish.' : 'The longest run of solid rounds (60 points or more) in the endless run that day.';
-  const empty = msg => { list.innerHTML = `<div class="nobody"><p class="explain">${msg}</p><p class="sub">${explain}</p>${own()}</div>`; if (isToday && mine == null) { const b = button(BV.mode === 'daily' ? 'Play today’s run' : 'Start the endless run', () => go(BV.mode === 'daily' ? 'daily' : 'run'), 'small'); b.style.alignSelf = 'flex-start'; $('.nobody', list).append(b); } };
+  const explain = (BV.mode === 'daily' ? 'Everyone plays the same five rounds and final clue. Your score posts once, when you finish.' : 'The longest run of solid rounds (60 points or more) in the endless run that day.');
+  const invite = () => { const b = button('Invite friends', () => { const t = inviteText(G); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else copyText(t, 'Invite copied. Paste it to your friends.'); }, 'small'); b.style.alignSelf = 'flex-start'; return b; };
+  const empty = msg => { list.innerHTML = `<div class="nobody"><p class="explain">${msg}</p><p class="sub">${esc(explain)}</p>${own()}</div>`; if (G) $('.nobody', list).append(invite()); if (isToday && mine == null) { const b = button(BV.mode === 'daily' ? 'Play today’s run' : 'Start the endless run', () => go(BV.mode === 'daily' ? 'daily' : 'run'), 'small'); b.style.alignSelf = 'flex-start'; $('.nobody', list).append(b); } };
   const fill = data => {
     list.innerHTML = '';
     const place = placeIn(data, mine), meTop = data.slice(0, 3).findIndex(e => S.name && e.name === S.name && e.score === mine);
+    if (G) list.append(el(`<p class="sub">Scores from the members of <b>${esc(G.name)}</b>.</p>`));
     list.append(ridge(data.slice(0, 3), meTop, BV.mode));
     if (place) {
-      S.place = { k: day + '|' + BV.mode, score: mine, ...place }; save();
+      if (!G) { S.place = { k: day + '|' + BV.mode, score: mine, ...place }; save(); }
       const card = el(`<div class="place"><div class="big">${ord(place.rank)}</div><div class="what"><b>of ${fmt(place.total)} ${isToday ? 'so far today' : 'that day'}</b>${place.ahead != null ? `<span>Ahead of ${place.ahead}% of players</span>` : ''}<span>${fmt(mine)} ${unit}${BV.mode === 'daily' && dayStreak() >= 2 && isToday ? `, ${dayStreak()}-day streak` : ''}</span>${BV.mode === 'daily' && D ? squares(pattern(D)) : ''}</div></div>`);
       const acts = el('<div class="acts"></div>');
       acts.append(button('Share my result', () => { if (BV.mode === 'daily' && D) shareResult(D, place); else showCard({ tag: dayLabel(d), big: fmt(mine), bigLabel: 'solid rounds in a row', lines: [`${ord(place.rank)} of ${place.total} in the endless run`], site: siteShort() }, [`Daily Vibe endless run, ${dayLabel(d)}`, `${fmt(mine)} solid rounds in a row`, `${ord(place.rank)} of ${place.total}`, ...(SITE ? [SITE] : [])].join('\n'), 'Endless streak card'); }, 'small'));
       card.append(acts); list.append(card);
-    } else list.append(el(`<p class="sub">${explain}</p>`));
+    } else list.append(el(`<p class="sub">${esc(explain)}</p>`));
+    if (G) list.append(invite());
     const ol = el(`<ol class="rows reg">${data.map((e, i) => { const me = S.name && e.name === S.name && e.score === mine, rank = data.filter(q => q.score > e.score).length + 1; return `<li${me ? ' class="me"' : ''}><span class="k${rank <= 3 ? ' top' : ''}">${rank}</span><span class="who">${esc(e.name)}${me ? '<em>you</em>' : ''}${squares(e.detail)}</span><span class="v">${fmt(e.score)}</span></li>`; }).join('')}</ol>`);
     list.append(ol);
     const sb = button('Share this board', () => {
       const top = data.slice(0, 5).map((e, i) => ({ rank: data.filter(q => q.score > e.score).length + 1, name: e.name, score: e.score, me: S.name && e.name === S.name && e.score === mine }));
       if (place && place.rank > 5) top[4] = { rank: place.rank, name: S.name, score: mine, me: true };
-      const title = BV.mode === 'daily' ? `${isToday ? 'Today’s' : dayLabel(d)} leaderboard` : `Endless streaks, ${isToday ? 'today' : dayLabel(d)}`;
+      const title = G ? (G.name.length > 22 ? G.name.slice(0, 21) + '…' : G.name) : BV.mode === 'daily' ? `${isToday ? 'Today’s' : dayLabel(d)} leaderboard` : `Endless streaks, ${isToday ? 'today' : dayLabel(d)}`;
       showCard({ tag: `№ ${n}`, title, list: top, foot: `${fmt(data.length)} player${data.length === 1 ? '' : 's'} so far`, site: siteShort() }, [`Daily Vibe № ${n}: ${BV.mode === 'daily' ? 'leaderboard' : 'endless streaks'}`, ...top.map(e => `${e.rank}. ${e.name}  ${fmt(e.score)}`), ...(SITE ? [SITE + '#board'] : [])].join('\n'), 'Leaderboard card');
     }, 'ghost small'); sb.style.alignSelf = 'flex-start'; list.append(sb);
     if (!place && mine != null) list.insertAdjacentHTML('beforeend', own());
@@ -582,10 +612,11 @@ function boardUI() {
   if (!boardOn()) list.innerHTML = `<p class="explain">The shared leaderboard is not connected in this copy of the game.${SITE ? ` It lives on the website: <a href="${esc(SITE)}" target="_blank" rel="noopener">${esc(siteShort())}</a>` : ''}</p>${own()}`;
   else {
     list.innerHTML = '<p class="sub">Fetching scores…</p>';
-    const want = BV.mode + day;
-    flushScores().then(() => fetchBoard(day, BV.mode)).then(data => {
-      if (S.view !== 'board' || want !== BV.mode + dayKey(d) || !list.isConnected) return;
-      if (data.length) fill(data); else empty(`No scores for this day yet.${isToday ? (BV.mode === 'daily' ? ' Finish today’s run to plant the first flag.' : ' Put solid rounds together in the endless run to plant the first flag.') : ''}`);
+    const want = BV.mode + day + (BV.grp || '');
+    flushScores().then(() => G ? fetchGroup(G.code, day, BV.mode) : fetchBoard(day, BV.mode)).then(data => {
+      data = Array.isArray(data) ? data : [];
+      if (S.view !== 'board' || want !== BV.mode + dayKey(d) + (BV.grp || '') || !list.isConnected) return;
+      if (data.length) fill(data); else empty(G ? `No scores from ${esc(G.name)} for this day yet.` : `No scores for this day yet.${isToday ? (BV.mode === 'daily' ? ' Finish today’s run to plant the first flag.' : ' Put solid rounds together in the endless run to plant the first flag.') : ''}`);
     }).catch(() => { if (S.view !== 'board' || !list.isConnected) return; list.innerHTML = '<p class="explain">Could not reach the leaderboard. Check your connection and try again.</p>' + own(); const again = button('Try again', () => render(), 'ghost small'); again.style.alignSelf = 'flex-start'; list.append(again); });
   }
 
@@ -593,11 +624,12 @@ function boardUI() {
   const box = el(`<div class="card namebox"><h3>${S.name ? 'Playing as' : 'Join the leaderboard'}</h3><div class="entry"><input type="text" maxlength="20" autocomplete="nickname" autocapitalize="words" spellcheck="false" aria-label="Name shown on the leaderboard" placeholder="Your name" value="${esc(S.name)}"></div></div>`);
   const input = $('input', box), saveName = button(S.name ? 'Change name' : 'Join', () => {
     const v = input.value.replace(/\s+/g, ' ').trim().slice(0, 20); if (!v) { toast('Type a name first'); input.focus(); return; }
+    if (!nameOK(v)) { toast('That name is not allowed. Pick another.'); input.focus(); return; }
     S.name = v; save(); queueToday(); toast(boardOn() ? 'You are on the board' : 'Name saved'); render();
   }, 'small');
   box.append(saveName, P('fine', 'Your name and scores are public to anyone who opens the leaderboard. No account, no email. Scores are sent from your device, so play fair.'));
   if (S.name) parts.push(box); else parts.splice(4, 0, box); // new players see the invitation first
-  mount(parts); dock();
+  mount(parts); dock(); settleJoin();
 }
 
 /* ---------------------------------------------------------------- sessions */
@@ -612,7 +644,7 @@ function daily() {
 }
 const sum = D => D.results.reduce((a, r) => a + r.score + (r.bonus || 0), 0);
 function header() {
-  const D = S.daily[today()], inDaily = S.view === 'daily' && D;
+  const lateD = S.view === 'late' && S.late ? S.daily[S.late] : null, D = lateD || S.daily[today()], inDaily = (S.view === 'daily' || !!lateD) && D;
   const trail = $('#trail'), pts = $('#pts');
   trail.hidden = !inDaily;
   $('.bar').classList.toggle('busy', !!inDaily);
@@ -631,10 +663,10 @@ function go(v) { S.view = v; save(); render(); }
 /* Name first. Nobody starts the daily run, the endless run or a single game without a leaderboard name, so no finished run goes unrecorded.
    The Games and Leaderboard tabs stay open for looking around. */
 function nameUI(to) {
-  const going = to === 'run' ? 'the endless run' : to.startsWith('free:') ? 'this game' : 'today’s run';
+  const going = to === 'run' ? 'the endless run' : to.startsWith('free:') ? 'this game' : to === 'late' ? 'this run' : 'today’s run';
   const box = el(`<div class="card namebox"><h3>Your leaderboard name</h3><div class="entry"><input id="player-name" type="text" maxlength="20" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go" aria-label="Name shown on the leaderboard" placeholder="Your name or a nickname"></div><p class="err" role="alert" hidden>Type a name to start.</p></div>`);
   const input = $('input', box), err = $('.err', box), start = () => {
-    const v = input.value.replace(/\s+/g, ' ').trim().slice(0, 20); if (!v) { err.hidden = false; input.focus(); return; }
+    const v = input.value.replace(/\s+/g, ' ').trim().slice(0, 20); if (!v || !nameOK(v)) { err.textContent = v ? 'That name is not allowed. Pick another.' : 'Type a name to start.'; err.hidden = false; input.focus(); return; }
     S.name = v; save(); queueToday(); render();
   };
   input.addEventListener('input', () => { err.hidden = true; }); input.addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
@@ -646,7 +678,7 @@ function render() {
   if (S.day !== today()) { S.day = today(); S.view = 'daily'; save(); }
   const v = S.view || 'daily';
   if (!S.name && v !== 'home' && v !== 'board') { nameUI(v); header(); return; }
-  if (v === 'home') homeUI(); else if (v === 'board') boardUI(); else if (v === 'run') runUI(); else if (v.startsWith('free:')) freeUI(v.slice(5)); else { S.view = 'daily'; dailyUI(); }
+  if (v === 'home') homeUI(); else if (v === 'board') boardUI(); else if (v === 'late' && S.late && S.late < today()) dailyUI(dailyFor(S.late)); else if (v === 'run') runUI(); else if (v.startsWith('free:')) freeUI(v.slice(5)); else { S.view = 'daily'; dailyUI(); }
   header();
 }
 /* Speed bonus (daily run only). A solid answer, 60 points or more, earns extra for being quick. The clock counts time with the
@@ -677,13 +709,18 @@ function tick() {
   const c = chip || el('<div class="clock" aria-hidden="true"><b></b><span></span></div>'); if (!chip) dockEl.prepend(c);
   c.firstChild.textContent = text; c.lastChild.textContent = `+${t[1]}`; c.dataset.t = t[1];
 }
-function dailyUI() {
-  const D = daily();
+// a past day's run, opened late for practice: same rounds and final clue, no clock, no leaderboard, no streak
+const dateOf = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+function dailyFor(k) {
+  if (!S.daily[k]) { const n = dayNo(dateOf(k)), plan = dailyPlan(n); S.daily[k] = { n, rounds: plan.rounds, fid: plan.final.id, themed: plan.themed, speed: false, late: true, idx: 0, cur: {}, results: [], done: false }; save(); }
+  return S.daily[k];
+}
+function dailyUI(D = daily()) {
   if (D.done) return summaryUI(D);
   if (D.idx >= 5) return finalUI(D);
   if (D.speed && !D.go) { if (D.idx === 0 && !D.cur.r && !D.cur.t) return startUI(D); D.go = 1; }
   const r = getRound(D.rounds[D.idx]);
-  play(r, { sv: D.cur, left: `Daily № ${D.n}, round ${D.idx + 1} of 5`, save, nextLabel: D.idx === 4 ? 'On to the final clue' : 'Next round',
+  play(r, { sv: D.cur, left: `Daily № ${D.n}${D.late ? ', played late' : ''}, round ${D.idx + 1} of 5`, save, nextLabel: D.idx === 4 ? 'On to the final clue' : 'Next round',
     commit: res => {
       if (D.speed) { const ms = Math.round(D.cur.t || 0), read = readSecs(r) * 1000, t = speedTier(Math.max(0, ms - read)); res.ms = ms; res.read = read; res.tier = t[2]; res.bonus = res.score >= SOLID ? t[1] : 0; if (res.bonus) toast(`${t[2]}: +${t[1]}`); }
       D.results[D.idx] = res; save(); header(); queueMicrotask(() => { tick(); speedNote(D); });
@@ -709,7 +746,7 @@ function freeUI(mode) {
 /* ---------------------------------------------------------------- final clue with a wager */
 function finalUI(D) {
   const F = getFinal(D.fid), bank = sum(D); D.fs ??= 'wager'; D.wager ??= Math.round(bank / 2 / 5) * 5;
-  const parts = [metaRow(`Daily № ${D.n}, final clue`, 'Wager and answer')];
+  const parts = [metaRow(`Daily № ${D.n}${D.late ? ', played late' : ''}, final clue`, 'Wager and answer')];
   if (D.fs === 'wager') {
     parts.push(P('sub', 'The category is'), el(`<h1 class="cat">${esc(F.category)}</h1>`), P('explain', `You have <b>${fmt(bank)}</b> points. Wager any part of them. A right answer adds your wager; a wrong one takes it away.`));
     const box = el(`<div style="display:flex;flex-direction:column;gap:10px"><div class="readout"><span>${D.wager}</span><small>points wagered</small></div><div class="slide"><button type="button" aria-label="Wager less">−</button><input type="range" id="wager" min="0" max="${bank}" step="5" value="${D.wager}" aria-label="Your wager"><button type="button" aria-label="Wager more">+</button></div><div class="wchips">${[['None', 0], ['Quarter', 0.25], ['Half', 0.5], ['All of it', 1]].map(([n, f]) => `<button type="button" class="btn ghost small" data-f="${f}">${n}</button>`).join('')}</div></div>`);
@@ -730,7 +767,7 @@ function finalUI(D) {
     const ok = D.fin.ok;
     parts.push(el(`<div class="stamp">${ok ? '+' : '−'}${fmt(D.wager)}<small>${ok ? 'wager won' : 'wager lost'}</small></div>`), el(`<h1 class="verdict">${ok ? 'Correct: ' : 'It was: '}${esc(F.answer)}</h1>`), P('sub', `You wrote: <b>${esc(D.fin.text)}</b>${D.fin.appeal ? ' (counted on appeal)' : ''}`), el(`<p class="clue">${esc(F.clue)}</p>`), P('explain', esc(F.explain)), ...deepBlock(F), sourcesBlock(F));
     if (!ok) { const a = button('My answer was right: count it', () => { D.fin.ok = true; D.fin.appeal = true; D.total = bank + D.wager; save(); render(); }, 'ghost small'); a.style.alignSelf = 'flex-start'; parts.push(a, P('fine', 'For a spelling the checker missed. An appeal is marked in your shared result.')); }
-    mount(parts); dock(button('See today’s result', () => { D.done = true; delete D.cur; save(); queueScore('daily', today(), D.total, pattern(D)); render(); }));
+    mount(parts); dock(button(D.late ? 'See the result' : 'See today’s result', () => { D.done = true; delete D.cur; save(); if (!D.late) queueScore('daily', today(), D.total, pattern(D)); render(); }));
   }
 }
 
@@ -739,7 +776,7 @@ const SQ = ['□', '◧', '■'];
 // four lines at most: the day and score, a square per round with a diamond for the final clue, standing and streak, and the address
 function shareText(D, place) {
   const streak = dayStreak(), speed = D.results.reduce((a, r) => a + (r.bonus || 0), 0);
-  const bits = [...(place ? [`${ord(place.rank)} of ${fmt(place.total)}`] : []), ...(streak >= 2 ? [`${streak}-day streak`] : []), ...(speed ? [`speed bonus +${speed}`] : []), ...(D.fin.appeal ? ['final counted on appeal'] : [])];
+  const bits = [...(D.late ? ['played late, for practice'] : []), ...(place ? [`${ord(place.rank)} of ${fmt(place.total)}`] : []), ...(streak >= 2 && !D.late ? [`${streak}-day streak`] : []), ...(speed ? [`speed bonus +${speed}`] : []), ...(D.fin.appeal ? ['final counted on appeal'] : [])];
   return [`Daily Vibe № ${D.n}: ${fmt(D.total)} pts`, `${D.results.map(r => SQ[band(r.score)]).join(' ')} ${D.fin.ok ? '◆' : '◇'}`, ...(bits.length ? [bits.join(', ')] : []), ...(SITE ? [SITE] : [])].join('\n');
 }
 const rankText = p => `${ord(p.rank)} of ${fmt(p.total)} on today’s board${p.ahead != null ? `, ahead of ${p.ahead}% of players` : ''}.`;
@@ -756,36 +793,61 @@ function modeList() {
   return box;
 }
 function summaryUI(D) {
-  let place = S.place && S.place.k === today() + '|daily' && S.place.score === D.total ? S.place : null;
-  const parts = [tabs('daily'), metaRow(`Daily № ${D.n}`, dayLabel()), el(`<div class="total">${fmt(D.total)}<small>of a possible ${D.speed ? '1,500' : '1,000'}</small></div>`)];
+  const key = Object.keys(S.daily).find(q => S.daily[q] === D) || today();
+  let place = !D.late && S.place && S.place.k === today() + '|daily' && S.place.score === D.total ? S.place : null;
+  const parts = [tabs(D.late ? 'home' : 'daily'), metaRow(`Daily № ${D.n}`, dayLabel(dateOf(key))), el(`<div class="total">${fmt(D.total)}<small>of a possible ${D.speed ? '1,500' : '1,000'}</small></div>`)];
   const rank = el(`<p class="rankline" aria-live="polite">${place ? esc(rankText(place)) : ''}</p>`); parts.push(rank, el(`<div class="bigsq">${squares(pattern(D))}</div>`));
-  if (D.themed) parts.push(P('sub', 'Today’s five rounds shared a thread, named in the final clue.'));
+  if (D.late) parts.push(P('sub', 'Played late, for practice. This run is not on the leaderboard and does not count toward your streak.'));
+  if (D.themed) parts.push(P('sub', 'These five rounds shared a thread, named in the final clue.'));
   parts.push(el(`<ol class="rows">${D.results.map((r, i) => `<li><span class="k">${i + 1}</span><span>${MODES[r.mode].name}<br><span class="d">${esc((getRound(r.id) || {}).title || '')}: ${esc(r.detail)}${r.hints ? `, ${r.hints} hint${r.hints > 1 ? 's' : ''}` : ''}${r.bonus ? `, ${esc(r.tier.toLowerCase())} +${r.bonus}` : ''}</span></span><span class="v">${r.score + (r.bonus || 0)}</span></li>`).join('')}<li><span class="k">F</span><span>Final clue<br><span class="d">wagered ${fmt(D.wager)}, ${D.fin.ok ? 'right' : 'wrong'}</span></span><span class="v">${D.fin.ok ? '+' : '−'}${fmt(D.wager)}</span></li></ol>`));
   const ta = el(`<textarea class="share" id="share-text" readonly aria-label="Result to share">${esc(shareText(D, place))}</textarea>`);
   parts.push(button('Share result', () => shareResult(D, place)), ta, button('Copy as text', () => copyText(ta.value, 'Copied. No answers in it.'), 'ghost'),
-    button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', 'The next daily run unlocks at midnight, your time. Missing a day costs nothing.'), el('<h2 class="h1" style="font-size:22px;margin-top:6px">Keep playing</h2>'), runCard(), modeList());
+    D.late ? button('Back to the games', () => go('home'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily run unlocks at midnight, your time. Missing a day costs nothing.'), el('<h2 class="h1" style="font-size:22px;margin-top:6px">Keep playing</h2>'), runCard(), modeList());
   mount(parts); dock();
   // where the score stands today, once it has reached the board
-  if (boardOn() && S.name) flushScores().then(() => fetchBoard(today(), 'daily')).then(data => {
+  if (boardOn() && S.name && !D.late) flushScores().then(() => fetchBoard(today(), 'daily')).then(data => {
     const p = placeIn(data, D.total); if (!p) return; place = p; S.place = { k: today() + '|daily', score: D.total, ...p }; save();
     if (rank.isConnected) { rank.textContent = rankText(p); ta.value = shareText(D, p); }
   }).catch(() => { /* the result still shares without a rank */ });
 }
 
 /* ---------------------------------------------------------------- map room */
+/* Your record: everything here is worked out from the runs saved on this device (the last 60 days). */
+function recordBlock() {
+  const keys = Object.keys(S.daily).filter(onTime).sort(); if (!keys.length && !(S.run && S.run.n)) return [];
+  const totals = keys.map(k => S.daily[k].total), avg = totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : 0;
+  let longest = 0, run = 0, prev = null; for (const k of keys) { const d = dateOf(k); run = prev && Math.round((d - prev) / 864e5) === 1 ? run + 1 : 1; longest = Math.max(longest, run); prev = d; }
+  const tile = (v, label) => `<div><b>${v}</b><span>${label}</span></div>`;
+  const out = [el('<h2 class="h1" style="font-size:22px">Your record</h2>'), el(`<div class="tiles">${tile(fmt(keys.length), keys.length === 1 ? 'daily run' : 'daily runs')}${tile(fmt(dayStreak()), 'day streak')}${tile(fmt(longest), 'longest streak')}${tile(totals.length ? fmt(Math.round(avg)) : '–', 'average score')}${tile(totals.length ? fmt(Math.max(...totals)) : '–', 'best score')}${tile(fmt(S.best.streak || 0), 'best endless streak')}</div>`)];
+  // the last four weeks, oldest first: a filled square for a run played on its day, a ring for one played late, a dot for a miss
+  const cells = []; for (let i = 27; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = dayKey(d), n = dayNo(d), D = S.daily[k], st = n < 1 ? 'pre' : onTime(k) ? 'on' : D && D.done ? 'late' : i === 0 ? 'now' : 'miss'; cells.push(`<i class="${st}" title="${esc(dayLabel(d))}"></i>`); }
+  const played = cells.filter(c => c.includes('"on"')).length;
+  out.push(el(`<div class="card"><h3>The last four weeks</h3><div class="cal" role="img" aria-label="${played} daily run${played === 1 ? '' : 's'} played on the day in the last four weeks">${cells.join('')}</div><p class="fine">Filled: played that day. Ring: played late. Today is outlined.</p></div>`));
+  const by = {}; for (const k of keys) for (const r of S.daily[k].results) { (by[r.mode] = by[r.mode] || []).push(r.score); }
+  const rows = Object.keys(MODES).filter(m => by[m]).map(m => { const a = by[m].reduce((x, y) => x + y, 0) / by[m].length; return `<li><span class="k"></span><span>${esc(MODES[m].name)}<br><span class="d">${by[m].length} round${by[m].length === 1 ? '' : 's'}</span></span><span class="v">${Math.round(a)}<small> avg</small></span></li>`; });
+  if (rows.length) out.push(el(`<ol class="rows byg">${rows.join('')}</ol>`));
+  return out;
+}
+/* Past dailies: the last two weeks. A day you played shows its result; a day you missed can be played once, for practice. */
+function pastBlock() {
+  const rows = []; for (let i = 1; i <= 14; i++) { const d = new Date(); d.setDate(d.getDate() - i); const n = dayNo(d); if (n < 1) break; const k = dayKey(d), D = S.daily[k];
+    rows.push(`<li><span class="k">№${n}</span><span>${esc(dayLabel(d))}<br><span class="d">${D && D.done ? `${D.results.map(r => SQ[band(r.score)]).join(' ')} ${D.fin.ok ? '◆' : '◇'}${D.late ? ' played late' : ''}` : D ? 'started late, not finished' : 'not played'}</span></span><span class="v">${D && D.done ? fmt(D.total) : `<button type="button" class="btn ghost small" data-k="${k}">${D ? 'Go on' : 'Play'}</button>`}</span></li>`); }
+  if (!rows.length) return [];
+  const list = el(`<ol class="rows past">${rows.join('')}</ol>`); $$('button', list).forEach(b => b.addEventListener('click', () => { S.late = b.dataset.k; go('late'); }));
+  return [el('<h2 class="h1" style="font-size:22px">Past dailies</h2>'), list, P('fine', 'A missed day can be played for practice. It does not go on the leaderboard or count toward your streak.')];
+}
 function homeUI() {
   const D = S.daily[today()], n = dayNo();
   const parts = [tabs('home'), el('<h1 class="h1">Map room</h1>')];
   const card = el(`<div class="today"><p class="n">Daily № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a final clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily № ${SPEED_FROM}.`}`}</p></div>`);
   card.append(button(D && D.done ? 'See today’s result' : D && D.idx > 0 ? 'Pick up where you left off' : 'Start today’s run', () => go('daily')));
   parts.push(card, runCard(), el('<h2 class="h1" style="font-size:22px">One game at a time</h2>'), modeList());
-  const past = Object.keys(S.daily).filter(k => S.daily[k].done).sort().reverse().slice(0, 7);
-  if (past.length) parts.push(el('<h2 class="h1" style="font-size:22px">Field log</h2>'), el(`<ol class="rows">${past.map(k => { const d = S.daily[k], [y, m, dd] = k.split('-').map(Number); return `<li><span class="k">№${d.n}</span><span>${dayLabel(new Date(y, m - 1, dd))}<br><span class="d">${d.results.map(r => SQ[band(r.score)]).join(' ')} ${d.fin.ok ? '◆' : '◇'}</span></span><span class="v">${fmt(d.total)}</span></li>`; }).join('')}</ol>`));
+  parts.push(...recordBlock(), ...pastBlock());
   const tog = el('<div class="toggles"></div>');
   const t1 = button(S.mute ? 'Sound: off' : 'Sound: on', () => { S.mute = !S.mute; save(); render(); if (!S.mute) sfx.pin(); }, 'ghost small'), t2 = button(S.calm ? 'Motion: reduced' : 'Motion: on', () => { S.calm = !S.calm; save(); render(); }, 'ghost small');
   t1.setAttribute('aria-pressed', String(!S.mute)); t2.setAttribute('aria-pressed', String(!S.calm)); tog.append(t1, t2);
   const counts = Object.keys(MODES).map(m => `${BANK[m].length} ${MODES[m].short.toLowerCase()}`).join(', ') + ` and ${BANK.finals.length + BANK.themes.length} final clues`;
-  parts.push(el('<h2 class="h1" style="font-size:22px">Settings</h2>'), tog, P('fine', 'Scoring: every round is worth 100. A hint costs 20. Pins lose points with distance, estimates with how far off they land, and a second guess after a benchmark scores at 80%. In the endless run, a round of 60 or more keeps your streak going.'), P('fine', `Speed bonus, in the daily run from Daily № ${SPEED_FROM}: a round answered solidly (60 or more) earns ${speedRules()}, counted after a reading allowance of a quarter of a second per word. The clock counts only the time a round is on screen.`), P('fine', `The daily and the single games draw on these written rounds: ${counts}.`), P('fine', QUICK.count ? `The endless run uses none of them. It draws on ${fmt(QUICK.count.total)} computed questions: ${fmt(QUICK.count.pin)} cities to pin, ${fmt(QUICK.count.ns)} north-or-south pairs, ${fmt(QUICK.count.km)} distances, ${fmt(QUICK.count.near)} which-is-closer questions, ${fmt(QUICK.count.area)} country-size pairs, ${fmt(QUICK.count.shape)} outlines, ${fmt(QUICK.count.cap)} capitals and ${fmt(QUICK.count.bd)} borders, plus four-option versions and ${QUICK.templates.length} kinds of calculation with fresh numbers each time. It starts with well-known cities and wide margins, and tightens after 5 and 15 solid rounds in a row. This device has been asked ${fmt(S.asked.length)} so far, and none is asked twice.` : 'The endless run uses computed questions only.'), P('fine', 'How the computed questions are kept accurate: city positions come from Natural Earth and were each matched to the GeoNames gazetteer; a country is used only if its listed area agrees with the area of its mapped outline; a capital or a border is used only where two datasets agree, and countries whose capital is moving or whose borders are disputed are left out; a comparison is asked only when the gap is far wider than any error in the data; and every answer is recalculated a second way before the game is published.'), P('fine', `Each written round was checked against the source linked on its reveal. Satellite views are NASA Blue Marble and NOAA relief imagery; maps are drawn from Natural Earth data. Progress is saved in this browser only.`));
+  parts.push(el('<h2 class="h1" style="font-size:22px">Settings</h2>'), tog, P('fine', 'Scoring: every round is worth 100. A hint costs 20. Pins lose points with distance, estimates with how far off they land, and a second guess after a benchmark scores at 80%. In the endless run, a round of 60 or more keeps your streak going.'), P('fine', `Speed bonus, in the daily run from Daily № ${SPEED_FROM}: a round answered solidly (60 or more) earns ${speedRules()}, counted after a reading allowance of a quarter of a second per word. The clock counts only the time a round is on screen.`), P('fine', `The daily and the single games draw on these written rounds: ${counts}.`), P('fine', QUICK.count ? `The endless run uses none of them. It draws on ${fmt(QUICK.count.total)} computed questions: ${fmt(QUICK.count.pin)} cities to pin, ${fmt(QUICK.count.ns)} north-or-south pairs, ${fmt(QUICK.count.km)} distances, ${fmt(QUICK.count.near)} which-is-closer questions, ${fmt(QUICK.count.area)} country-size pairs, ${fmt(QUICK.count.shape)} outlines, ${fmt(QUICK.count.cap)} capitals and ${fmt(QUICK.count.bd)} borders, plus four-option versions and ${QUICK.templates.length} kinds of calculation with fresh numbers each time. It starts with well-known cities and wide margins, and tightens after 5 and 15 solid rounds in a row. This device has been asked ${fmt(S.asked.length)} so far, and none is asked twice.` : 'The endless run uses computed questions only.'), P('fine', 'What is kept, and where. On this device: your progress, your name and a random id for this device. On the leaderboard, only if you play with a name: that name, your scores, each daily run’s round pattern, the device id (never shown to anyone) and a one-day fingerprint of your network, used only to stop one network flooding a board. No account, no email, no tracking, no advertising.'), P('fine', 'How the computed questions are kept accurate: city positions come from Natural Earth and were each matched to the GeoNames gazetteer; a country is used only if its listed area agrees with the area of its mapped outline; a capital or a border is used only where two datasets agree, and countries whose capital is moving or whose borders are disputed are left out; a comparison is asked only when the gap is far wider than any error in the data; and every answer is recalculated a second way before the game is published.'), P('fine', `Each written round was checked against the source linked on its reveal. Satellite views are NASA Blue Marble and NOAA relief imagery; maps are drawn from Natural Earth data. Progress is saved in this browser only.`));
   mount(parts); dock();
 }
 
@@ -795,7 +857,7 @@ $('#menu').addEventListener('click', () => go(S.view === 'home' ? 'daily' : 'hom
 $('#snd').addEventListener('click', () => { S.mute = !S.mute; save(); header(); if (!S.mute) sfx.pin(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.day !== today()) render(); });
 // a link ending in #board opens the leaderboard, whether the game is loading or already open
-const toBoard = () => { if (location.hash !== '#board') return false; S.day = today(); S.view = 'board'; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file: pages */ } return true; };
+const toBoard = () => { const inv = /^#g=([a-f0-9]{8})$/i.exec(location.hash); if (inv) S.join = inv[1].toLowerCase(); if (location.hash !== '#board' && !inv) return false; S.day = today(); S.view = 'board'; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file: pages */ } return true; };
 toBoard(); addEventListener('hashchange', () => { if (toBoard()) { save(); render(); } });
 { const D = S.daily[today()]; try { const o = JSON.parse(localStorage.getItem(TKEY) || 'null'); if (D && D.cur && !D.cur.r && o && o.k === today() + ':' + D.idx && o.t > (D.cur.t || 0)) D.cur.t = o.t; } catch (e) { /* no saved clock */ } }
 setInterval(tick, 200);

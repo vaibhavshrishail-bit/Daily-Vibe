@@ -18,12 +18,26 @@ export async function fetchBoard(day, mode) {
   if (!r.ok) throw new Error('board ' + r.status);
   return r.json();
 }
+// a call to one of the database's functions; a refusal carries the database's own reason (err.reason), such as "name not allowed"
+async function rpc(fn, body) {
+  const r = await timed(`${CFG.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+  if (r.ok) return r.status === 204 ? null : r.json().catch(() => null);
+  let reason = ''; try { reason = (await r.json()).message || ''; } catch (e) { /* no body */ }
+  const err = new Error(`${fn} ${r.status} ${reason}`); err.status = r.status; err.reason = reason; throw err;
+}
 // one score: { day, mode, device, name, score, detail? }. The database keeps one row per device per day per board.
 export async function postScore(e) {
   const body = { p_day: e.day, p_mode: e.mode, p_device: e.device, p_name: e.name, p_score: e.score };
-  const call = (fn, b) => timed(`${CFG.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: headers(), body: JSON.stringify(b) });
-  let r = await call('submit_run', { ...body, p_detail: e.detail || null });
-  if (r.status === 404) r = await call('submit_score', body);
-  if (!r.ok) throw new Error('post ' + r.status);
+  try { await rpc('submit_run', { ...body, p_detail: e.detail || null }); }
+  catch (x) { if (x.status !== 404) throw x; await rpc('submit_score', body); } // a database without the newer function
+}
+// friends boards: a group is a name and a code; whoever has the code can join and see the group's scores
+export const createGroup = (name, device) => rpc('create_group', { p_name: name, p_device: device });
+export const joinGroup = (code, device) => rpc('join_group', { p_code: code, p_device: device });
+export const fetchGroup = (code, day, mode) => rpc('group_board', { p_code: code, p_day: day, p_mode: mode });
+// the database's name rule, repeated here so a refusal shows before anything is sent (supabase.sql: clean_name)
+export function nameOK(v) {
+  const n = String(v).toLowerCase().replace(/[013457@$!]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i' })[c]).replace(/[^a-z ]/g, '').trim();
+  return !n.split(/ +/).some(t => /(fuck|cunt|nigg|faggot|rapist|whore|pussy|hitler|asshole|dickhead|cocksuck|motherf|bitch)/.test(t) || /^(shit|slut|twat|wank|retard)/.test(t) || /^(nazi|porn|kike|chink|cum|fag|spic|paki|kkk|tranny)$/.test(t));
 }
 export const newDevice = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));

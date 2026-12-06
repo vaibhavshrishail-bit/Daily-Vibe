@@ -3,7 +3,7 @@ const http = require('http');
 const { open } = require('./lib');
 const PORT = 8791, KEY = 'test-key', DAY = '2026-12-05';
 const db = { rows: [], posts: [], fail: false, gets: 0 };
-const reset = () => { db.rows = [{ day: DAY, mode: 'daily', name: 'Mira', score: 780, t: 1, device: 'a', detail: '221201' }, { day: DAY, mode: 'daily', name: 'Jonas', score: 455, t: 2, device: 'b' }, { day: DAY, mode: 'endless', name: 'Mira', score: 9, t: 3, device: 'a' }, { day: '2026-12-04', mode: 'daily', name: 'Old Timer', score: 300, t: 0, device: 'c' }]; db.posts = []; db.fail = false; db.gets = 0; db.old = false; };
+const reset = () => { db.rows = [{ day: DAY, mode: 'daily', name: 'Mira', score: 780, t: 1, device: 'a', detail: '221201' }, { day: DAY, mode: 'daily', name: 'Jonas', score: 455, t: 2, device: 'b' }, { day: DAY, mode: 'endless', name: 'Mira', score: 9, t: 3, device: 'a' }, { day: '2026-12-04', mode: 'daily', name: 'Old Timer', score: 300, t: 0, device: 'c' }]; db.posts = []; db.fail = false; db.gets = 0; db.old = false; db.groups = {}; };
 const server = http.createServer((req, res) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, authorization, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
@@ -19,10 +19,20 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && (u.pathname === '/rest/v1/rpc/submit_score' || u.pathname === '/rest/v1/rpc/submit_run')) {
     let body = ''; req.on('data', c => { body += c; }); req.on('end', () => {
       const p = JSON.parse(body); p.fn = u.pathname.split('/').pop(); db.posts.push(p);
+      const refuse = /(^|\s)sh[i1]t|fuck/i.test(p.p_name) ? 'name not allowed' : p.p_score > 1500 ? 'score out of range' : ''; if (refuse) { res.writeHead(400, { ...cors, 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ message: refuse })); }
       const cur = db.rows.find(r => r.day === p.p_day && r.mode === p.p_mode && r.device === p.p_device);
       if (!cur) db.rows.push({ day: p.p_day, mode: p.p_mode, device: p.p_device, name: p.p_name, score: p.p_score, detail: /^[0-2]{5}[01]$/.test(p.p_detail || '') ? p.p_detail : null, t: Date.now() });
       else { cur.name = p.p_name; if (p.p_mode === 'endless') cur.score = Math.max(cur.score, p.p_score); }
       res.writeHead(204, cors); res.end();
+    }); return;
+  }
+  if (req.method === 'POST' && /\/rpc\/(create_group|join_group|group_board)$/.test(u.pathname)) {
+    let body = ''; req.on('data', c => { body += c; }); req.on('end', () => {
+      const p = JSON.parse(body), fn = u.pathname.split('/').pop(), json = (code, v) => { res.writeHead(code, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify(v)); };
+      if (fn === 'create_group') { const code = 'abcd' + String(1000 + Object.keys(db.groups).length).padStart(4, '0'); db.groups[code] = { name: p.p_name, members: [p.p_device] }; return json(200, code); }
+      const g = db.groups[String(p.p_code).toLowerCase()]; if (!g) return json(400, { message: 'no such group' });
+      if (fn === 'join_group') { if (!g.members.includes(p.p_device)) g.members.push(p.p_device); return json(200, g.name); }
+      json(200, db.rows.filter(r => r.day === p.p_day && r.mode === p.p_mode && g.members.includes(r.device)).sort((a, b) => b.score - a.score || a.t - b.t).map(r => ({ name: r.name, score: r.score, detail: r.detail || null, updated_at: new Date(r.t).toISOString() })));
     }); return;
   }
   res.writeHead(404, cors); res.end('{}');
@@ -129,6 +139,43 @@ let fails = 0;
     T.ok(db.posts.some(p => p.fn === 'submit_score' && p.p_score === 640) && /Rhea/.test(await page.locator('.board .rows li.me').innerText()), 'falls back to the older function ' + JSON.stringify(db.posts.map(p => p.fn)));
     T.errs.splice(0, T.errs.length, ...T.errs.filter(e => !/submit_run/.test(e))); // the browser logs the expected 404
     fails += await T.done(); }
+
+  // 4c. Friends boards: create one, invite, and a second player joins through the link
+  reset();
+  { const s = base(); s.daily[DAY] = finished({ done: true }); s.name = 'Vaibhav S'; s.dev = '11111111-2222-4333-8444-555555555555'; s.out = [{ mode: 'daily', day: DAY, score: 640, detail: '212211' }]; s.view = 'board';
+    const T = await open({ anon: true, state: s, config }); const { page } = T; await page.waitForTimeout(500);
+    T.ok((await page.locator('.who-row .chip').allInnerTexts()).join('|') === 'Everyone|New friends board', 'the board offers everyone or a new friends board');
+    await page.locator('.who-row .chip.add').click(); await page.waitForTimeout(200); await page.locator('#group-name').fill('Fuck this'); await page.locator('.namebox .btn', { hasText: 'Create' }).click(); await page.waitForTimeout(300);
+    T.ok(Object.keys(db.groups).length === 0 && /not allowed/.test(await page.locator('.toast').innerText().catch(() => '')), 'an offensive board name is refused before anything is sent');
+    await page.locator('#group-name').fill('  Friday   crew '); await page.locator('.namebox .btn', { hasText: 'Create' }).click(); await page.waitForTimeout(700);
+    const st = await T.state(); T.ok(st.groups.length === 1 && st.groups[0].code === 'abcd1000' && st.groups[0].name === 'Friday crew' && db.groups.abcd1000.members[0] === s.dev, 'the board is created and saved: ' + JSON.stringify(st.groups));
+    T.ok(await page.locator('.who-row .chip[aria-pressed=true]').innerText() === 'Friday crew' && (await page.locator('.board .rows li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')).join('; ') === '1 Vaibhav S you 640', 'the friends board shows its members only, not the whole day');
+    T.ok(/Scores from the members of Friday crew/.test(await T.text()) && await page.locator('.board .btn', { hasText: 'Invite friends' }).count() === 1, 'it says whose scores these are and offers an invite'); await T.shot('b-friends');
+    await page.locator('.board .btn', { hasText: 'Invite friends' }).click(); await page.waitForTimeout(300); T.ok(/Invite copied|Could not copy/.test(await page.locator('.toast').last().innerText().catch(() => '')), 'the invite answers');
+    await page.locator('.who-row .chip', { hasText: 'Everyone' }).click(); await page.waitForTimeout(500); T.ok(/Mira/.test(await page.locator('.board .rows').innerText()), 'Everyone still shows the whole board');
+    fails += await T.done();
+    // the friend opens the invite link with no name yet
+    const T2 = await open({ anon: true, state: base(), config }); const p2 = T2.page; await p2.goto('http://127.0.0.1:8767/dist/index.html#g=ABCD1000'); await p2.waitForTimeout(800);
+    T2.ok(/You have been invited to a friends board/.test(await T2.text()) && (await T2.state()).join === 'abcd1000' && db.groups.abcd1000.members.length === 1, 'an invite link opens the leaderboard and waits for a name');
+    await p2.locator('.namebox input').first().fill('Asha'); await p2.locator('.namebox .btn', { hasText: 'Join' }).click(); await p2.waitForTimeout(1200);
+    const s2 = await T2.state(); T2.ok(s2.name === 'Asha' && !s2.join && s2.groups.length === 1 && s2.groups[0].name === 'Friday crew' && db.groups.abcd1000.members.length === 2, 'naming yourself joins the board: ' + JSON.stringify(s2.groups));
+    T2.ok(await p2.locator('.who-row .chip[aria-pressed=true]').innerText() === 'Friday crew' && /Vaibhav S/.test(await p2.locator('.board .rows').innerText()) && !/Mira/.test(await p2.locator('.board .rows').innerText()), 'and shows the friends board straight away');
+    await p2.goto('http://127.0.0.1:8767/dist/index.html#g=deadbeef'); await p2.waitForTimeout(900); T2.ok(/no longer valid/.test(await p2.locator('.toast').last().innerText().catch(() => '')) && !(await T2.state()).join, 'a dead invite link says so');
+    T2.errs.splice(0, T2.errs.length, ...T2.errs.filter(e => !/400/.test(e))); fails += await T2.done(); }
+
+  // 4d. Safeguards: a name the database refuses sends the player back to the name screen; a score it can never accept is dropped
+  reset();
+  { const s = base(); s.daily[DAY] = finished({ done: true }); s.name = 'sh1thead'; s.dev = '11111111-2222-4333-8444-555555555555'; s.out = [{ mode: 'daily', day: DAY, score: 640, detail: '212211' }]; s.view = 'board';
+    const T = await open({ anon: true, state: s, config }); const { page } = T; await page.waitForTimeout(900);
+    let st = await T.state(); T.ok(st.name === '' && st.out.length === 1 && !db.rows.some(r => /sh1t/.test(r.name)), 'a refused name is cleared and the score waits');
+    await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(300); T.ok(/Welcome to Daily Vibe/.test(await T.text()), 'and the name screen comes back');
+    await page.locator('#player-name').fill('Fuckface'); await T.dock(); T.ok(!(await T.state()).name && /That name is not allowed/.test(await T.text()), 'an offensive name is refused on the spot');
+    await page.locator('#player-name').fill('Akshit'); await T.dock(); await page.waitForTimeout(700); st = await T.state(); T.ok(st.name === 'Akshit' && st.out.length === 0 && db.rows.some(r => r.name === 'Akshit' && r.score === 640), 'a real name that merely contains a rude word is accepted, and the waiting score posts');
+    T.errs.splice(0, T.errs.length, ...T.errs.filter(e => !/400/.test(e))); fails += await T.done();
+    reset(); const s3 = base(); s3.name = 'Rhea'; s3.dev = '11111111-2222-4333-8444-555555555556'; s3.out = [{ mode: 'daily', day: DAY, score: 99999 }, { mode: 'endless', day: DAY, score: 4 }]; s3.view = 'board';
+    const T3 = await open({ anon: true, state: s3, config }); await T3.page.waitForTimeout(900); const st3 = await T3.state();
+    T3.ok(st3.out.length === 0 && db.rows.some(r => r.name === 'Rhea' && r.mode === 'endless' && r.score === 4) && !db.rows.some(r => r.score === 99999), 'an impossible score is dropped, and the scores behind it still post');
+    T3.errs.splice(0, T3.errs.length, ...T3.errs.filter(e => !/400/.test(e))); fails += await T3.done(); }
 
   // 5. Stepping back a day
   reset();

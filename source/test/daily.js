@@ -75,7 +75,7 @@ const { open } = require('./lib');
   await T.shot('d18-summary'); await T.reload(); ok(/of a possible 1,000/.test(await T.text()), 'refresh keeps the finished result');
   await page.locator('#dock .btn, #view .btn').filter({ hasText: 'Copy as text' }).click(); await page.waitForTimeout(300); ok(await page.locator('.toast').count() === 1, 'copy gives feedback: ' + (await page.locator('.toast').innerText().catch(() => '')));
   // ---- map room and free play
-  await page.locator('#home').click(); await page.waitForTimeout(300); ok(/Map room/.test(await T.text()) && /Finished with 0 points/.test(await T.text()) && /Field log/.test(await T.text()), 'map room shows the finished daily and the log'); await T.shot('d19-home');
+  await page.locator('#home').click(); await page.waitForTimeout(300); ok(/Map room/.test(await T.text()) && /Finished with 0 points/.test(await T.text()) && /Your record/.test(await T.text()) && /1 daily run/.test((await page.locator('.tiles').innerText()).replace(/\s+/g, ' ')), 'map room shows the finished daily and the record'); await T.shot('d19-home');
   ok((await page.locator('.mode em').allInnerTexts()).every(t => t === 'opens soon'), 'on day 1 no single game is open yet: nothing has been in a past daily');
   await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); ok(/Nothing to replay here yet/.test(await T.text()) && !(await T.state()).free, 'a single game with nothing past explains why and deals nothing');
   await T.dock(1);
