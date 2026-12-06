@@ -1,0 +1,134 @@
+// Shared pieces: storage, the daily schedule, scoring, answer matching.
+import SHELF from './shelf.json';
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const KM = 6371;
+export const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+export function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+
+/* ---------------------------------------------------------------- storage (one viewer, one browser) */
+const KEY = 'dailyvibe.v1', OLD_KEY = 'oxbow.v1'; // the game was called Oxbow until 7 December 2026; saves carry over
+const blank = () => ({ v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [], exp: [], hist: [], sky: [], life: [], arts: [] }, daily: {}, free: null, view: null, day: null, run: null, best: { streak: 0 }, name: '', dev: '', out: [], sent: {} });
+let mem = null;
+export const store = {
+  get data() {
+    if (mem) return mem;
+    try { const d = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY)); if (d && d.v === 1) { mem = Object.assign(blank(), d); return mem; } } catch (e) { /* storage unavailable: play from memory */ }
+    mem = blank(); return mem;
+  },
+  save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* ignore */ } },
+};
+
+export const SIDE = ['lang', 'est', 'exp', 'hist', 'sky', 'life', 'arts']; // every category except geography
+/* ---------------------------------------------------------------- bank access */
+// Rounds on the shelf stay in the bank files but are not dealt: the ones tied closely to one player's home ground.
+// Delete an id from shelf.json to bring its round back.
+const OFF = new Set(SHELF), on = a => (a || []).filter(r => !OFF.has(r.id));
+const GEO = on(window.OXBOW_GEO), B0 = window.OXBOW_BANK || {}, B = { finals: on(B0.finals), themes: on(B0.themes) };
+SIDE.forEach(m => { B[m] = on(B0[m]); B[m].forEach(r => { r.mode = m; }); });
+export const BANK = { geo: GEO, ...B };
+export const ROUND = Object.fromEntries([GEO, ...SIDE.map(m => B[m])].flat().map(r => [r.id, r]));
+// the longer story for each reveal: beside the round in the bank, or in deep.js for the older rounds
+{ const DEEP = window.OXBOW_DEEP || {}; [...Object.values(ROUND), ...B.finals, ...B.themes.map(t => t.final)].forEach(r => { if (!r.deep && DEEP[r.id]) r.deep = DEEP[r.id]; }); }
+export const MODES = {
+  geo: { name: 'Geography Detective', short: 'Geography', blurb: 'Satellite views, river traces and map fragments. Pin it, pick it or drag the line.' },
+  lang: { name: 'Language Detective', short: 'Language', blurb: 'Decode a phrase from a few examples, or find the detail that names a script.' },
+  est: { name: 'Close Enough', short: 'Close Enough', blurb: 'Estimate first, then see the quickest route to the neighbourhood.' },
+  exp: { name: 'Call the Experiment', short: 'Experiment', blurb: 'Predict the result, change one thing, predict again.' },
+  hist: { name: 'Time Detective', short: 'History', blurb: 'History and timelines. Place the moment, or work out which came first.' },
+  sky: { name: 'Sky and Stone', short: 'Space & Earth', blurb: 'Planets, the Moon, seasons, oceans and earthquakes, by the numbers.' },
+  life: { name: 'Body of Evidence', short: 'Life', blurb: 'Life science and the human body: blood, genes, cells and breath.' },
+  arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry and colour. Read the notation and count the beats.' },
+};
+
+/* ---------------------------------------------------------------- dates and the daily plan */
+const pad = n => String(n).padStart(2, '0');
+const EPOCH = new Date(2026, 11, 5); // local 5 December 2026 is Daily number 1
+export const dayKey = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+export const dayNo = (d = new Date()) => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / 864e5) + 1;
+export const dayLabel = (d = new Date()) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+export function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffled(arr, seed) { const a = arr.slice(), r = rng(seed); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const ids = a => a.map(r => r.id);
+const mod = (n, m) => ((n % m) + m) % m;
+const THEME_EVERY = 6;                    // one run in six is built around a hidden connection
+const RESERVE = ['f-fermi', 'f-meander']; // stand-ins when the scheduled final would be given away by a round that day
+// Fixed shuffles: everyone gets the same order, and each pool is used up before any of it repeats.
+// The seeds were chosen with test/seeds.js.
+/* Every regular day: a geography opener, three rounds from three different side categories, a second geography
+   round, then a final clue. Each category deals from its own shuffled deck, so nothing repeats until its deck is
+   used up. The first three days stay exactly as they were served before the bank grew. */
+const SERVED = [
+  { rounds: ['nile-fan', 'tokyo-metro', 'free-throws', 'hoop', 'wakhan'], final: 'f-kailash' },
+  { rounds: ['africa-equator', 'doubling', 'tank', 'hangul-block', 'nyc-delhi'], final: 'f-eastriver' },
+  { rounds: ['dover', 'mirror', 'polynesian', 'sun-volume', 'thames'], final: 'f-greenland' },
+];
+const deckOf = r => r.mode === 'geo' ? (r.opener ? 'opener' : 'geo') : r.mode;
+export function makeSchedule(seed) {
+  const themed = new Set(B.themes.flatMap(t => t.rounds)), served = SERVED.flatMap(d => d.rounds).filter(id => ROUND[id]);
+  const deck = (list, sd, head) => [...head.filter(id => list.some(r => r.id === id)), ...shuffled(ids(list.filter(r => !themed.has(r.id) && !head.includes(r.id))), sd)];
+  const POOL = {};
+  ['opener', 'geo', ...SIDE].forEach((k, i) => { POOL[k] = deck(Object.values(ROUND).filter(r => deckOf(r) === k), seed + i * 7919, served); });
+  const FINALS = deck(B.finals.filter(f => !RESERVE.includes(f.id)), seed + 99991, SERVED.map(d => d.final)).map(id => B.finals.find(f => f.id === id));
+  const ptr = Object.fromEntries(Object.keys(POOL).map(k => [k, 0])), plans = []; let side = 3, fin = 0; // side starts at 3 so day 4 opens with the new categories
+  const next = k => POOL[k][ptr[k]++ % POOL[k].length];
+  const build = n => {
+    const i = n - 1, d = SERVED[i];
+    if (d && d.rounds.every(id => ROUND[id])) { d.rounds.forEach(id => { ptr[deckOf(ROUND[id])]++; }); fin++; return { rounds: d.rounds.slice(), final: B.finals.find(f => f.id === d.final), themed: false }; }
+    if (mod(i, THEME_EVERY) === THEME_EVERY - 1 && B.themes.length) { const t = B.themes[mod(Math.floor(i / THEME_EVERY), B.themes.length)]; return { rounds: t.rounds.slice(), final: t.final, themed: true }; }
+    const sides = [0, 1, 2].map(j => SIDE[(side + j) % SIDE.length]); side += 3;
+    const rounds = [next('opener'), ...sides.map(next), next('geo')], k = fin++;
+    let final = FINALS[k % FINALS.length];
+    if ((final.avoid || []).some(a => rounds.includes(a))) final = B.finals.find(f => f.id === RESERVE[k % RESERVE.length]);
+    return { rounds, final, themed: false };
+  };
+  const plan = n => { n = Math.max(1, n); while (plans.length < n) plans.push(build(plans.length + 1)); return plans[n - 1]; };
+  return { POOL, plan };
+}
+const SCHED = makeSchedule(20261207);
+export const _POOL = SCHED.POOL;
+export const dailyPlan = SCHED.plan;
+export const findFinal = id => B.finals.find(f => f.id === id) || (B.themes.find(t => t.final.id === id) || {}).final;
+
+/* ---------------------------------------------------------------- scoring */
+export const HINT_COST = 20;
+export const cap = hints => 100 - HINT_COST * hints;
+// distance in km to a fraction of full credit: full inside `full`, then an exponential fall-off
+export const pinPct = (km, a) => km <= a.full ? 1 : Math.exp(-(km - a.full) / a.scale);
+export const linePct = (err, a) => err <= a.full ? 1 : Math.pow(Math.max(0, 1 - (err - a.full) / (a.zero - a.full)), 1.5);
+export function estPct(r, guess) {
+  const ans = r.answer();
+  if (r.input.type === 'range') { const bi = r.input.buckets.findIndex(b => ans >= b.lo && ans < b.hi), d = Math.abs(guess - bi); return d === 0 ? 1 : d === 1 ? 0.4 : 0; }
+  const [full, zero] = r.tol.rel ? r.tol.rel : r.tol.abs, e = r.tol.rel ? Math.abs(guess - ans) / Math.abs(ans) : Math.abs(guess - ans);
+  return e <= full ? 1 : Math.pow(Math.max(0, 1 - (e - full) / (zero - full)), 1.3);
+}
+export const score = (pct, max = 100) => { const s = Math.round(max * pct); return pct < 0.02 ? 0 : s; };
+export const band = (s, max = 100) => s >= 0.85 * max ? 2 : s >= 0.4 * max ? 1 : 0;
+
+/* typed numbers: "13", "13.1", "13:06", "3.1 km", "3100 m", "28.8k", "28,800" */
+export function parseNumber(text, input) {
+  let t = String(text).trim().toLowerCase().replace(/,(?=\d{3}\b)/g, '').replace(',', '.');
+  if (!t) return null;
+  const clock = t.match(/^(\d+):(\d{1,2})$/);
+  if (clock) return +clock[1] + +clock[2] / 60;
+  const m = t.match(/^(-?\d*\.?\d+)\s*([a-z%°]*)\.?$/);
+  if (!m) return null;
+  const v = parseFloat(m[1]), u = m[2];
+  if (!u || u === input.unit || u === input.unit + 's' || u + 's' === input.unit || u.startsWith(input.unit)) return v;
+  if (input.alt && input.alt[u] !== undefined) return v * input.alt[u];
+  return null;
+}
+
+/* typed answers: forgiving about case, accents, articles, question framing and small typos */
+export const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’'`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  .replace(/^(what|who|where)\s+(is|are|was|were)\s+/, '').replace(/^(the|a|an)\s+/, '').trim();
+function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+export function matches(guess, accept) {
+  const g = norm(guess); if (!g) return false;
+  return accept.some(a => { const t = norm(a); if (g === t) return true; const slack = t.length <= 4 ? 0 : t.length <= 8 ? 1 : 2; if (lev(g, t) <= slack) return true; return t.length >= 5 && (' ' + g + ' ').includes(' ' + t + ' '); });
+}
+export const miles = km => km * 0.621371;
+export const offText = km => km < 1 ? 'on the spot' : `${fmt(km < 20 ? km : Math.round(km / (km < 200 ? 1 : km < 2000 ? 10 : 50)) * (km < 200 ? 1 : km < 2000 ? 10 : 50), km < 20 ? 1 : 0)} km (${fmt(miles(km), km < 20 ? 1 : 0)} mi) off`;

@@ -1,0 +1,26 @@
+{
+  "name": "daily-vibe",
+  "version": "1.0.0",
+  "description": "Daily Vibe: a mobile-first educational arcade",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource-variable/besley": "^5.3.0",
+    "@fontsource-variable/hanken-grotesk": "^5.3.0",
+    "@fontsource/caveat": "^5.3.0",
+    "d3-geo": "^3.1.2",
+    "esbuild": "^0.28.2",
+    "sharp": "^0.35.6",
+    "three-globe": "^2.45.7",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  }
+}
