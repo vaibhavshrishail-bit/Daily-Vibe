@@ -545,25 +545,25 @@ function ridge(top, meIdx, mode) {
 /* A picture to share: drawn on a canvas so it can go straight to the phone's share sheet. */
 function drawCard(o) {
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const INK = '#14243a', SHEET = '#fbfdfb', LAND = '#f1e4b8', SHADE = '#d4b986', MAG = '#f47fc0', DIM = '#a9b9d1', RULE = '#263c5e';
-  const DISP = '"Besley", Georgia, serif', UI = '"Hanken Grotesk", system-ui, sans-serif';
+  const INK = '#0b161b', SHEET = '#e8f0ea', GOLD = '#e6c36a', CY = '#4de8ff', LAND = '#173a43', SHADE = '#0f2a31', MAG = '#ff4fa3', DIM = '#9db4ad', RULE = '#15303a';
+  const DISP = '"Marcellus", Georgia, serif', UI = '"Exo 2", system-ui, sans-serif';
   const T = (t, px, py, font, fill, align = 'left') => { x.font = font; x.fillStyle = fill; x.textAlign = align; x.fillText(t, px, py); };
   x.fillStyle = INK; x.fillRect(0, 0, W, H);
   x.strokeStyle = RULE; x.lineWidth = 2.5; // contour lines
   for (let k = 0; k < 10; k++) { x.beginPath(); for (let i = 0; i <= 54; i++) { const px = i * 20, py = 250 + k * 96 + Math.sin(i / 6 + k * 1.3) * 28 + Math.sin(i / 2.3 + k) * 9; if (i) x.lineTo(px, py); else x.moveTo(px, py); } x.stroke(); }
-  T('Daily Vibe', 84, 152, `700 70px ${DISP}`, SHEET); T(o.tag, W - 84, 152, `600 40px ${UI}`, DIM, 'right');
-  x.fillStyle = MAG; x.fillRect(84, 184, 150, 8);
+  T('Daily Vibe', 84, 152, `400 70px ${DISP}`, GOLD); T(o.tag, W - 84, 152, `600 40px ${UI}`, DIM, 'right');
+  x.fillStyle = GOLD; x.fillRect(84, 186, 96, 3); x.fillStyle = CY; x.fillRect(190, 186, 44, 3);
   if (o.list) {
-    T(o.title, 84, 300, `700 56px ${DISP}`, SHEET);
+    T(o.title, 84, 300, `400 56px ${DISP}`, SHEET);
     o.list.forEach((e, i) => { const yy = 430 + i * 128;
-      if (e.me) { x.fillStyle = '#20365a'; x.fillRect(60, yy - 78, W - 120, 112); x.fillStyle = MAG; x.fillRect(60, yy - 78, 10, 112); }
-      T(String(e.rank), 104, yy, `800 66px ${DISP}`, e.rank === 1 ? MAG : LAND); T(e.name.length > 17 ? e.name.slice(0, 16) + '…' : e.name, 210, yy - 4, `600 52px ${UI}`, SHEET); T(fmt(e.score), W - 96, yy, `800 66px ${DISP}`, SHEET, 'right'); });
+      if (e.me) { x.fillStyle = '#12313a'; x.fillRect(60, yy - 78, W - 120, 112); x.fillStyle = MAG; x.fillRect(60, yy - 78, 10, 112); }
+      T(String(e.rank), 104, yy, `400 66px ${DISP}`, e.rank === 1 ? MAG : GOLD); T(e.name.length > 17 ? e.name.slice(0, 16) + '…' : e.name, 210, yy - 4, `600 52px ${UI}`, SHEET); T(fmt(e.score), W - 96, yy, `400 66px ${DISP}`, SHEET, 'right'); });
     if (o.foot) T(o.foot, 84, 430 + o.list.length * 128 + 10, `600 40px ${UI}`, DIM);
   } else {
-    T(o.big, W / 2, 620, `800 ${o.big.length > 4 ? 250 : 310}px ${DISP}`, SHEET, 'center'); T(o.bigLabel, W / 2, 704, `600 46px ${UI}`, DIM, 'center');
+    T(o.big, W / 2, 620, `400 ${o.big.length > 4 ? 250 : 310}px ${DISP}`, GOLD, 'center'); T(o.bigLabel, W / 2, 704, `600 46px ${UI}`, DIM, 'center');
     if (okPattern(o.pattern)) { // five squares and the final clue's diamond
       const s = 104, gap = 26, total = 5 * (s + gap) + s, x0 = (W - total) / 2, y0 = 780;
-      [...o.pattern.slice(0, 5)].forEach((ch, i) => { const px = x0 + i * (s + gap); x.fillStyle = LAND; if (ch === '2') x.fillRect(px, y0, s, s); else if (ch === '1') x.fillRect(px, y0, s / 2, s); x.lineWidth = 6; x.strokeStyle = LAND; x.strokeRect(px + 3, y0 + 3, s - 6, s - 6); });
+      [...o.pattern.slice(0, 5)].forEach((ch, i) => { const px = x0 + i * (s + gap); x.fillStyle = GOLD; if (ch === '2') x.fillRect(px, y0, s, s); else if (ch === '1') x.fillRect(px, y0, s / 2, s); x.lineWidth = 6; x.strokeStyle = GOLD; x.strokeRect(px + 3, y0 + 3, s - 6, s - 6); });
       const cx = x0 + 5 * (s + gap) + s / 2, cy = y0 + s / 2, r = s * 0.52; x.beginPath(); x.moveTo(cx, cy - r); x.lineTo(cx + r, cy); x.lineTo(cx, cy + r); x.lineTo(cx - r, cy); x.closePath(); x.lineWidth = 6; x.strokeStyle = MAG; x.stroke(); if (o.pattern[5] === '1') { x.fillStyle = MAG; x.fill(); }
     }
     (o.lines || []).forEach((t, i) => T(t, W / 2, (okPattern(o.pattern) ? 1000 : 840) + i * 64, `600 46px ${UI}`, i ? DIM : SHEET, 'center'));
@@ -572,15 +572,15 @@ function drawCard(o) {
   const R = [[0, 1212], [150, 1168], [300, 1224], [470, 1138], [610, 1208], [760, 1158], [930, 1228], [1080, 1178]];
   x.fillStyle = LAND; x.beginPath(); x.moveTo(0, H); R.forEach(p => x.lineTo(p[0], p[1])); x.lineTo(W, H); x.closePath(); x.fill();
   x.fillStyle = SHADE; [[470, 1138, 610, 1208], [150, 1168, 300, 1224], [760, 1158, 930, 1228]].forEach(([ax, ay, bx, by]) => { x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.lineTo(ax + 30, H); x.lineTo(ax - 10, H); x.closePath(); x.fill(); });
-  x.fillStyle = LAND; x.fillRect(0, 1262, W, H - 1262);
-  T(o.site, W / 2, 1314, `600 36px ${UI}`, INK, 'center');
+  x.fillStyle = LAND; x.fillRect(0, 1262, W, H - 1262); x.strokeStyle = CY; x.lineWidth = 3; x.beginPath(); R.forEach((p, k) => (k ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.stroke();
+  T(o.site, W / 2, 1314, `600 36px ${UI}`, SHEET, 'center');
   return c;
 }
 // show the picture full-screen with a share button; where the phone cannot share a picture, share or copy the text
 function showCard(o, text, label, link) {
   $$('.cardview').forEach(n => n.remove());
   const wrap = el(`<div class="cardview" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="cardimg"></div><div class="cardbtns"></div></div>`); document.body.append(wrap);
-  const fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 100px "Besley"'), document.fonts.load('600 40px "Hanken Grotesk"')]).catch(() => {}) : Promise.resolve();
+  const fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('400 100px "Marcellus"'), document.fonts.load('600 40px "Exo 2"')]).catch(() => {}) : Promise.resolve();
   let file = null;
   fonts.then(() => { if (!wrap.isConnected) return; const c = drawCard(o); c.setAttribute('role', 'img'); c.setAttribute('aria-label', label + '. ' + text.replace(/\n/g, '. ')); $('.cardimg', wrap).append(c); if (c.toBlob) c.toBlob(b => { if (b) try { file = new File([b], 'daily-vibe.png', { type: 'image/png' }); } catch (e) { /* no File here */ } }, 'image/png'); });
   // One message, one bubble. The link on its own arrives as a single tappable card (for a daily result, a card with the score on it).

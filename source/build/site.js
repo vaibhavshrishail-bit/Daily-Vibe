@@ -11,7 +11,7 @@ const BUILD = new Date().toISOString().slice(0, 10) + '.' + srcHash.digest('hex'
 const CSS = /<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(path.join(ROOT, 'src/index.html'), 'utf8'))[1] + '\n#app{visibility:visible!important}';
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/app.js')], bundle: true, minify: true, format: 'iife', target: ['safari15', 'chrome100'], outfile: dist('app.js'), legalComments: 'none', define: { __BUILD__: JSON.stringify(BUILD), __CSS__: JSON.stringify(CSS) } });
 for (const f of fs.readdirSync(path.join(ROOT, 'src/brand'))) fs.copyFileSync(path.join(ROOT, 'src/brand', f), dist(f));
-fs.writeFileSync(dist('manifest.webmanifest'), JSON.stringify({ name: 'Daily Vibe', short_name: 'Daily Vibe', description: 'Five rounds and a wagered final clue: maps, languages, science and mental math.', start_url: './', scope: './', display: 'standalone', background_color: '#e9efee', theme_color: '#14243a',
+fs.writeFileSync(dist('manifest.webmanifest'), JSON.stringify({ name: 'Daily Vibe', short_name: 'Daily Vibe', description: 'Five rounds and a wagered final clue: maps, languages, science and mental math.', start_url: './', scope: './', display: 'standalone', background_color: '#0a1317', theme_color: '#0a1317',
   icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, null, 1));
 for (const f of ['index.html', 'bank.js', 'bank-more.js', 'deep.js', 'config.js']) fs.copyFileSync(path.join(ROOT, 'src', f), dist(f));
 // The page names its build and asks for its scripts by that build, so a cached page can never run with scripts from another build.
@@ -36,9 +36,8 @@ for (const f of ['index.html', 'bank.js', 'bank-more.js', 'deep.js', 'config.js'
     }
   } else console.log('NOTE: no score cards in share/ (run build/scorecards.js); result links will not preview with a score');
 }
-fs.copyFileSync(nm('@fontsource-variable/besley/files/besley-latin-wght-normal.woff2'), dist('fonts/besley.woff2'));
-fs.copyFileSync(nm('@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2'), dist('fonts/hanken.woff2'));
-fs.copyFileSync(nm('@fontsource/caveat/files/caveat-latin-600-normal.woff2'), dist('fonts/caveat-600.woff2'));
+fs.copyFileSync(nm('@fontsource/marcellus/files/marcellus-latin-400-normal.woff2'), dist('fonts/marcellus.woff2'));
+fs.copyFileSync(nm('@fontsource-variable/exo-2/files/exo-2-latin-wght-normal.woff2'), dist('fonts/exo2.woff2'));
 fs.copyFileSync(nm('world-atlas/land-110m.json'), dist('data/land-110m.json'));
 fs.copyFileSync(nm('world-atlas/land-50m.json'), dist('data/land-50m.json'));
 // the largest lakes, as landmarks on the globe
