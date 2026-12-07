@@ -1,0 +1,32 @@
+// Builds dist/cardkit.bin for the shared-result card: the pre-drawn base picture and the glyph masks that share-fn/card.mjs paints with.
+// Run when the look changes:  NODE_PATH=$(npm root -g) node build/cardkit.js      (needs the local test server on port 8767)
+const { chromium } = require('playwright'), path = require('path'), fs = require('fs'), zlib = require('zlib'), sharp = require('sharp');
+const W = 1200, H = 630, ROOT = path.join(__dirname, '..');
+const layout = { tagX: 1116, tagY: 60, bigX: 80, bigY: 112, sqX: 650, sqY: 178, sq: 66, gap: 15, lineX: 650, lineY: 372, lineGap: 50 };
+const FONTS = `@font-face{font-family:"Marcellus";src:url(fonts/marcellus.woff2) format("woff2");font-weight:400}@font-face{font-family:"Exo 2";src:url(fonts/exo2.woff2) format("woff2");font-weight:100 900}`;
+const MARK = w => `<svg viewBox="0 0 26 26" width="${w}" height="${w}"><path d="M2 20c5 0 5-6 9-6 3 0 3 3 6 3s4-4 7-4" fill="none" stroke="#4de8ff" stroke-width="2.4" stroke-linecap="round"/><path d="M9.5 13.2c-4-2.6-3.2-9 2.2-9.2 5.4-.2 6.8 5.8 3 8.8" fill="none" stroke="#ff4fa3" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+const waves = Array.from({ length: 9 }, (_, k) => { let d = ''; for (let i = 0; i <= 60; i++) { const x = i * W / 60, y = H * 0.2 + k * H * 0.075 + Math.sin(i / 6 + k * 1.3) * H * 0.022 + Math.sin(i / 2.3 + k) * H * 0.007; d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); } return `<path d="${d}" fill="none" stroke="#132b33" stroke-width="2.5"/>`; }).join('');
+const R = [[0, .945], [.14, .885], [.28, .955], [.44, .865], [.57, .945], [.71, .89], [.86, .96], [1, .905]].map(([x, y]) => `${(x * W).toFixed(0)} ${(y * H).toFixed(0)}`);
+const key = (x, kind, label) => `<div style="position:absolute;left:${x}px;top:${layout.sqY + 132}px;display:flex;align-items:center;gap:8px;font:600 19px 'Exo 2';color:#9db4ad">${kind === 'd' ? '<div style="width:13px;height:13px;transform:rotate(45deg);background:#ff4fa3;margin:0 3px"></div>' : `<div style="width:16px;height:16px;box-sizing:border-box;border:2.5px solid #e6c36a;background:${kind === 2 ? '#e6c36a' : kind === 1 ? 'linear-gradient(90deg,#e6c36a 50%,transparent 50%)' : 'transparent'}"></div>`}${label}</div>`;
+const base = `<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;width:${W}px;height:${H}px;background:#0b161b;position:relative;overflow:hidden;font-family:'Exo 2'"><style>${FONTS}</style>
+<svg viewBox="0 0 ${W} ${H}" style="position:absolute;inset:0">${waves}<path d="M0 ${H}L${R.join('L')}L${W} ${H}Z" fill="#173a43"/><path d="M${R.join('L')}" fill="none" stroke="#4de8ff" stroke-width="3"/></svg>
+<div style="position:absolute;left:84px;top:52px;display:flex;align-items:center;gap:16px">${MARK(60)}<div style="font:400 56px/1 Marcellus;color:#e6c36a;letter-spacing:.04em">Daily Vibe</div></div>
+<div style="position:absolute;left:88px;top:398px;font:600 34px/1.35 'Exo 2';color:#e8f0ea">points in the daily run<br><span style="color:#ff4fa3;font-weight:700">Can you beat it?</span></div>
+<div style="position:absolute;left:${layout.sqX}px;top:${layout.sqY - 42}px;font:600 21px 'Exo 2';letter-spacing:.06em;color:#e6c36a">Round by round</div>
+${key(layout.sqX, 2, '85 or more')}${key(layout.sqX + 138, 1, '40 to 84')}${key(layout.sqX + 262, 0, 'under 40')}${key(layout.sqX + 384, 'd', 'final clue')}</body>`;
+const SETS = { BIG: { font: '400 236px Marcellus', size: 236, chars: '0123456789,?' }, MID: { font: '600 33px "Exo 2"', size: 33, chars: ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz’№−·' }, SMALL: { font: '700 25px "Exo 2"', size: 25, chars: '0123456789+−-,?' } };
+(async () => {
+  const tmp = path.join(ROOT, 'dist/_kit.html'); fs.writeFileSync(tmp, base);
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), page = await browser.newPage({ viewport: { width: W, height: H } });
+  await page.goto('http://127.0.0.1:8767/dist/_kit.html'); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(400);
+  const rgb = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer(); if (rgb.length !== W * H * 3) throw new Error('unexpected base size ' + rgb.length);
+  const masks = await page.evaluate(async sets => { const out = {}; for (const [name, S] of Object.entries(sets)) { await document.fonts.load(S.font); const pad = 6, h = Math.ceil(S.size * 1.32), baseY = Math.round(S.size * 1.0), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), glyphs = {}; let bytes = [];
+      for (const ch of [...S.chars]) { x.font = S.font; const adv = x.measureText(ch).width, w = Math.ceil(adv) + pad * 2; c.width = w; c.height = h; x.font = S.font; x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.textBaseline = 'alphabetic'; x.fillText(ch, pad, baseY); const d = x.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) a[i] = d[i * 4]; glyphs[ch] = { adv: +adv.toFixed(2), w, at: bytes.length }; bytes = bytes.concat(Array.from(a)); }
+      out[name] = { h, pad, glyphs, b64: btoa(bytes.reduce((s, v) => s + String.fromCharCode(v), '')) }; } return out; }, SETS);
+  await browser.close(); fs.unlinkSync(tmp);
+  const parts = [rgb], fonts = {}; let off = rgb.length;
+  for (const [name, m] of Object.entries(masks)) { const buf = Buffer.from(m.b64, 'base64'); for (const g of Object.values(m.glyphs)) { g.off = off + g.at; delete g.at; } fonts[name] = { h: m.h, pad: m.pad, glyphs: m.glyphs }; parts.push(buf); off += buf.length; }
+  const head = Buffer.from(JSON.stringify({ W, H, base: 0, layout, fonts })), len = Buffer.alloc(4); len.writeUInt32LE(head.length);
+  const gz = zlib.gzipSync(Buffer.concat([len, head, ...parts]), { level: 9 }); fs.mkdirSync(path.join(ROOT, 'share'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'share/cardkit.bin'), gz);
+  console.log('cardkit.bin', Math.round(gz.length / 1024), 'KB (base', Math.round(rgb.length / 1024), 'KB raw, glyph masks', Math.round((off - rgb.length) / 1024), 'KB raw)');
+})().catch(e => { console.error(e); process.exit(1); });

@@ -253,3 +253,39 @@ grant execute on function public.submit_score(date, text, uuid, text, integer) t
 grant execute on function public.create_group(text, uuid) to anon, authenticated;
 grant execute on function public.join_group(text, uuid) to anon, authenticated;
 grant execute on function public.group_board(text, date, text) to anon, authenticated;
+
+
+-- ---------------------------------------------------------------- December 7: shared result cards
+-- A shared daily result: the numbers its card picture is drawn from. Codes are a ring of 3,000, reused oldest first.
+create table if not exists public.shares (
+  code int primary key, device uuid, day date not null, n int not null, total int not null, rounds int[] not null, bonus int not null default 0,
+  fin int, detail text not null, rank int, outof int, streak int, late boolean not null default false, created timestamptz not null default now());
+alter table public.shares enable row level security; -- no policies: only new_share() and the card function (service role) reach it
+create index if not exists shares_created_idx on public.shares (created);
+create sequence if not exists public.share_seq;
+create or replace function public.new_share(p_device uuid, p_day date, p_n int, p_total int, p_rounds int[], p_bonus int, p_fin int, p_detail text,
+  p_rank int default null, p_of int default null, p_streak int default null, p_late boolean default false)
+returns int language plpgsql security definer set search_path = public as $$
+declare v_code int; v_recent int;
+begin
+  if p_total is null or p_total < 0 or p_total > 1500 or p_n is null or p_n < 1 or p_n > 100000 then raise exception 'out of range'; end if;
+  if p_detail is null or p_detail !~ '^[0-2]{5}[01]$' then raise exception 'bad pattern'; end if;
+  if array_length(p_rounds, 1) is distinct from 5 or exists (select 1 from unnest(p_rounds) v where v is null or v < 0 or v > 100) then raise exception 'bad rounds'; end if;
+  if coalesce(p_bonus, 0) < 0 or coalesce(p_bonus, 0) > 250 or coalesce(p_fin, 0) < -1500 or coalesce(p_fin, 0) > 1500 then raise exception 'out of range'; end if;
+  if (select coalesce(sum(v), 0) from unnest(p_rounds) v) + coalesce(p_bonus, 0) + coalesce(p_fin, 0) <> p_total then raise exception 'does not add up'; end if;
+  if p_day is null or p_day < current_date - 60 or p_day > current_date + 1 then raise exception 'out of range'; end if;
+  select count(*) into v_recent from shares where device = p_device and created > now() - interval '1 day';
+  if v_recent >= 60 then raise exception 'too many shares today'; end if;
+  select count(*) into v_recent from shares where created > now() - interval '1 day';
+  if v_recent >= 2500 then raise exception 'too many shares today'; end if;
+  v_code := (nextval('share_seq') % 3000)::int;
+  insert into shares (code, device, day, n, total, rounds, bonus, fin, detail, rank, outof, streak, late)
+  values (v_code, p_device, p_day, p_n, p_total, p_rounds, coalesce(p_bonus, 0), p_fin, p_detail,
+          nullif(greatest(coalesce(p_rank, 0), 0), 0), nullif(greatest(coalesce(p_of, 0), 0), 0), least(greatest(coalesce(p_streak, 0), 0), 100000), coalesce(p_late, false))
+  on conflict (code) do update set device = excluded.device, day = excluded.day, n = excluded.n, total = excluded.total, rounds = excluded.rounds, bonus = excluded.bonus,
+    fin = excluded.fin, detail = excluded.detail, rank = excluded.rank, outof = excluded.outof, streak = excluded.streak, late = excluded.late, created = now();
+  return v_code;
+end $$;
+revoke all on function public.new_share(uuid, date, int, int, int[], int, int, text, int, int, int, boolean) from public;
+grant execute on function public.new_share(uuid, date, int, int, int[], int, int, text, int, int, int, boolean) to anon, authenticated;
+-- The card function is deployed from source/share-fn/ (index.ts and card.mjs), with JWT verification off so link previews can fetch it.

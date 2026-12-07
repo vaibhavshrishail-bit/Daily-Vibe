@@ -3,7 +3,7 @@ import { $, $$, el, esc, clamp, KM, fmt, store, BANK, ROUND, MODES, dayKey, dayN
 import { Globe } from './globe.js';
 import { EXP } from './exp.js';
 import { quickRound, nextQuick, QUICK, fillRound, fillFinal, levelFor, nextFor, gameCount } from './quick.js';
-import { SITE, OFFLINE, boardOn, fetchBoard, postScore, newDevice, createGroup, joinGroup, fetchGroup, nameOK } from './board.js';
+import { SITE, OFFLINE, boardOn, fetchBoard, postScore, newDevice, createGroup, joinGroup, fetchGroup, nameOK, newShare } from './board.js';
 
 const FMT = fmt; // the estimation screens shadow fmt so that years print without a thousands comma
 
@@ -577,7 +577,7 @@ function drawCard(o) {
   return c;
 }
 // show the picture full-screen with a share button; where the phone cannot share a picture, share or copy the text
-function showCard(o, text, label, link) {
+function showCard(o, text, label, link, better) {
   $$('.cardview').forEach(n => n.remove());
   const wrap = el(`<div class="cardview" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="cardimg"></div><div class="cardbtns"></div></div>`); document.body.append(wrap);
   const fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('400 100px "Marcellus"'), document.fonts.load('600 40px "Exo 2"')]).catch(() => {}) : Promise.resolve();
@@ -585,7 +585,8 @@ function showCard(o, text, label, link) {
   fonts.then(() => { if (!wrap.isConnected) return; const c = drawCard(o); c.setAttribute('role', 'img'); c.setAttribute('aria-label', label + '. ' + text.replace(/\n/g, '. ')); $('.cardimg', wrap).append(c); if (c.toBlob) c.toBlob(b => { if (b) try { file = new File([b], 'daily-vibe.png', { type: 'image/png' }); } catch (e) { /* no File here */ } }, 'image/png'); });
   // One message, one bubble. The link on its own arrives as a single tappable card (for a daily result, a card with the score on it).
   // The picture on its own is for saving, or for places where a link is not wanted.
-  const canShare = !!navigator.share, url = link || SITE || '';
+  const canShare = !!navigator.share; let url = link || SITE || '';
+  if (better) better.then(u => { if (u && wrap.isConnected) url = u; }).catch(() => { /* the plain link still works */ }); // the fuller card's link, as soon as it is ready
   const share = button(canShare ? 'Share' : url ? 'Copy link' : 'Copy to share', () => {
     if (!canShare) return copyText(url || text, url ? 'Link copied. Paste it anywhere.' : 'Copied. Paste it anywhere.');
     navigator.share(url ? { url } : { text }).catch(() => {});
@@ -594,14 +595,19 @@ function showCard(o, text, label, link) {
   const copy = button('Copy text', () => copyText(text), 'ghost'), close = button('Close', () => wrap.remove(), 'ghost');
   const sharesFiles = () => { try { return !!(file && canShare && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { return false; } };
   pic.hidden = true; const t = setInterval(() => { if (!wrap.isConnected) return clearInterval(t); if (file) { pic.hidden = !sharesFiles(); clearInterval(t); } }, 150);
-  if (url) wrap.insertBefore(el(`<p class="cardhint">${canShare ? 'Share sends one link. It arrives as a single card' : 'The link opens as a card'}${link ? ' that shows your score' : ''}, and a tap opens the game.</p>`), $('.cardbtns', wrap));
+  if (url) wrap.insertBefore(el(`<p class="cardhint">${canShare ? 'Share sends one link. It arrives as a single card' : 'The link opens as a card'}${link ? ' with your score and each round on it' : ''}, and a tap opens the game.</p>`), $('.cardbtns', wrap));
   $('.cardbtns', wrap).append(share, pic, copy, close); close.focus();
 }
 const siteShort = () => (SITE || 'Daily Vibe').replace(/^https?:\/\//, '').replace(/\/$/, '');
 function shareResult(D, place) {
   const k = Object.keys(S.daily).find(q => S.daily[q] === D), streak = dayStreak(), [yy, mm, dd] = k.split('-').map(Number);
   const lines = [...(D.late ? ['Played late, for practice'] : []), ...(place ? [`${ord(place.rank)} of ${place.total} on the day’s board`] : []), ...(streak >= 2 && !D.late ? [`${streak}-day streak`] : [])];
-  showCard({ tag: `№ ${D.n}`, big: fmt(D.total), bigLabel: `points on ${dayLabel(new Date(yy, mm - 1, dd))}`, pattern: pattern(D), lines, site: siteShort() }, shareText(D, place), `Result card for Daily number ${D.n}`, SITE ? `${SITE}s/${clamp(Math.round(D.total), 0, 1500)}/` : '');
+  // The shared link previews as a card. The fuller card (round-by-round scores, rank, streak) is drawn from numbers registered with the
+  // leaderboard database; until that answers, or if it cannot be reached, the link is the plain score card.
+  const total = clamp(Math.round(D.total), 0, 1500), rounds = D.results.map(r => r.score), bonus = D.results.reduce((a, r) => a + (r.bonus || 0), 0);
+  const better = SITE && boardOn() && rounds.length === 5 ? newShare({ p_device: S.dev, p_day: k, p_n: D.n, p_total: total, p_rounds: rounds, p_bonus: bonus, p_fin: total - rounds.reduce((a, b) => a + b, 0) - bonus, p_detail: pattern(D),
+    p_rank: place ? place.rank : null, p_of: place ? place.total : null, p_streak: D.late ? 0 : streak, p_late: !!D.late }).then(code => Number.isInteger(code) ? `${SITE}c/${code}/?k=${Math.random().toString(36).slice(2, 8)}` : null) : null;
+  showCard({ tag: `№ ${D.n}`, big: fmt(D.total), bigLabel: `points on ${dayLabel(new Date(yy, mm - 1, dd))}`, pattern: pattern(D), lines, site: siteShort() }, shareText(D, place), `Result card for Daily number ${D.n}`, SITE ? `${SITE}s/${total}/` : '', better);
 }
 
 const BV = { mode: 'daily', back: 0, grp: null, making: false }; // which board is showing, how many days back, and whose scores (everyone, or one friends board)

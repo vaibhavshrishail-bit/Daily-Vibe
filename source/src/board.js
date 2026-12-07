@@ -33,6 +33,8 @@ export async function postScore(e) {
 }
 // friends boards: a group is a name and a code; whoever has the code can join and see the group's scores
 export const createGroup = (name, device) => rpc('create_group', { p_name: name, p_device: device });
+// registers the numbers behind a shared result and returns the short code of its link (…/c/<code>/); the card picture is drawn from them
+export const newShare = body => rpc('new_share', body);
 export const joinGroup = (code, device) => rpc('join_group', { p_code: code, p_device: device });
 export const fetchGroup = (code, day, mode) => rpc('group_board', { p_code: code, p_day: day, p_mode: mode });
 // the database's name rule, repeated here so a refusal shows before anything is sent (supabase.sql: clean_name)

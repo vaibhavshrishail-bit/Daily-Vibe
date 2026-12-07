@@ -2,7 +2,7 @@
 const http = require('http');
 const { open } = require('./lib');
 const PORT = 8791, KEY = 'test-key', DAY = '2026-12-05';
-const db = { rows: [], posts: [], fail: false, gets: 0 };
+const db = { rows: [], posts: [], fail: false, gets: 0, shares: [], noShare: false };
 const reset = () => { db.rows = [{ day: DAY, mode: 'daily', name: 'Mira', score: 780, t: 1, device: 'a', detail: '221201' }, { day: DAY, mode: 'daily', name: 'Jonas', score: 455, t: 2, device: 'b' }, { day: DAY, mode: 'endless', name: 'Mira', score: 9, t: 3, device: 'a' }, { day: '2026-12-04', mode: 'daily', name: 'Old Timer', score: 300, t: 0, device: 'c' }]; db.posts = []; db.fail = false; db.gets = 0; db.old = false; db.groups = {}; };
 const server = http.createServer((req, res) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, authorization, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
@@ -15,6 +15,7 @@ const server = http.createServer((req, res) => {
     const out = db.rows.filter(r => r.day === day && r.mode === mode).sort((a, b) => b.score - a.score || a.t - b.t).map(r => ({ name: r.name, score: r.score, ...((u.searchParams.get('select') || '').includes('detail') ? { detail: r.detail || null } : {}), updated_at: new Date(r.t).toISOString() }));
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); return res.end(JSON.stringify(out));
   }
+  if (req.method === 'POST' && u.pathname === '/rest/v1/rpc/new_share') { let body = ''; req.on('data', c => { body += c; }); req.on('end', () => { db.shares.push(JSON.parse(body)); if (db.noShare) { res.writeHead(400, { ...cors, 'Content-Type': 'application/json' }); return res.end('{"message":"does not add up"}'); } res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end('42'); }); return; }
   if (req.method === 'POST' && u.pathname === '/rest/v1/rpc/submit_run' && db.old) { res.writeHead(404, cors); return res.end('{}'); } // an older database without the newer function
   if (req.method === 'POST' && (u.pathname === '/rest/v1/rpc/submit_score' || u.pathname === '/rest/v1/rpc/submit_run')) {
     let body = ''; req.on('data', c => { body += c; }); req.on('end', () => {
@@ -71,6 +72,15 @@ let fails = 0;
     T.ok(/Next run in \d+ h \d+ min/.test(await page.locator('.bhead').innerText()), 'countdown to the next run: ' + (await page.locator('.bhead').innerText()).replace(/\s+/g, ' '));
     await page.locator('.place .btn', { hasText: 'Share my result' }).click(); await page.waitForTimeout(900);
     T.ok(await page.locator('.cardview canvas').count() === 1 && await page.locator('.cardview .btn').count() >= 2, 'share card opens with its buttons');
+    // the link that gets shared: the fuller card's link once the database has registered the numbers behind it
+    { const sh = db.shares[db.shares.length - 1]; T.ok(db.shares.length === 1 && sh.p_rounds.length === 5 && sh.p_rounds.reduce((a, b) => a + b, 0) + sh.p_bonus + sh.p_fin === sh.p_total && /^[0-2]{5}[01]$/.test(sh.p_detail) && sh.p_rank >= 1 && sh.p_of >= sh.p_rank && /^\d{4}-\d\d-\d\d$/.test(sh.p_day), 'the numbers behind the card are registered and add up: ' + JSON.stringify(sh));
+      await page.evaluate(() => { window.__shared = null; navigator.share = d => { window.__shared = d; return Promise.resolve(); }; navigator.clipboard.writeText = t => { window.__shared = { url: t }; return Promise.resolve(); }; });
+      await page.locator('.cardview .cardbtns .btn').first().click(); await page.waitForTimeout(300); const got = await page.evaluate(() => window.__shared);
+      T.ok(got && /\/c\/42\/\?k=[a-z0-9]+$/.test(got.url) && !got.text && !got.files, 'Share sends one link, to the card with every round on it: ' + JSON.stringify(got));
+      db.noShare = true; await page.locator('.cardview .btn', { hasText: 'Close' }).click(); await page.locator('.place .btn', { hasText: 'Share my result' }).click(); await page.waitForTimeout(700);
+      await page.evaluate(() => { window.__shared = null; }); await page.locator('.cardview .cardbtns .btn').first().click(); await page.waitForTimeout(300); const fb = await page.evaluate(() => window.__shared);
+      T.ok(fb && new RegExp(`/s/${sh.p_total}/$`).test(fb.url), 'if the numbers cannot be registered, the plain score card is shared instead: ' + JSON.stringify(fb)); db.noShare = false;
+      T.errs.splice(0, T.errs.length, ...T.errs.filter(e => !/new_share|400/.test(e))); }
     { const c = await page.locator('.cardview canvas').evaluate(el => ({ w: el.width, h: el.height, label: el.getAttribute('aria-label'), ink: (() => { const d = el.getContext('2d').getImageData(0, 0, el.width, el.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4000) if (d[i] > 200) lit++; return lit; })() }));
       T.ok(c.w === 1080 && c.h === 1350 && c.ink > 40 && /Daily Vibe № 1: 640 pts/.test(c.label) && /2nd of 3/.test(c.label), 'the card is drawn and carries a text description: ' + c.label.slice(0, 90)); }
     await page.screenshot({ path: require('path').join(__dirname, 'shots', 'b-card.png') });
