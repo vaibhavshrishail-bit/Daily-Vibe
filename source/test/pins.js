@@ -32,9 +32,9 @@ let fails = 0;
   { const r = R('diomede'), T = await open({ state: base('diomede', [r.answer.lon + 0.12, r.answer.lat + 0.03]) }), { page } = T;
     await T.dock(await page.locator('#dock .btn').count() - 1); await page.waitForTimeout(2200);
     T.ok((await T.state()).free.sv.r.score === 100, 'a pin beside the islands scores in full');
-    // count buff-coloured (land) pixels in a small box around the centre of the result globe: with no islands drawn there would be none
+    // count buff-colored (land) pixels in a small box around the center of the result globe: with no islands drawn there would be none
     const land = await page.locator('.globe canvas').evaluate(c => { const x = c.getContext('2d'), w = c.width, h = c.height, s = Math.round(w * 0.075), d = x.getImageData(Math.round(w / 2 - s), Math.round(h / 2 - s), 2 * s, 2 * s).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 190 && d[i + 2] > 130 && d[i + 2] < 215) n++; return n; });
-    T.ok(land > 120, `the islands are drawn at the centre of the result view (${land} land pixels)`);
+    T.ok(land > 120, `the islands are drawn at the center of the result view (${land} land pixels)`);
     await page.screenshot({ path: path.join(__dirname, 'shots', 'p-diomede.png') }); fails += await T.done(); }
   console.log(fails ? `${fails} FAILED` : 'PIN FAIRNESS: ALL CHECKS PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

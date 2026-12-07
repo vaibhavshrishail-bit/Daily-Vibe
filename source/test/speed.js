@@ -9,12 +9,12 @@ const PLAN = CORE.dailyPlan(4).rounds; // whatever today’s bank deals for Dail
 const right = async (T, id) => { const r = R(id), page = T.page; if (r.choices) await page.locator('.opt').nth(r.correct).click(); else if (await page.locator('.entry input').count()) await page.locator('.entry input').fill(String(Math.round(r.answer() * 10) / 10)); else await page.$eval('input[type=range]', (e, x) => { e.value = Math.round(x / +e.step) * +e.step; e.dispatchEvent(new Event('input', { bubbles: true })); }, r.answer()); await T.dock(await page.locator('#dock .btn').count() - 1); if (/Second look/.test(await T.text())) await T.dock(0); };
 const DAY = '2026-12-08', seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [], exp: [] }, daily: {}, free: null, view: 'daily', day: DAY };
 const tierOf = (ms0, id) => { const ms = Math.max(0, ms0 - (id ? read(id) : 0)); return tier0(ms); };
-const tier0 = ms => ms <= 3000 ? ['Lightning solve', 50] : ms <= 10000 ? ['Sprint solve', 30] : ms <= 30000 ? ['Normal solve', 10] : ['Slowww solve', 0];
+const tier0 = ms => ms <= 3000 ? ['Lightning Solve', 50] : ms <= 10000 ? ['Sprint Solve', 30] : ms <= 30000 ? ['Normal Solve', 10] : ['Slowww Solve', 0];
 (async () => {
   const T = await open({ state: seed, date: new Date(2026, 11, 8, 10, 0, 0) }); const { page } = T;
   const D = async () => (await T.state()).daily[DAY];
   // start gate: nothing is timed until the player starts
-  T.ok(/Today’s run/.test(await T.text()) && /Speed bonus/.test(await T.text()) && /\+50\s*Lightning solve\s*within 3 s/.test((await T.text()).replace(/\n/g, ' ')) && /Slowww solve/.test(await T.text()) && /60 points or more/.test(await T.text()) && /reading time, a quarter of a second for every word/.test(await T.text()), 'the start screen states the bonus, the reading time and the condition');
+  T.ok(/Today’s run/.test(await T.text()) && /Speed bonus/.test(await T.text()) && /\+50\s*Lightning Solve\s*within 3 seconds/.test((await T.text()).replace(/\n/g, ' ')) && /Slowww Solve/.test(await T.text()) && /60 points or more/.test(await T.text()) && /reading time: a quarter of a second for every word/.test(await T.text()), 'the start screen states the bonus, the reading time and the condition');
   await T.shot('s-start'); await page.waitForTimeout(1500);
   let d = await D(); T.ok(d.n === 4 && d.speed === true && !d.go && !d.cur.t && await page.locator('.clock').count() === 0, 'the clock does not run before the start');
   T.ok(JSON.stringify(d.rounds) === JSON.stringify(PLAN) && PLAN[0] === 'ganges-delta' && PLAN[4] === 'fill:4:4' && PLAN.slice(1, 4).every(id => R(id) && (R(id).choices || R(id).answer)), 'Daily № 4 is the expected run: ' + d.rounds.join(', '));
@@ -35,7 +35,7 @@ const tier0 = ms => ms <= 3000 ? ['Lightning solve', 50] : ms <= 10000 ? ['Sprin
   await page.evaluate(([k, t]) => { localStorage.setItem('dailyvibe.clock', JSON.stringify({ k: k + ':1', t })); location.reload(); }, [DAY, read(PLAN[1]) + 4000]).catch(() => {}); await page.waitForTimeout(1200);
   T.ok(/\+30/.test(await page.locator('.clock').innerText()), 'four seconds past the reading time the clock shows the next tier: ' + (await page.locator('.clock').innerText()).replace(/\n/g, ' '));
   await right(T, PLAN[1]);
-  d = await D(); T.ok(d.results[1].score === 100 && d.results[1].tier === 'Sprint solve' && d.results[1].bonus === 30 && d.results[1].ms > read(PLAN[1]) + 3000, `round 2: Sprint solve +30 at ${d.results[1].ms} ms, ${read(PLAN[1])} ms of it reading time`);
+  d = await D(); T.ok(d.results[1].score === 100 && d.results[1].tier === 'Sprint Solve' && d.results[1].bonus === 30 && d.results[1].ms > read(PLAN[1]) + 3000, `round 2: Sprint Solve +30 at ${d.results[1].ms} ms, ${read(PLAN[1])} ms of it reading time`);
   T.ok(/of that allowed for reading/.test(await page.locator('.speedline').innerText()), 'the reveal shows the reading allowance: ' + await page.locator('.speedline').innerText());
   await T.dock();
   // round 3: fast but wrong earns nothing
@@ -53,8 +53,8 @@ const tier0 = ms => ms <= 3000 ? ['Lightning solve', 50] : ms <= 10000 ? ['Sprin
   await page.evaluate(([k, t]) => { localStorage.setItem('dailyvibe.clock', JSON.stringify({ k: k + ':3', t })); location.reload(); }, [DAY, read(PLAN[3]) + 31500]).then(() => {}).catch(() => {}); await page.waitForTimeout(1200); // set and reload in one step, so a tick cannot write in between
   T.ok(/^0:[3-5]\d\s*\+0$/.test((await page.locator('.clock').innerText()).replace(/\n/g, ' ')), 'a refresh does not reset the clock: ' + (await page.locator('.clock').innerText()).replace(/\n/g, ' ')); await T.shot('s-round4');
   await right(T, PLAN[3]);
-  d = await D(); T.ok(d.results[3].score === 100 && d.results[3].tier === 'Slowww solve' && d.results[3].bonus === 0, `round 4: right but past 30 seconds is a ${d.results[3].tier}, +${d.results[3].bonus}`);
-  T.ok(/Slowww solve: \+0/.test(await page.locator('.speedline').innerText()), 'the slow reveal says so');
+  d = await D(); T.ok(d.results[3].score === 100 && d.results[3].tier === 'Slowww Solve' && d.results[3].bonus === 0, `round 4: right but past 30 seconds is a ${d.results[3].tier}, +${d.results[3].bonus}`);
+  T.ok(/Slowww Solve: \+0/.test(await page.locator('.speedline').innerText()), 'the slow reveal says so');
   await T.dock();
   // round 5 is the day's computed geography question, the same for everyone
   { const st = await T.state(), id = st.daily[DAY].rounds[4]; T.ok(id === 'fill:4:4' && /Daily № 4, round 5 of 5/.test(await T.text()) && /Geography Detective/.test(await T.text()) && await page.locator('#dock .clock').count() === 1, 'round 5 is the computed geography round, on the clock');

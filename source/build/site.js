@@ -7,7 +7,9 @@ fs.mkdirSync(dist('fonts'), { recursive: true }); fs.mkdirSync(dist('data'), { r
 const crypto = require('crypto');
 const srcHash = crypto.createHash('sha1'); for (const dir of ['src', 'build']) for (const f of fs.readdirSync(path.join(ROOT, dir)).sort()) { const fp = path.join(ROOT, dir, f); if (fs.statSync(fp).isFile()) srcHash.update(fs.readFileSync(fp)); }
 const BUILD = new Date().toISOString().slice(0, 10) + '.' + srcHash.digest('hex').slice(0, 7);
-esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/app.js')], bundle: true, minify: true, format: 'iife', target: ['safari15', 'chrome100'], outfile: dist('app.js'), legalComments: 'none', define: { __BUILD__: JSON.stringify(BUILD) } });
+// the stylesheet is written once, in src/index.html, and also travels inside the script (see the top of src/app.js)
+const CSS = /<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(path.join(ROOT, 'src/index.html'), 'utf8'))[1] + '\n#app{visibility:visible!important}';
+esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/app.js')], bundle: true, minify: true, format: 'iife', target: ['safari15', 'chrome100'], outfile: dist('app.js'), legalComments: 'none', define: { __BUILD__: JSON.stringify(BUILD), __CSS__: JSON.stringify(CSS) } });
 for (const f of fs.readdirSync(path.join(ROOT, 'src/brand'))) fs.copyFileSync(path.join(ROOT, 'src/brand', f), dist(f));
 fs.writeFileSync(dist('manifest.webmanifest'), JSON.stringify({ name: 'Daily Vibe', short_name: 'Daily Vibe', description: 'Five rounds and a wagered final clue: maps, languages, science and mental math.', start_url: './', scope: './', display: 'standalone', background_color: '#e9efee', theme_color: '#14243a',
   icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, null, 1));
@@ -18,6 +20,21 @@ for (const f of ['index.html', 'bank.js', 'bank-more.js', 'deep.js', 'config.js'
   html = html.replace('<meta name="viewport"', `<meta name="dv-build" content="${BUILD}">\n<meta name="viewport"`).replace(/<script src="([a-z-]+\.js)"><\/script>/g, `<script src="$1?v=${BUILD}"></script>`);
   if (html === before || !html.includes('app.js?v=' + BUILD) || !html.includes(`name="dv-build" content="${BUILD}"`)) throw new Error('index.html was not stamped with the build');
   fs.writeFileSync(dist('index.html'), html);
+  fs.writeFileSync(dist('version.json'), JSON.stringify({ build: BUILD }));
+  // One page per possible daily score. A shared result is a link to one of them: it previews as a card with the score on it,
+  // and it opens the game itself (the page is the game's own shell, pointed back at the site's files).
+  const cards = path.join(ROOT, 'share'), site = /site:\s*'([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'src/config.js'), 'utf8'))[1];
+  if (fs.existsSync(path.join(cards, '1500.png'))) {
+    fs.rmSync(dist('s'), { recursive: true, force: true }); fs.mkdirSync(dist('s'));
+    const shell = html.replace(/<style>[\s\S]*?<\/style>/, '<style>html{background:#e9efee}@media (prefers-color-scheme:dark){html{background:#0d1926}}#app{visibility:hidden}</style>').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">');
+    const strip = h => h.replace(/<title>[^<]*<\/title>\n?/, '').replace(/<meta (?:name="description"|property="og:[^"]+"|name="twitter:[^"]+")[^>]*>\n?/g, '');
+    for (let n = 0; n <= 1500; n++) {
+      const t = `${n.toLocaleString('en-US')} points on Daily Vibe. Can you beat it?`, d = 'Five rounds and a wagered final clue, the same for everyone each day. Maps, languages, science and mental math.', img = `${site}s/${n}.png`;
+      const head = `<title>${t}</title>\n<meta name="description" content="${d}">\n<meta property="og:type" content="website">\n<meta property="og:site_name" content="Daily Vibe">\n<meta property="og:title" content="${t}">\n<meta property="og:description" content="${d}">\n<meta property="og:url" content="${site}s/${n}/">\n<meta property="og:image" content="${img}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="${n.toLocaleString('en-US')} points in the Daily Vibe daily run">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:title" content="${t}">\n<meta name="twitter:image" content="${img}">\n<meta name="robots" content="noindex">\n`;
+      fs.mkdirSync(dist(`s/${n}`)); fs.writeFileSync(dist(`s/${n}/index.html`), strip(shell).replace('<base href="../../">', '<base href="../../">\n' + head));
+      fs.copyFileSync(path.join(cards, n + '.png'), dist(`s/${n}.png`));
+    }
+  } else console.log('NOTE: no score cards in share/ (run build/scorecards.js); result links will not preview with a score');
 }
 fs.copyFileSync(nm('@fontsource-variable/besley/files/besley-latin-wght-normal.woff2'), dist('fonts/besley.woff2'));
 fs.copyFileSync(nm('@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2'), dist('fonts/hanken.woff2'));
@@ -141,7 +158,7 @@ walk(dist('')); console.log('dist built:', (total / 1024).toFixed(0), 'KB;', 'bo
 // The service worker: every file of the site goes into one cache named after this build, so the game opens at once and works offline.
 // A new build has a new name: the browser fetches it in the background, and the game offers a reload when it is ready.
 {
-  const files = []; const walkAll = (d, rel) => fs.readdirSync(d, { withFileTypes: true }).forEach(e => { if (e.isDirectory()) walkAll(path.join(d, e.name), rel + e.name + '/'); else if (!['sw.js', 'og.png'].includes(rel + e.name) && !e.name.startsWith('.')) files.push(rel + e.name); });
+  const files = []; const walkAll = (d, rel) => fs.readdirSync(d, { withFileTypes: true }).forEach(e => { if (e.isDirectory()) { if (rel + e.name !== 's') walkAll(path.join(d, e.name), rel + e.name + '/'); } else if (!['sw.js', 'og.png', 'version.json'].includes(rel + e.name) && !e.name.startsWith('.') && !e.name.startsWith('_')) files.push(rel + e.name); });
   walkAll(dist(''), '');
   fs.writeFileSync(dist('sw.js'), `// Daily Vibe offline cache, build ${BUILD}
 const B = '${BUILD}', V = 'dv-' + B, FILES = ${JSON.stringify(files.sort())};
@@ -162,7 +179,7 @@ self.addEventListener('install', e => { e.waitUntil((async () => {
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('dv-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return; // the leaderboard always goes to the network
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('/version.json')) return; // the leaderboard and the build check always go to the network
   e.respondWith(caches.open(V).then(c => c.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request))));
 });
 `);

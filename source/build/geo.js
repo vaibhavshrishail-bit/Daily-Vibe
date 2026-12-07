@@ -53,7 +53,7 @@ module.exports = async function buildGeo() {
       reveal: { svg: svg(fr, [L.img('img/indus.jpg'), L.ring(mouth, 1, 16), L.ring([69.9, 28.4], 2, 18)]),
         notes: ['The Indus reaches the Arabian Sea through its delta south of Thatta, near Karachi.',
           'Upstream the green follows the river through otherwise tan country. The Indus starts in Tibet near Mount Kailash and runs about 3,180 km.'] },
-      explain: 'The name travelled as far as the water: Sanskrit sindhu, "river", became Old Persian Hindu, Greek Indos, and finally India.',
+      explain: 'The name traveled as far as the water: Sanskrit sindhu, "river", became Old Persian Hindu, Greek Indos, and finally India.',
       sources: [wp('Indus River', 'Indus_River'), S.nasa] });
   }
   { // Everest
@@ -67,7 +67,7 @@ module.exports = async function buildGeo() {
       reveal: { svg: svg(fr, [L.img('img/himalaya.jpg'), L.ring(ev, 1, 14), L.ring([86.5, 32.3], 2, 20)]),
         notes: ['Everest, 8,848.86 m, on the China–Nepal border at about 28.0°N, 86.9°E.',
           'Green south of the snow, tan north of it. The Himalaya and the ranges joined to it help keep Central Asia arid.'] },
-      explain: 'Everest is not at the centre of the arc. It sits east of the midpoint, on the stretch of border between Nepal and China.',
+      explain: 'Everest is not at the center of the arc. It sits east of the midpoint, on the stretch of border between Nepal and China.',
       sources: [wp('Mount Everest', 'Mount_Everest'), wp('Rain shadow', 'Rain_shadow'), S.nasa] });
   }
   { // Andes
@@ -194,14 +194,14 @@ module.exports = async function buildGeo() {
     const fr = mercFrame([71.5, 13.5, 84.5, 23]);
     const src = [73.5275, 19.93], G = 'Godävari';
     const srcMark = [L.dot(src, 'source', { dy: -7, dx: -2 })];
-    R.push({ id: 'godavari', kind: 'choice', region: 'India', title: 'Eighty kilometres from the wrong sea',
+    R.push({ id: 'godavari', kind: 'choice', region: 'India', title: 'Eighty kilometers from the wrong sea',
       prompt: 'This river starts 80 km from the sea, on India’s west coast. Where does its water end up?',
       hints: ['The nearest coast is now on the plate.', 'The river is 1,465 km long, and the plateau it crosses tilts east.'],
       views: [{ svg: trace(fr, G, srcMark) }, { svg: svg(fr, [L.paper(), L.clipTo([71.5, 13.5, 74.6, 23], [L.sea(), L.land(50)]), L.river(G), L.scale(), ...srcMark]) }],
       answer: { choices: ['The Arabian Sea', 'The Bay of Bengal', 'Neither: it drains inland'], correct: 1 },
       reveal: { svg: svg(fr, [L.sea(), L.land(50), L.river(['Krishna', 'Narmada', 'Tapi'], 'pl-river pl-river2'), L.river(G), L.scale(), L.ring(src, 1, 12), L.ring([82.1, 16.75], 2, 14)]),
         notes: ['The Godavari rises in the Western Ghats near Nashik, 80 km from the Arabian Sea.',
-          'It flows 1,465 km, east across the Deccan Plateau and then southeast, to a delta on the Bay of Bengal. The thin lines are its neighbours: the Krishna, to the south, also runs east, while the Narmada and Tapi, to the north, reach the Arabian Sea.'] },
+          'It flows 1,465 km, east across the Deccan Plateau and then southeast, to a delta on the Bay of Bengal. The thin lines are its neighbors: the Krishna, to the south, also runs east, while the Narmada and Tapi, to the north, reach the Arabian Sea.'] },
       explain: 'The Western Ghats sit hard against the west coast, so the divide between the two seas is almost at the beach.',
       sources: [wp('Godavari River', 'Godavari_River'), S.ne] });
   }
@@ -309,7 +309,7 @@ module.exports = async function buildGeo() {
     const fr = mercFrame([-73.947, 40.845, -73.872, 40.893]);
     const x = [-73.9105, 40.8765];
     const base = [L.sea(), L.geom(allBoro, 'pl-land pl-land-ns'), L.cross(x), L.scale()];
-    R.push({ id: 'marble-hill', kind: 'choice', region: 'NYC', title: 'The neighbourhood that moved',
+    R.push({ id: 'marble-hill', kind: 'choice', region: 'NYC', title: 'The neighborhood that moved',
       prompt: 'The northern tip of Manhattan and the Bronx, unlabeled. Which borough is the ✕ in?',
       hints: ['The waterway just south of the ✕ was cut by engineers in 1895.', 'The borough boundary is now drawn on the plate.'],
       views: [{ svg: svg(fr, base) }, { svg: svg(fr, base) }, { svg: svg(fr, [L.sea(), L.geom(allBoro, 'pl-land pl-land-ns'), L.geom(boro('Manhattan'), 'pl-hl'), L.cross(x), L.scale()]) }],
@@ -386,16 +386,16 @@ module.exports = async function buildGeo() {
     const anti = [NYC[0] + 180, -NYC[1]];
     const perth = place('Perth', 'Australia');
     const dPerth = Math.round(km(anti, perth) / 50) * 50;
-    const dia = `<svg class="plate-svg" viewBox="0 0 360 230" role="img"><rect class="pl-paper" width="360" height="230"/><circle class="pl-globe" cx="180" cy="115" r="88"/><ellipse class="pl-eq" cx="180" cy="115" rx="88" ry="22" fill="none"/><path class="pl-dash" d="M129,46L231,184"/><circle class="pl-pt" cx="180" cy="115" r="2.5"/><circle class="pl-pt" cx="129" cy="46" r="4"/><text class="pl-t" x="121" y="38" text-anchor="end">New York</text><text class="pl-t" x="121" y="51" text-anchor="end">${NYC[1].toFixed(2)}°N, ${Math.abs(NYC[0]).toFixed(2)}°W</text><circle class="pl-q" cx="231" cy="184" r="9"/><text class="pl-letter" x="231" y="188.5" text-anchor="middle">?</text><text class="pl-t" x="188" y="111">centre</text></svg>`;
+    const dia = `<svg class="plate-svg" viewBox="0 0 360 230" role="img"><rect class="pl-paper" width="360" height="230"/><circle class="pl-globe" cx="180" cy="115" r="88"/><ellipse class="pl-eq" cx="180" cy="115" rx="88" ry="22" fill="none"/><path class="pl-dash" d="M129,46L231,184"/><circle class="pl-pt" cx="180" cy="115" r="2.5"/><circle class="pl-pt" cx="129" cy="46" r="4"/><text class="pl-t" x="121" y="38" text-anchor="end">New York</text><text class="pl-t" x="121" y="51" text-anchor="end">${NYC[1].toFixed(2)}°N, ${Math.abs(NYC[0]).toFixed(2)}°W</text><circle class="pl-q" cx="231" cy="184" r="9"/><text class="pl-letter" x="231" y="188.5" text-anchor="middle">?</text><text class="pl-t" x="188" y="111">center</text></svg>`;
     R.push({ id: 'antipode', kind: 'globe', region: 'NYC', title: 'Straight down from City Hall',
-      prompt: 'Dig straight down from New York City, through the centre of the Earth. Pin the place where you come out.',
+      prompt: 'Dig straight down from New York City, through the center of the Earth. Pin the place where you come out.',
       hints: ['Flip the latitude from north to south, and shift the longitude by 180°.', `New York is at ${NYC[1].toFixed(2)}°N, ${Math.abs(NYC[0]).toFixed(2)}°W, so the exit is at ${NYC[1].toFixed(2)}°S, ${anti[0].toFixed(2)}°E.`],
       views: [{ svg: dia }],
       answer: { lon: +anti[0].toFixed(2), lat: +anti[1].toFixed(2), full: 260, scale: 1500, kmax: 4.5, name: 'New York’s antipode' },
       reveal: { svg: dia, notes: [`Open water: the southern Indian Ocean, about ${dPerth.toLocaleString('en-US')} km southwest of Perth.`,
         'The rule works anywhere. Keep the latitude number and change hemisphere; move the longitude halfway around.'] },
       explain: 'Not China: China is in the northern hemisphere too, and an antipode always swaps hemispheres.',
-      assumptions: 'A straight line through the centre of a spherical Earth, from Natural Earth’s point for New York.',
+      assumptions: 'A straight line through the center of a spherical Earth, from Natural Earth’s point for New York.',
       sources: [S.ne] });
   }
   { // New York to Delhi great circle
@@ -474,7 +474,7 @@ module.exports = async function buildGeo() {
     const gap = [56.3, 26.55];
     R.push({ id: 'hormuz', kind: 'imgpin', region: 'World', opener: true, title: 'The narrow door',
       prompt: 'A quarter of the world’s seaborne oil trade squeezes through one gap in this view. Tap it.',
-      hints: ['The oil comes out of the long, shallow gulf at the centre of the image.', 'Find the point where that gulf opens toward the ocean, past a horn of land.'],
+      hints: ['The oil comes out of the long, shallow gulf at the center of the image.', 'Find the point where that gulf opens toward the ocean, past a horn of land.'],
       views: [imgView(fr, 'hormuz')],
       answer: { lon: gap[0], lat: gap[1], full: 80, scale: 320, name: 'the Strait of Hormuz' },
       reveal: { svg: svg(fr, [L.img('img/hormuz.jpg'), L.ring(gap, 1, 13), L.ring([51.5, 27.2], 2, 16)]),
@@ -550,7 +550,7 @@ module.exports = async function buildGeo() {
       reveal: { svg: svg(fr, [L.img('img/northeast.jpg'), L.ring(nyc, 1, 12, { bx: -12, by: 12 }), L.ring([-72.7, 40.9], 2, 13)]),
         notes: ['New York City, at the western end of Long Island, where the island all but touches the mainland.',
           'Long Island: about 190 km long and 37 km at its widest, with Brooklyn and Queens on its western end and Long Island Sound to its north.'] },
-      explain: 'From orbit the city is hard to see. Its harbour is easy: find the one long island on this coast and follow it west.',
+      explain: 'From orbit the city is hard to see. Its harbor is easy: find the one long island on this coast and follow it west.',
       sources: [wp('Long Island', 'Long_Island'), S.nasa, S.ne] });
   }
   { // Indira Point
@@ -575,7 +575,7 @@ module.exports = async function buildGeo() {
     const base = [L.sea(), L.land(50), L.geom(country('India'), 'pl-land2')];
     R.push({ id: 'siliguri', kind: 'globe', region: 'India', title: 'The neck',
       prompt: 'The shaded country’s eight north-eastern states hang on by one strip of land about 20 km wide. Pin the strip.',
-      hints: ['Look for the pinch point, where two neighbours squeeze the shaded country from north-west and south-east.', 'It lies between Nepal and Bangladesh, in West Bengal.'],
+      hints: ['Look for the pinch point, where two neighbors squeeze the shaded country from north-west and south-east.', 'It lies between Nepal and Bangladesh, in West Bengal.'],
       views: [{ svg: svg(fr, [...base, L.scale()]) }],
       answer: { lon: neck[0], lat: neck[1], full: 60, scale: 400, kmax: 12, name: 'the Siliguri Corridor' },
       reveal: { svg: svg(fr, [...base, L.scale(), L.ring(neck, 1, 11, { bx: -12, by: -10 }), L.ring([93, 26.3], 2, 22)]),
@@ -659,7 +659,7 @@ module.exports = async function buildGeo() {
       answer: { lon: troy[0], lat: troy[1], full: 22, scale: 70, name: 'the Federal Dam at Troy' },
       reveal: { svg: svg(fr, [...base, L.ring(troy, 1, 11), L.ring([-74.02, 40.7], 2, 11, { bx: -12, by: 12 })]),
         notes: ['The Federal Dam at Troy, about 220 km upriver. Below it the Hudson rises and falls with the tide.',
-          'The harbour end. The Mohican name for the river, Muh-he-kun-ne-tuk, means “river that flows two ways”.'] },
+          'The harbor end. The Mohican name for the river, Muh-he-kun-ne-tuk, means “river that flows two ways”.'] },
       explain: 'The Hudson is 507 km long, from the Adirondacks to the sea. Almost half of that length is tidal.',
       sources: [wp('Hudson River', 'Hudson_River'), S.ne] });
   }
@@ -702,7 +702,7 @@ module.exports = async function buildGeo() {
       views: [imgView(fr, 'amazon')],
       answer: { lon: mouth[0], lat: mouth[1], full: 170, scale: 400, name: 'the mouth of the Amazon' },
       reveal: { svg: svg(fr, [L.img('img/amazon.jpg'), L.ring([-50.3, 0.6], 1, 11, { bx: 11, by: 11 }), L.ring([-49.6, -1.05], 2, 10, { bx: 12, by: -11 })]),
-        notes: ['The mouth of the Amazon, on the Atlantic coast of Brazil. The river’s average flow is 215,000 to 230,000 cubic metres a second, the largest of any river.',
+        notes: ['The mouth of the Amazon, on the Atlantic coast of Brazil. The river’s average flow is 215,000 to 230,000 cubic meters a second, the largest of any river.',
           'Marajó, the island in the mouth. It is described as the world’s largest island formed by a river and the sea together.'] },
       explain: 'A rainforest this size has to drain somewhere. Follow the green to the coast.',
       sources: [wp('Amazon River', 'Amazon_River'), S.nasa] });
@@ -724,7 +724,7 @@ module.exports = async function buildGeo() {
   { // Madagascar: windward and leeward
     const fr = await sat('madagascar', [38, -27, 56, -11]);
     R.push({ id: 'madagascar-rain', kind: 'choice', region: 'World', opener: true, title: 'Which side gets the rain?',
-      prompt: 'Steady winds reach this island from one side and drop their rain there. Read the colours: which coast is the wet one?',
+      prompt: 'Steady winds reach this island from one side and drop their rain there. Read the colors: which coast is the wet one?',
       hints: ['Green means forest and rain. Brown means dry country.', 'The trade winds here blow from the south-east.'],
       views: [imgView(fr, 'madagascar')],
       answer: { choices: ['The east coast', 'The west coast', 'Neither: it is even'], correct: 0 },
@@ -780,7 +780,7 @@ module.exports = async function buildGeo() {
     const fr = await sat('balkhash', [70, 42.5, 82, 49.5]);
     R.push({ id: 'balkhash', kind: 'choice', region: 'World', opener: true, title: 'Half fresh, half salt',
       prompt: 'The long lake in this view is fresh at one end and salty at the other. One river supplies most of its water. Which half is the fresh one?',
-      hints: ['Compare the colour of the two halves. One is paler and cloudier.', 'The main river flows into the wider half.'],
+      hints: ['Compare the color of the two halves. One is paler and cloudier.', 'The main river flows into the wider half.'],
       views: [imgView(fr, 'balkhash')],
       answer: { choices: ['The western half', 'The eastern half'], correct: 0 },
       reveal: { svg: svg(fr, [L.img('img/balkhash.jpg'), L.ring([74.4, 45.6], 1, 22), L.ring([77.2, 46.45], 2, 9, { bx: 11, by: -11 })]),
@@ -792,7 +792,7 @@ module.exports = async function buildGeo() {
   // What exactly the pin is scored against, said in plain words and shown beside the map while the player is pinning.
   // It names the kind of spot (a mouth, a summit, a gap) without naming the place. The build stops if a dealt pin round has none.
   const TARGET = {
-    'nile-fan': 'the centre of the capital city',
+    'nile-fan': 'the center of the capital city',
     'indus-ribbon': 'the point where the river meets the sea',
     everest: 'the summit itself',
     'atlantic-ridge': 'anywhere on that island',

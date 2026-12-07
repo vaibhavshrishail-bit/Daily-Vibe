@@ -158,7 +158,7 @@ const lens = {
 /* ---- boat: afloat, cargo displaces its weight; sunk, its volume */
 const boat = {
   area: 32, mass: 26, rockDensity: 2.6,
-  dropMm(v) { return v === 'A' ? (boat.mass - boat.mass / boat.rockDensity) / boat.area : 0; }, // litres per m² = mm
+  dropMm(v) { return v === 'A' ? (boat.mass - boat.mass / boat.rockDensity) / boat.area : 0; }, // liters per m² = mm
   panel(v) {
     const base = 62, ex = 12, lvl = base + boat.dropMm(v) * ex, bot = 132, bx = 86;
     const lift = v === 'setup' ? 0 : -5;
@@ -217,12 +217,12 @@ const afterimage = {
   stack: true, stare: 25, rest: 9,
   panel(v) {
     const col = v === 'B' ? 'yellow' : 'green';
-    const box = `<div class="ai-box" role="img" aria-label="A ${col} square with a cross at its centre"><span class="ai-sq ai-${col}"></span><span class="ai-plus">+</span></div>`;
+    const box = `<div class="ai-box" role="img" aria-label="A ${col} square with a cross at its center"><span class="ai-sq ai-${col}"></span><span class="ai-plus">+</span></div>`;
     if (v === 'setup') return box;
     return `<div class="ai" data-ai="${col}">${box}<button type="button" class="btn ghost small" data-ai-go>Start: stare at the cross for ${afterimage.stare} seconds</button></div>`;
   },
   caption(v) { return v === 'B' ? 'Yellow leaves a bluish ghost' : v === 'A' ? 'Green leaves a pinkish-magenta ghost' : ''; },
-  // start button: colour for `stare` seconds, then plain white for `rest` seconds
+  // start button: color for `stare` seconds, then plain white for `rest` seconds
   wire(root) {
     root.querySelectorAll('[data-ai]').forEach(box => {
       const btn = box.querySelector('[data-ai-go]'); if (!btn || btn.dataset.on) return; btn.dataset.on = '1';

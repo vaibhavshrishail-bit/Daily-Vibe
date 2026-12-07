@@ -71,7 +71,7 @@ function linFrame(bbox, w = W) {
   proj.point = f;
   return { type: 'lin', w, h, proj, bbox, pt: f, geo: { type: 'lin', lw, ls, le, ln, w, h } };
 }
-// Equal-area view centred on a point, for plates that reach high latitudes (no interactive use).
+// Equal-area view centered on a point, for plates that reach high latitudes (no interactive use).
 function azFrame(center, radiusDeg, w = W, h = 290) {
   const p = d3.geoAzimuthalEqualArea().rotate([-center[0], -center[1]]).scale(1).translate([0, 0]).clipAngle(Math.min(170, radiusDeg * 2));
   const r = Math.abs(p([center[0], center[1] + radiusDeg])[1]), k = (Math.min(w, h) / 2 - 4) / r;
@@ -125,7 +125,7 @@ const L = {
     const len = nice / kmPerPx, x = 12, y = fr.h - 12;
     return `<path class="pl-scale" d="M${x},${y - 4}V${y}H${(x + len).toFixed(1)}V${y - 4}"/><text class="pl-t pl-halo" x="${(x + len + 5).toFixed(1)}" y="${y + 1}">${nice.toLocaleString('en-US')} km</text>`;
   },
-  // a circle of a given radius in kilometres on the Earth's surface
+  // a circle of a given radius in kilometers on the Earth's surface
   circle: (c, km_, cls = 'pl-hl') => fr => `<path class="${cls}" d="${pathD(fr, d3.geoCircle().center(c).radius(km_ / R_KM * 180 / Math.PI).precision(1)())}"/>`,
   raw: s => fr => typeof s === 'function' ? s(fr) : s,
   clipTo: (bbox, inner) => fr => { const a = pt(fr, [bbox[0], bbox[3]]), b = pt(fr, [bbox[2], bbox[1]]); const id = 'c' + Math.random().toString(36).slice(2, 8); return `<clipPath id="${id}"><rect x="${a[0].toFixed(1)}" y="${a[1].toFixed(1)}" width="${(b[0] - a[0]).toFixed(1)}" height="${(b[1] - a[1]).toFixed(1)}"/></clipPath><g clip-path="url(#${id})">${inner.map(l => l(fr)).join('')}</g>`; },

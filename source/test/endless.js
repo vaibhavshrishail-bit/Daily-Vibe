@@ -14,7 +14,7 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
     T.ok(new RegExp(`Endless run, round ${n}\\b`).test(await T.text()), 'round label ' + n);
     const first = !shot[f]; shot[f] = 1;
     if (f === 'pin') {
-      T.ok(/^Pin /.test(await page.locator('.prompt').innerText()) && /The centre of the city\. Full marks within 80 km/.test(await page.locator('.goal').innerText()), 'pin prompt says what is scored');
+      T.ok(/^Pin /.test(await page.locator('.prompt').innerText()) && /The center of the city\. Full marks within 80 km/.test(await page.locator('.goal').innerText()), 'pin prompt says what is scored');
       const b = await page.locator('.globe canvas').boundingBox();
       T.ok(b.y + b.height < 664 - 70, `globe sits above the dock without scrolling (${Math.round(b.y + b.height)})`);
       T.ok(await page.locator('#dock .btn').isDisabled(), 'pin must be placed before locking');
@@ -35,7 +35,7 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
       if (first) await T.shot('e-' + f + '-0');
       await page.locator('.opt').first().click(); await T.dock(await page.locator('#dock .btn').count() - 1);
       const body = await T.text();
-      T.ok(/Correct: |It was: /.test(body) && ({ ns: /The latitudes/, n4: /The latitudes/, near: /The distances/, c4: /The distances/, area: /The areas/, a4: /The areas/, shape: /The outline is drawn north-up/, cap: /is the capital of/, capof: /is the capital of/, bd: /Land neighbours of/ })[f].test(body), `${f} reveal explains the answer`);
+      T.ok(/Correct: |It was: /.test(body) && ({ ns: /The latitudes/, n4: /The latitudes/, near: /The distances/, c4: /The distances/, area: /The areas/, a4: /The areas/, shape: /The outline is drawn north-up/, cap: /is the capital of/, capof: /is the capital of/, bd: /Land neighbors of/ })[f].test(body), `${f} reveal explains the answer`);
       T.ok((['area', 'a4', 'shape', 'cap', 'capof', 'bd'].includes(f) ? /mledoze\/countries/ : /Natural Earth/).test(await page.locator('.src').innerText()) && await page.locator('.report').count() === 1, f + ' source and report link shown');
       if (first) await T.shot('e-' + f + '-1');
     } else if (f === 'km') {

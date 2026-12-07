@@ -11,7 +11,7 @@ const { open } = require('./lib');
   T.ok(cached.keys.length === 1 && /^dv-\d{4}-\d\d-\d\d\./.test(cached.keys[0]) && cached.n >= 45 && cached.controlled, `the offline copy is stored: ${cached.n} files in ${cached.keys[0]}`);
   // no connection: the game still loads, the globe data is there, and a round can be played
   await page.context().setOffline(true); await T.reload(); await page.waitForTimeout(600);
-  T.ok(/Map room/.test(await T.text()) && await page.locator('.tabs button').count() === 3, 'with no connection the game still opens');
+  T.ok(/Games/.test(await T.text()) && await page.locator('.tabs button').count() === 3, 'with no connection the game still opens');
   T.ok(await page.evaluate(() => fetch('data/land-50m.json').then(r => r.ok)) && await page.evaluate(() => fetch('img/nile.jpg').then(r => r.ok)), 'maps and images come from the stored copy');
   await page.locator('.today.run .btn').click(); await page.waitForTimeout(900); T.ok(/Endless run, round 1/.test(await T.text()) && await page.locator('.globe canvas').count() === 1, 'the endless run starts offline');
   const b = await page.locator('.globe canvas').boundingBox(); await page.touchscreen.tap(b.x + b.width * 0.6, b.y + b.height * 0.4); await page.waitForTimeout(900); await T.dock(); await page.waitForTimeout(700); T.ok(await page.locator('.stamp').count() === 1, 'and a round can be played to its result');

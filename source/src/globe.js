@@ -1,4 +1,4 @@
-// A draggable globe for placing a pin. The pin stays under the crosshair at the centre:
+// A draggable globe for placing a pin. The pin stays under the crosshair at the center:
 // tap to jump there, drag the globe to fine-tune, so a thumb never hides the mark.
 import { geoOrthographic, geoPath, geoGraticule10, geoDistance, geoInterpolate } from 'd3-geo';
 import { feature } from 'topojson-client';

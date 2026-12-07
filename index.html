@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="dv-build" content="2026-12-07.732a78e">
+<meta name="dv-build" content="2026-12-07.6c373e5">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Vibe</title>
 <meta name="description" content="A daily five-round game of maps, languages, science and mental math, with a wagered final clue and a leaderboard.">
@@ -303,29 +303,118 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 .deep p{margin:0;font-size:15.5px;line-height:1.5}.today .n{font:800 22px/1.15 var(--display)}
 .toggles{display:flex;gap:8px;flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--sheet);padding:9px 14px;border-radius:999px;font-weight:600;font-size:14.5px}
+/* ---------------------------------------------------------------- skin v2 (December 2026)
+   The charts keep their crisp ink neatline. Everything around them is calmer: soft sheets on quiet paper, one magenta for the
+   action that moves the game forward, larger type, and room to breathe. This block overrides the rules above it. */
+:root{--edge:#9fb1ba;--tint:rgba(20,36,58,.06);--wash:rgba(29,108,138,.09);--lift:0 1px 0 rgba(20,36,58,.05),0 10px 24px -14px rgba(20,36,58,.28);--r:16px;--contour:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 400' fill='none' stroke='%238a9bb0' stroke-width='1.2' stroke-linejoin='round'%3E%3Cpath d='M300 200 301 205 300 210 296 214 291 217 286 220 280 222 275 223 270 225 266 227 261 229 256 231 250 231 245 230 240 228 235 225 232 223 228 221 224 219 220 217 216 214 213 211 210 208 209 204 208 200 207 196 206 192 206 187 206 182 208 177 212 173 218 170 225 169 232 169 239 171 245 173 250 175 254 176 258 177 263 178 267 178 272 180 276 181 280 183 285 186 289 188 293 192 297 196Z'/%3E%3Cpath d='M345 200 347 209 345 218 339 226 329 233 318 237 307 241 297 244 288 247 279 251 270 255 260 257 250 258 240 256 230 253 222 248 215 244 208 239 201 235 194 231 187 226 181 221 176 214 173 207 170 200 168 192 166 184 165 175 166 165 171 156 179 149 190 144 203 142 217 143 230 146 241 150 250 153 258 155 266 157 274 158 283 159 291 161 299 165 307 169 314 173 322 178 331 184 339 192Z'/%3E%3Cpath d='M389 200 393 214 391 227 382 239 367 249 350 255 333 260 318 264 305 269 293 274 280 279 265 283 250 285 235 283 221 278 209 272 198 265 188 258 178 252 168 245 158 238 149 230 142 221 137 211 133 200 129 189 126 176 124 163 126 148 133 135 145 124 162 118 182 115 202 117 221 121 237 126 250 131 262 134 274 136 286 137 299 139 311 143 322 148 333 154 344 161 355 169 367 177 379 188Z'/%3E%3Cpath d='M433 200 440 218 438 236 426 252 406 265 382 273 360 279 339 284 322 290 305 296 289 304 270 309 250 312 230 310 211 305 195 296 181 287 168 277 155 268 142 260 130 250 119 239 110 227 102 214 95 200 89 185 85 168 82 150 85 131 94 114 112 100 135 92 161 89 188 92 212 97 232 104 250 109 266 112 282 114 298 116 315 119 331 124 345 131 359 140 372 149 387 159 403 170 420 184Z'/%3E%3Cpath d='M478 200 488 223 486 245 471 266 445 281 416 291 386 298 360 304 338 310 318 318 297 327 275 335 250 339 225 338 201 331 181 321 163 309 147 297 132 285 117 273 103 261 89 248 78 233 67 217 58 200 49 181 42 160 39 137 43 114 56 93 78 76 108 67 141 64 174 67 203 74 228 81 250 87 270 91 290 93 311 95 331 99 351 105 368 115 384 126 400 138 418 150 438 164 460 180Z'/%3E%3Cpath d='M522 200 536 227 534 255 517 280 486 298 449 310 413 317 381 323 354 330 330 340 306 350 279 360 250 366 220 366 191 358 166 346 145 331 126 316 109 302 92 287 76 272 61 257 46 239 33 221 20 200 9 177 -0 152 -5 124 -0 96 16 71 45 52 81 42 121 39 160 43 194 51 224 59 250 65 274 68 298 70 323 73 348 78 371 86 391 98 409 112 427 126 448 141 473 157 499 176Z'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--edge:#4a6482;--tint:rgba(232,238,241,.08);--wash:rgba(116,198,221,.08);--lift:none}}
+:root[data-theme="dark"]{--edge:#4a6482;--tint:rgba(232,238,241,.08);--wash:rgba(116,198,221,.08);--lift:none}
+body{background:var(--paper);background-image:radial-gradient(130% 50% at 100% 0%,var(--wash),transparent 62%);background-repeat:no-repeat;background-size:auto;font:400 17px/1.5 var(--ui)}
+.bar{border-bottom:1px solid var(--rule)}
+#view{gap:16px;padding:16px 20px 24px}
+.dock{padding:12px 20px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--paper) 26%)}
+/* type */
+.h1{font:800 31px/1.08 var(--display);letter-spacing:-.01em}
+.prompt,.verdict{font:650 24px/1.24 var(--display);letter-spacing:-.005em}
+.meta{font:600 13.5px/1.2 var(--ui)}.sub{font-size:15.5px;line-height:1.45}.fine{font-size:14px;line-height:1.5}.explain{font-size:17px;line-height:1.5}
+.cat{font:800 30px/1.12 var(--display)}.clue{font:650 22px/1.35 var(--display);padding:18px;border-radius:14px}
+/* sections as a pill switch */
+.tabs{gap:4px;border:0;margin:0;padding:4px;background:var(--tint);border-radius:14px}
+.tabs button{min-height:42px;border:0;border-radius:10px;font:600 15.5px var(--ui);color:var(--ink2)}
+.tabs button[aria-current]{background:var(--sheet);color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(20,36,58,.2)}
+.seg{border:0;padding:4px;gap:4px;background:var(--tint);border-radius:14px;overflow:visible}
+.seg button{background:transparent;border-radius:10px;font:600 14.5px var(--ui);color:var(--ink2)}.seg button[aria-pressed=true]{background:var(--sheet);color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(20,36,58,.2)}
+/* buttons: magenta moves the game forward, an outline does everything else */
+.btn{min-height:56px;border:0;border-radius:14px;background:var(--mag);color:var(--on-mag);font:700 17.5px/1.2 var(--ui);box-shadow:0 1px 0 rgba(0,0,0,.08);transition:transform .08s}
+.btn:active{transform:translateY(1px) scale(.99)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--edge)}
+.btn.nb{background:var(--sheet);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--edge)}
+.btn.small{min-height:44px;font-size:15px;border-radius:12px}
+.update{border:0;border-radius:14px;background:var(--mag);color:var(--on-mag);padding:12px 14px;font:700 15px var(--ui)}
+.slide button,.g-ctl button{border:1.5px solid var(--edge);border-radius:12px}
+/* sheets */
+.card,.given,.place,.nobody,.mode,.tiles div{border:1px solid var(--rule);border-radius:var(--r);background:var(--sheet);box-shadow:var(--lift)}
+.card{padding:16px;gap:10px}.card h3{font:700 16px/1.2 var(--ui)}
+.nobody{border-style:dashed;box-shadow:none}.given{border-radius:14px;padding:12px 14px;box-shadow:none}.given dt{font-size:15px}
+.ev div{border-radius:12px}.place{padding:16px}
+.today{background:#14243a;background-image:var(--contour);background-repeat:no-repeat;background-position:right -90px top -70px;background-size:380px auto;color:#fbfdfb;border:1px solid #2b4058;border-radius:var(--r);padding:18px;gap:12px}
+.today .n{font:800 24px/1.15 var(--display);color:#fbfdfb}.today p{color:#dfe7f2}
+.today .btn{background:#f47fc0;color:#2a0a1c;border:0;box-shadow:none}
+.today.run{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);box-shadow:var(--lift)}
+.today.run .n{color:var(--ink)}.today.run p{color:var(--ink2)}
+.today.run .btn{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--edge)}
+/* answers: lettered cards */
+.opts{gap:10px;counter-reset:o}
+.opt{counter-increment:o;display:grid;grid-template-columns:30px 1fr;gap:2px 12px;align-items:center;min-height:60px;padding:12px 14px;border:1.5px solid var(--edge);border-radius:14px;background:var(--sheet);font:600 17px/1.25 var(--ui);box-shadow:var(--lift);transition:transform .08s,border-color .12s}
+.opt::before{content:counter(o,upper-alpha);grid-row:1/span 3;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--tint);color:var(--ink2);font:700 14px/1 var(--ui)}
+.opt>*{grid-column:2}.opt.right::after,.opt.wrong::after{grid-column:2}
+.opt:active{transform:scale(.985)}
+.opt[aria-pressed="true"]{background:var(--sheet);color:var(--ink);border-color:var(--mag);box-shadow:inset 0 0 0 1px var(--mag),var(--lift)}
+.opt[aria-pressed="true"]::before{background:var(--mag);color:var(--on-mag)}.opt[aria-pressed="true"] .tr{color:var(--ink2);opacity:1}
+.opt.right{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}.opt.right::before{background:var(--ok);color:var(--sheet)}
+.opt.wrong{border-style:dashed;border-color:var(--edge);background:transparent;color:var(--ink2);box-shadow:none}
+.opts.two .opt{grid-template-columns:26px 1fr;gap:2px 10px;padding:12px}.opts.two .opt::before{width:26px;height:26px;font-size:13px}
+/* chips and fields */
+.chip{border:1.5px solid var(--edge);background:var(--sheet);padding:8px 16px;font:600 15px/1.2 var(--ui)}
+.hint-row .chip{border-style:dashed;background:transparent}
+.units .chip[aria-pressed="true"],.who-row .chip[aria-pressed=true]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+.who-row .chip{border-color:var(--edge)}.who-row .chip.add{border-style:dashed;background:transparent}
+.entry input{height:58px;border:1.5px solid var(--edge);border-radius:14px}
+.entry input:focus{outline:none;border-color:var(--mag);box-shadow:0 0 0 3px var(--tint)}
+.reads{margin:0;font:600 16px/1.35 var(--ui)}.reads:empty{display:none}
+.err{font-size:14.5px}
+input[type=range]::-webkit-slider-runnable-track{border:0;background:var(--edge)}input[type=range]::-moz-range-track{border:0;background:var(--edge)}
+.readout{font:800 48px/1 var(--display)}
+/* notes around a round */
+.hint{border-left:4px solid var(--warn);border-radius:12px;padding:11px 14px;background:var(--tint);font-size:16px}
+.goal{border:1px solid var(--rule);border-left:5px solid var(--mag);border-radius:12px;padding:11px 14px;font-size:15.5px}.wide .goal{border-radius:0}
+.deep{border-left:0;margin:0;padding:14px 16px;border-radius:var(--r);background:var(--wash)}.deep h2{font:700 13.5px var(--ui)}.deep p{font-size:16px;line-height:1.55}
+.stamp{font:800 40px/1 var(--display);padding:8px 16px 9px;border-width:3px;border-radius:10px}.stamp small{font:700 14.5px/1.15 var(--ui)}
+.speedline{font-size:15px;line-height:1.45}
+.src{font-size:13px}.report{font-size:13.5px}
+/* lists and totals */
+.rows{border-top:1px solid var(--rule)}.rows li{padding:12px 0}.rows .v{font:700 18px var(--ui)}.rows .d{font-size:13.5px}
+.board .rows li.me{border-radius:10px}
+.total{font:800 60px/1 var(--display);letter-spacing:-.02em;flex-wrap:wrap}.total small{font:600 15.5px var(--ui);letter-spacing:0}
+.rankline{font:700 16px var(--ui)}
+.share{border:1px solid var(--rule);border-radius:14px;min-height:112px;font-size:14.5px}
+.ridge{border-radius:var(--r)}
+/* the eight games as tiles */
+.modes{grid-template-columns:1fr 1fr;gap:10px}
+.mode{grid-template-columns:1fr;gap:8px;align-content:start;min-height:0;padding:14px}
+.mode svg{width:26px;height:26px;padding:9px;box-sizing:content-box;border-radius:12px;background:var(--tint)}
+.mode b{font:700 17px/1.2 var(--display)}.mode span{display:none}.mode em{font:600 13px/1.2 var(--ui);white-space:normal}
+/* record and speed */
+.tiles{gap:10px}.tiles div{padding:12px}.tiles b{font:800 30px/1 var(--display)}.tiles span{font-size:13px}
+.speedtiers li{grid-template-columns:58px 1fr auto;padding:10px 0}.speedtiers b{font:800 22px/1 var(--display)}.speedtiers span{font-weight:600}.speedtiers span:last-child{font-weight:500;font-size:14.5px}
+.clock{border:1.5px solid var(--edge);border-radius:14px;min-width:64px}
+/* the share sheet */
+.cardhint{margin:0;max-width:440px;text-align:center;font:500 14px/1.4 var(--ui);color:#c9d6e6}
+.cardbtns{flex-wrap:wrap}.cardbtns .btn{box-shadow:none}.cardbtns .btn:first-child{flex:1 0 100%;background:#f47fc0;color:#2a0a1c}
+.cardbtns .btn.ghost{background:transparent;color:#fbfdfb;box-shadow:inset 0 0 0 1.5px #5b7396}
 </style>
 </head>
 <body>
 <div id="app">
   <header class="bar">
-    <button class="mark" id="home" aria-label="Daily Vibe: open the map room">
+    <button class="mark" id="home" aria-label="Daily Vibe: games and settings">
       <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M2 20c5 0 5-6 9-6 3 0 3 3 6 3s4-4 7-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M9.5 13.2c-4-2.6-3.2-9 2.2-9.2 5.4-.2 6.8 5.8 3 8.8" fill="none" stroke="var(--mag)" stroke-width="2.4" stroke-linecap="round"/></svg>
       Daily Vibe
     </button>
     <div class="trail" id="trail" hidden></div>
     <div class="pts" id="pts"></div>
     <button class="icon" id="snd" aria-label="Sound on" aria-pressed="false"></button>
-    <button class="icon" id="menu" aria-label="Map room: all games and settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+    <button class="icon" id="menu" aria-label="Games and settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   </header>
-  <main id="view"><p class="sub">Unrolling the charts…</p></main>
+  <main id="view"><p class="sub">Loading…</p></main>
   <footer class="dock" id="dock"></footer>
 </div>
-<script src="bank-geo.js?v=2026-12-07.732a78e"></script>
-<script src="bank.js?v=2026-12-07.732a78e"></script>
-<script src="bank-more.js?v=2026-12-07.732a78e"></script>
-<script src="deep.js?v=2026-12-07.732a78e"></script>
-<script src="cities.js?v=2026-12-07.732a78e"></script>
-<script src="config.js?v=2026-12-07.732a78e"></script>
-<script src="app.js?v=2026-12-07.732a78e"></script>
+<script src="bank-geo.js?v=2026-12-07.6c373e5"></script>
+<script src="bank.js?v=2026-12-07.6c373e5"></script>
+<script src="bank-more.js?v=2026-12-07.6c373e5"></script>
+<script src="deep.js?v=2026-12-07.6c373e5"></script>
+<script src="cities.js?v=2026-12-07.6c373e5"></script>
+<script src="config.js?v=2026-12-07.6c373e5"></script>
+<script src="app.js?v=2026-12-07.6c373e5"></script>
 </body>
 </html>

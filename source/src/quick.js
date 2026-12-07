@@ -61,7 +61,7 @@ const MATH = {
     const km = pick(r, [5, 8, 10, 21.1, 42.2, 50, 80, 100, 160]), ans = km / 1.609344;
     return { title: `${km} km in miles`, given: [['Distance', `${km} km`]], prompt: 'How far is that in miles?', unit: 'miles', answer: () => ans,
       input: { type: 'number', unit: 'mi', units: ['mi'], alt: { miles: 1, mile: 1 } }, tol: { rel: [0.03, 0.4] }, digits: 1,
-      mental: `A kilometre is about five-eighths of a mile: ${km} ÷ 8 × 5 = ${fmt(km / 8 * 5, 1)}.`, assumptions: 'One mile is exactly 1.609344 km.' };
+      mental: `A kilometer is about five-eighths of a mile: ${km} ÷ 8 × 5 = ${fmt(km / 8 * 5, 1)}.`, assumptions: 'One mile is exactly 1.609344 km.' };
   },
   product(r) {
     const m = pick(r, [20, 30, 40, 50, 60, 70, 80, 90]), d = pick(r, [1, 2, 3, 4, 5]), a = m - d, b = m + d, ans = a * b;
@@ -94,7 +94,7 @@ const MATH = {
     const p = pick(r, [5, 15, 20, 25, 30, 35, 40, 45, 60, 65, 70, 75, 80, 85, 90, 95]), n = 20 * (2 + Math.floor(r() * 99)), ans = n * p / 100;
     return { title: `${p}% of ${fmt(n)}`, given: [['Whole', fmt(n)], ['Share', `${p}%`]], prompt: `What is ${p}% of ${fmt(n)}?`, unit: '', answer: () => ans,
       input: { type: 'number', unit: '', units: [] }, tol: { rel: [0.02, 0.3] }, digits: Number.isInteger(ans) ? 0 : 1,
-      mental: `Ten per cent of ${fmt(n)} is ${whole(n / 10)}. ${p}% is ${whole(p / 10)} of those: ${whole(ans)}.` };
+      mental: `Ten percent of ${fmt(n)} is ${whole(n / 10)}. ${p}% is ${whole(p / 10)} of those: ${whole(ans)}.` };
   },
   temp(r) {
     const toF = r() < 0.5, v = toF ? -40 + 5 * Math.floor(r() * 18) : 5 * Math.floor(r() * 23), ans = toF ? v * 9 / 5 + 32 : (v - 32) * 5 / 9, deg = n => `${String(n).replace('-', '−')}°`;
@@ -114,7 +114,7 @@ const MATH = {
     const t = 2 + Math.floor(r() * 29), ans = 343 * t / 1000;
     return { mode: 'sky', title: `Thunder after ${t} seconds`, given: [['Flash to thunder', `${t} seconds`], ['Speed of sound in air', '343 m/s']], prompt: 'How far away was the lightning strike?', unit: 'km', answer: () => ans,
       input: { type: 'slider', min: 0, max: 12, step: 0.1 }, tol: { rel: [0.06, 0.5] }, digits: 1,
-      mental: `Sound covers about a kilometre every three seconds, so ${t} ÷ 3 is about ${fmt(t / 3, 1)} km. Exactly: 343 × ${t} = ${fmt(343 * t)} m.`,
+      mental: `Sound covers about a kilometer every three seconds, so ${t} ÷ 3 is about ${fmt(t / 3, 1)} km. Exactly: 343 × ${t} = ${fmt(343 * t)} m.`,
       assumptions: 'The flash arrives at once. Sound travels at 343 m/s, its speed in air at 20 °C.', sources: [SRC.sound] };
   },
   fall(r) {
@@ -157,7 +157,7 @@ const MATH = {
     const N = pick(r, [25000, 50000, 100000, 250000, 500000, 1000000]), cm = (3 + Math.floor(r() * 56)) / 2, ans = cm * N / 100000;
     return { mode: 'geo', title: `${whole(cm)} cm on a 1:${fmt(N)} map`, given: [['Map scale', `1:${fmt(N)}`], ['Distance on the map', `${whole(cm)} cm`]], prompt: 'How far is that on the ground?', unit: 'km', answer: () => ans,
       input: { type: 'number', unit: 'km', units: ['km', 'm'], alt: { m: 0.001 } }, tol: { rel: [0.03, 0.4] }, digits: ans < 10 ? 2 : 1,
-      mental: `At 1:${fmt(N)}, one centimetre on the map is ${fmt(N)} cm on the ground, which is ${whole(N / 100000)} km. ${whole(cm)} × ${whole(N / 100000)} = ${whole(ans)} km.` };
+      mental: `At 1:${fmt(N)}, one centimeter on the map is ${fmt(N)} cm on the ground, which is ${whole(N / 100000)} km. ${whole(cm)} × ${whole(N / 100000)} = ${whole(ans)} km.` };
   },
   compound(r) {
     const g = 1 + Math.floor(r() * 12), n = pick(r, [3, 5, 7, 10, 15, 20, 25, 30, 40]), ans = (Math.pow(1 + g / 100, n) - 1) * 100;
@@ -193,7 +193,7 @@ function kmRound(id, i, j) {
   return { id, mode: 'geo', engine: 'est', quick: true, title: `${A[0]} to ${B[0]}`, given: [['From', `${A[0]}, ${plain(A)}`], ['To', `${B[0]}, ${plain(B)}`]],
     prompt: 'How far apart are they, in a straight line over the globe?', unit: 'km', answer: () => km, input: { type: 'slider', min: 0, max: 20100, step: 100 }, tol: { rel: [0.1, 0.8] }, digits: 0,
     mental: `They are about ${fmt(deg, 0)}° of arc apart, and one degree of arc is about 111 km: roughly ${kmText(deg * 111.2)}, or ${fmt(Math.round(km / 1.609344 / 10) * 10)} miles.`,
-    assumptions: 'The shortest path over a spherical Earth, between the two city centres.', sources: [NE] };
+    assumptions: 'The shortest path over a spherical Earth, between the two city centers.', sources: [NE] };
 }
 function nearRound(id, x, i, j) {
   const X = CITIES[x], A = CITIES[i], B = CITIES[j], da = greatCircleKm(X, A), db = greatCircleKm(X, B), correct = da < db ? 0 : 1, W = [A, B][correct], L = [A, B][1 - correct];
@@ -277,10 +277,10 @@ function bdRound(id, x, y) {
   const free = z => z !== x && !SKIP.has(z) && !ADJ[x].has(z) && !HOLD[x].has(z), hop2 = new Set(); ADJ[x].forEach(n => ADJ[n].forEach(z => { if (free(z)) hop2.add(z); }));
   const same = BORD.n.map((_, z) => z).filter(z => free(z) && BORD.n[z][1] === BORD.n[x][1] && !hop2.has(z)), r = seeded(id), wrong = [...shuffle([...hop2], r), ...shuffle(same, r)].slice(0, 3);
   if (wrong.length < 3) return null;
-  const X = BORD.n[x][0], opts = shuffle([y, ...wrong], r), nb = [...ADJ[x]].map(z => BORD.n[z][0]).sort(); // the full agreed list, including neighbours this game never asks about
+  const X = BORD.n[x][0], opts = shuffle([y, ...wrong], r), nb = [...ADJ[x]].map(z => BORD.n[z][0]).sort(); // the full agreed list, including neighbors this game never asks about
   return { id, mode: 'geo', engine: 'lang', quick: true, title: `Next door to ${withThe(X)}`, tag: 'Borders', prompt: `Which of these countries shares a land border with ${withThe(X)}?`,
     choices: opts.map(z => ({ t: BORD.n[z][0] })), correct: opts.indexOf(y), hints: [`${cap1(withThe(X))} has ${nb.length} land neighbour${nb.length === 1 ? '' : 's'} in this game’s data.`],
-    explain: `${BORD.n[y][0]}. Land neighbours of ${withThe(X)} that both sources agree on: ${nb.join(', ')}.`, sources: NATSRC };
+    explain: `${BORD.n[y][0]}. Land neighbors of ${withThe(X)} that both sources agree on: ${nb.join(', ')}.`, sources: NATSRC };
 }
 
 export const QUICK = { cities: CITIES.length, lands: LANDS.length, templates: Object.keys(MATH), families: ['pin', 'ns', 'km', 'near', 'area', 'shape', 'cap', 'bd', 'math'], count: window.OXBOW_QCOUNT || null };

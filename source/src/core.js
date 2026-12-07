@@ -36,12 +36,12 @@ export const ROUND = Object.fromEntries([GEO, ...SIDE.map(m => B[m])].flat().map
 export const MODES = {
   geo: { name: 'Geography Detective', short: 'Geography', blurb: 'Satellite views, river traces and map fragments. Pin it, pick it or drag the line.' },
   lang: { name: 'Language Detective', short: 'Language', blurb: 'Decode a phrase from a few examples, or find the detail that names a script.' },
-  est: { name: 'Close Enough', short: 'Close Enough', blurb: 'Estimate first, then see the quickest route to the neighbourhood.' },
+  est: { name: 'Close Enough', short: 'Close Enough', blurb: 'Estimate first, then see the quickest route to the neighborhood.' },
   exp: { name: 'Call the Experiment', short: 'Experiment', blurb: 'Predict the result, change one thing, predict again.' },
   hist: { name: 'Time Detective', short: 'History', blurb: 'History and timelines. Place the moment, or work out which came first.' },
   sky: { name: 'Sky and Stone', short: 'Space & Earth', blurb: 'Planets, the Moon, seasons, oceans and earthquakes, by the numbers.' },
   life: { name: 'Body of Evidence', short: 'Life', blurb: 'Life science and the human body: blood, genes, cells and breath.' },
-  arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry and colour. Read the notation and count the beats.' },
+  arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry and color. Read the notation and count the beats.' },
 };
 
 /* ---------------------------------------------------------------- dates and the daily plan */
@@ -103,17 +103,17 @@ export const pastRounds = n => { const out = []; for (let d = 1; d < n; d++) for
 
 /* ---------------------------------------------------------------- scoring */
 // Speed bonus for the daily run: [seconds, points, name], fastest first. It starts with a set daily number so no day's board mixes two rules.
-export const SPEED = [[3, 50, 'Lightning solve'], [10, 30, 'Sprint solve'], [30, 10, 'Normal solve']];
+export const SPEED = [[3, 50, 'Lightning Solve'], [10, 30, 'Sprint Solve'], [30, 10, 'Normal Solve']];
 export const SPEED_FROM = 3;
 const wordsIn = v => v == null ? 0 : typeof v === 'string' ? (v.trim() ? v.trim().split(/\s+/).length : 0) : Array.isArray(v) ? v.reduce((a, x) => a + wordsIn(x), 0) : typeof v === 'object' ? ['prompt', 'choices', 't', 'n', 'en', 'tr', 'lines', 'cap'].reduce((a, k) => a + wordsIn(v[k]), 0) : 0;
 // seconds allowed for reading before the speed clock counts: a quarter of a second a word, between 2 and 15
 export const readSecs = r => Math.max(2, Math.min(15, Math.ceil((wordsIn(r.prompt) + wordsIn(r.setup) + wordsIn(r.given) + wordsIn(r.ev) + wordsIn(r.sign) + wordsIn(r.choices) + wordsIn(r.q1) + wordsIn(r.q2) + wordsIn(r.vary) + wordsIn(r.answer && r.answer.choices)) / 4)));
-export const speedTier = ms => SPEED.find(t => ms <= t[0] * 1000) || [Infinity, 0, 'Slowww solve'];
+export const speedTier = ms => SPEED.find(t => ms <= t[0] * 1000) || [Infinity, 0, 'Slowww Solve'];
 export const HINT_COST = 20;
 export const cap = hints => 100 - HINT_COST * hints;
 // distance in km to a fraction of full credit: full inside `full`, then an exponential fall-off
 export const pinPct = (km, a) => km <= a.full ? 1 : Math.exp(-(km - a.full) / a.scale);
-// shortest distance in km from a point to a drawn line (a river), measured on a flat sheet centred on the point: good to about 1% within a few hundred km
+// shortest distance in km from a point to a drawn line (a river), measured on a flat sheet centered on the point: good to about 1% within a few hundred km
 export function kmToLine(p, geom) {
   const lines = geom.type === 'LineString' ? [geom.coordinates] : geom.type === 'MultiLineString' ? geom.coordinates : [], c = Math.cos(p[1] * Math.PI / 180), wrap = d => ((d + 540) % 360) - 180;
   const xy = q => [wrap(q[0] - p[0]) * c, q[1] - p[1]]; let best = Infinity;
@@ -136,7 +136,7 @@ export const band = (s, max = 100) => s >= 0.85 * max ? 2 : s >= 0.4 * max ? 1 :
 
 /* typed numbers: "13", "13.1", "13:06", "3.1 km", "3100 m", "28.8k", "28,800" */
 export function parseNumber(text, input) {
-  let t = String(text).trim().toLowerCase().replace(/,(?=\d{3}\b)/g, '').replace(',', '.');
+  let t = us(String(text).trim().toLowerCase()).replace(/,(?=\d{3}\b)/g, '').replace(',', '.');
   if (!t) return null;
   const clock = t.match(/^(\d+):(\d{1,2})$/);
   if (clock) return +clock[1] + +clock[2] / 60;
@@ -149,7 +149,14 @@ export function parseNumber(text, input) {
 }
 
 /* typed answers: forgiving about case, accents, articles, question framing and small typos */
-export const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’'`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+// British and American spellings are the same answer: colour/color, metre/meter, haemoglobin/hemoglobin, travelled/traveled
+const OUR = 'col|neighb|harb|hon|fav|flav|lab|hum|vap|behavi|rum|arm|sav|tum|vig|rig|od|val|splend|endeav|parl|cand|clam';
+export const us = s => String(s)
+  .replace(new RegExp(`\\b(${OUR})our`, 'g'), '$1or').replace(/\b(\w*(?:met|lit|cent|fib|theat|calib))re(s|d)?\b/g, '$1er$2')
+  .replace(/haem/g, 'hem').replace(/\bgrey/g, 'gray').replace(/\bmould/g, 'mold').replace(/aluminium/g, 'aluminum').replace(/sulph/g, 'sulf').replace(/\bmaths\b/g, 'math')
+  .replace(/\b(\w{3,})is(e|ed|es|ing|ation|ations)\b/g, (m, a, b) => /(?:civil|organ|recogn|real|angl[ic]*|normal|colon|urban|special|general|memor|crystall|fertil|oxid|ion|polar|magnet)$/.test(a) ? a + 'iz' + b : m)
+  .replace(/\b(trave|mode|labe|cance|fue|signa|leve|channe)ll(ed|ing|er|ers)\b/g, '$1l$2');
+export const norm = s => us(String(s).toLowerCase()).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’'`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
   .replace(/^(what|who|where)\s+(is|are|was|were)\s+/, '').replace(/^(the|a|an)\s+/, '').trim();
 function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
 export function matches(guess, accept) {

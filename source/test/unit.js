@@ -87,7 +87,7 @@ ok(Math.abs(pn('1.6 h', 'blocks') - 96) < 1e-9 && pn('96', 'blocks') === 96, 'ho
 const acc = id => window.OXBOW_BANK.finals.find(f => f.id === id).accept; // the raw bank, shelved clues included
 ok(C.matches('Indus', acc('f-indus')) && C.matches('what is the Indus River?', acc('f-indus')) && C.matches('the indis', acc('f-indus')) && !C.matches('Ganges', acc('f-indus')) && !C.matches('', acc('f-indus')), 'indus');
 ok(C.matches('Cauvery', acc('f-kaveri')) && C.matches('Kāverī', acc('f-kaveri')) && C.matches('kaveri river', acc('f-kaveri')) && C.matches('Kavery', acc('f-kaveri')) && !C.matches('Krishna', acc('f-kaveri')), 'kaveri spellings');
-ok(C.matches('haemoglobin', acc('f-hemoglobin')) && C.matches('Hemoglobn', acc('f-hemoglobin')) && !C.matches('myoglobin', acc('f-hemoglobin')), 'hemoglobin');
+ok(C.matches('hemoglobin', acc('f-hemoglobin')) && C.matches('Hemoglobn', acc('f-hemoglobin')) && !C.matches('myoglobin', acc('f-hemoglobin')), 'hemoglobin');
 ok(C.matches('Mt. Kailash', acc('f-kailash')) && C.matches('Kailasa', acc('f-kailash')) && C.matches('mount kailas', acc('f-kailash')) && !C.matches('Everest', acc('f-kailash')), 'kailash');
 ok(C.matches('The Mid-Atlantic Ridge', acc('f-ridge')) && C.matches('mid atlantic ridge', acc('f-ridge')) && C.matches('Hangeul', acc('f-hangul')) && C.matches('한글', acc('f-hangul')) && C.matches('Nieuw Amsterdam', acc('f-amsterdam')) && C.matches('new amsterdam', acc('f-amsterdam')) && !C.matches('New York', acc('f-amsterdam')), 'misc finals');
 ok(C.matches('China', acc('f-china')) && !C.matches('India', acc('f-china')) && !C.matches('Chile', acc('f-china')) && C.matches('fermi', acc('f-fermi')) && C.matches('Enrico Fermi', acc('f-fermi')) && !C.matches('Feynman', acc('f-fermi')), 'short answers stay strict');
@@ -104,7 +104,7 @@ const tb = bottles.tones('A'), tt = bottles.tones('B'); ok(tb[2] > tb[1] && tb[1
 for (const id of Object.keys(EXP)) for (const v of ['setup', 'A', 'B']) ok(typeof EXP[id].panel(v) === 'string' && EXP[id].panel(v).length > 40, 'panel ' + id + v);
 ok(B.exp.every(r => EXP[r.id]), 'every experiment has a model');
 
-// Doppler: end pitches do not depend on how far back you stand; the fall is centred beside you and never rises
+// Doppler: end pitches do not depend on how far back you stand; the fall is centered beside you and never rises
 { const d = EXP.doppler, [hi, lo] = d.ends();
   ok(Math.abs(hi - 700 / (1 - 25 / 343)) < 1e-9 && Math.abs(lo - 700 / (1 + 25 / 343)) < 1e-9, 'doppler end pitches');
   for (const v of ['A', 'B']) { const dd = d.dist(v); let prev = Infinity, mono = true; for (let x = -5000; x <= 5000; x += 5) { const f = d.f(x, dd); if (f > prev + 1e-9) mono = false; prev = f; }
@@ -290,7 +290,7 @@ console.log('distinct questions seen per calculation type in 600 draws:', JSON.s
   ok(islets.coordinates.every(([ring]) => d3.geoArea({ type: 'Polygon', coordinates: [ring] }) < 0.01), 'islet outlines wind the right way');
   ok(/ZMAX = 1[0-9]{2}/.test(fs.readFileSync(path.join(ROOT, 'src/globe.js'), 'utf8')), 'the globe zooms far enough to show an islet');
   for (const r of GEO.filter(r => r.kind === 'imgpin' && !r.answer.region)) { const g = r.views[0].geo, px = r.answer.full / (d3.geoDistance([g.lw, r.answer.lat], [g.le, r.answer.lat]) * 6371 / 343); ok(px >= 17.9, `${r.id}: the full-marks zone is at least a fingertip wide (${px.toFixed(1)} px)`); }
-  ok(C.speedTier(0)[1] === 50 && C.speedTier(3000)[1] === 50 && C.speedTier(3001)[1] === 30 && C.speedTier(10000)[1] === 30 && C.speedTier(10001)[1] === 10 && C.speedTier(30000)[1] === 10 && C.speedTier(30001)[1] === 0 && C.speedTier(30001)[2] === 'Slowww solve', 'speed tiers at their edges'); }
+  ok(C.speedTier(0)[1] === 50 && C.speedTier(3000)[1] === 50 && C.speedTier(3001)[1] === 30 && C.speedTier(10000)[1] === 30 && C.speedTier(10001)[1] === 10 && C.speedTier(30000)[1] === 10 && C.speedTier(30001)[1] === 0 && C.speedTier(30001)[2] === 'Slowww Solve', 'speed tiers at their edges'); }
 
 console.log('race times', rA.tA.toFixed(3), rA.tB.toFixed(3), rB.tB.toFixed(3));
 console.log(fails ? `${fails} FAILED` : 'ALL UNIT CHECKS PASSED');
