@@ -155,6 +155,39 @@ walk(dist('')); console.log('dist built:', (total / 1024).toFixed(0), 'KB;', 'bo
   console.log('cities', out.length, 'needing a country in the prompt:', out.filter(r => r[4]).map(r => r[0] + ' / ' + r[1]).join('; '));
 }
 
+// (appended to build/site.js) Words for Language Detective: every item is kept only when two independent datasets agree.
+{
+  const W = require('world-countries'), DF = require('date-fns/locale');
+  const lev = (a, b) => { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; };
+  const flat = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}]/gu, '');
+  const langName = c => new Intl.DisplayNames(['en'], { type: 'language' }).of(c);
+  // 1. country names in other languages: mledoze/countries translations against Unicode CLDR (through Node's Intl)
+  const EXL = { ces: 'cs', deu: 'de', est: 'et', fin: 'fi', fra: 'fr', hrv: 'hr', hun: 'hu', ita: 'it', nld: 'nl', pol: 'pl', por: 'pt', slk: 'sk', spa: 'es', swe: 'sv', tur: 'tr', rus: 'ru' };
+  const members = W.filter(c => c.unMember).sort((a, b) => a.name.common.localeCompare(b.name.common));
+  const exo = members.map(c => { const o = {}; for (const [k3, k2] of Object.entries(EXL)) { const a = c.translations[k3] && c.translations[k3].common, b = new Intl.DisplayNames([k2], { type: 'region' }).of(c.cca2); if (a && a === b) { const x = flat(a), y = flat(c.name.common); if (k2 === 'ru' || lev(x, y) / Math.max(x.length, y.length) >= 0.25) o[k2] = a; } } return [c.name.common, o]; }).filter(r => Object.keys(r[1]).length);
+  // 2. names of the days and months: Unicode CLDR against the date-fns locale files, kept per language only when every name agrees
+  const DL = { es: 'es', fr: 'fr', de: 'de', it: 'it', pt: 'pt', nl: 'nl', sv: 'sv', da: 'da', nb: 'nb', fi: 'fi', pl: 'pl', cs: 'cs', hu: 'hu', ro: 'ro', tr: 'tr', el: 'el', ru: 'ru', uk: 'uk', id: 'id', vi: 'vi', hr: 'hr', sk: 'sk', sl: 'sl', et: 'et', lv: 'lv', lt: 'lt', is: 'is', ca: 'ca', eu: 'eu', cy: 'cy', af: 'af', ms: 'ms', sq: 'sq', gl: 'gl', zh: 'zhCN', bg: 'bg', sr: 'sr', mk: 'mk', be: 'be', ga: 'gaIE', gd: 'gd', mt: 'mt', az: 'az', uz: 'uz', kk: 'kk' };
+  const days = {}, months = {};
+  for (const [code, key] of Object.entries(DL)) {
+    const loc = DF[key]; if (!loc) continue;
+    const d1 = [0, 1, 2, 3, 4, 5, 6].map(i => new Intl.DateTimeFormat(code, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 1 + i)))); // 1 November 2026 is a Sunday
+    const d2 = [0, 1, 2, 3, 4, 5, 6].map(i => loc.localize.day(i, { width: 'wide', context: 'standalone' }));
+    if (d1.every((v, i) => v.toLowerCase() === String(d2[i]).toLowerCase()) && new Set(d1).size === 7) days[code] = d1;
+    const m1 = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(code, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, i, 15))));
+    const m2 = Array.from({ length: 12 }, (_, i) => loc.localize.month(i, { width: 'wide', context: 'standalone' }));
+    if (m1.every((v, i) => v.toLowerCase() === String(m2[i]).toLowerCase()) && new Set(m1).size === 12 && !m1.some(v => /\d/.test(v))) months[code] = m1;
+  }
+  // 3. a country's name in its own language and script: the same two sources, non-Latin scripts only, one script per name
+  const SCRIPTS = ['Arabic', 'Armenian', 'Bengali', 'Cyrillic', 'Devanagari', 'Ethiopic', 'Georgian', 'Greek', 'Gujarati', 'Gurmukhi', 'Han', 'Hangul', 'Hebrew', 'Hiragana', 'Katakana', 'Khmer', 'Lao', 'Myanmar', 'Sinhala', 'Tamil', 'Telugu', 'Thaana', 'Thai', 'Tibetan', 'Kannada', 'Malayalam'];
+  const scriptOf = s => { const hit = SCRIPTS.filter(n => new RegExp(`\\p{Script=${n}}`, 'u').test(s)); return hit.length === 1 && !/\p{Script=Latin}/u.test(s) ? hit[0] : null; };
+  const L3 = { ara: 'ar', hye: 'hy', ben: 'bn', rus: 'ru', ukr: 'uk', bul: 'bg', srp: 'sr', mkd: 'mk', bel: 'be', kaz: 'kk', kir: 'ky', mon: 'mn', tgk: 'tg', hin: 'hi', nep: 'ne', amh: 'am', tir: 'ti', kat: 'ka', ell: 'el', zho: 'zh', kor: 'ko', heb: 'he', jpn: 'ja', khm: 'km', lao: 'lo', mya: 'my', sin: 'si', tam: 'ta', div: 'dv', tha: 'th', dzo: 'dz', fas: 'fa', urd: 'ur', pus: 'ps' };
+  const own = [];
+  for (const c of members) for (const [k3, k2] of Object.entries(L3)) { const a = c.name.native && c.name.native[k3] && c.name.native[k3].common; if (!a) continue; let b = ''; try { b = new Intl.DisplayNames([k2], { type: 'region' }).of(c.cca2); } catch (e) { /* no data */ } const sc = scriptOf(a); if (a === b && sc && !own.some(o => o[0] === c.name.common)) own.push([c.name.common, a, sc, langName(k2)]); }
+  const langs = {}; for (const k of new Set([...Object.values(EXL), ...Object.keys(days), ...Object.keys(months)])) langs[k] = langName(k);
+  const nExo = exo.reduce((s, r) => s + Object.keys(r[1]).length, 0);
+  fs.writeFileSync(dist('words.js'), `// Built by build/site.js. Country names: mledoze/countries checked against Unicode CLDR. Day and month names: Unicode CLDR checked against date-fns.\nwindow.OXBOW_WORDS=${JSON.stringify({ langs, exo, days, months, own })};\n`);
+  console.log(`words: ${nExo} country names in ${Object.keys(EXL).length} languages; day names in ${Object.keys(days).length} languages, month names in ${Object.keys(months).length}; ${own.length} own-script country names (${[...new Set(own.map(o => o[2]))].length} scripts)`);
+}
 // The service worker: every file of the site goes into one cache named after this build, so the game opens at once and works offline.
 // A new build has a new name: the browser fetches it in the background, and the game offers a reload when it is ready.
 {

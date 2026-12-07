@@ -1,0 +1,502 @@
+// Computed questions for the six games beyond geography and arithmetic. As in quick.js, nothing here is a fact from memory:
+// each family is built either from data that two independent datasets agree on (build/site.js writes it to words.js), from a
+// short table whose every row was read on the cited page, or from a stated rule applied to the numbers shown on screen.
+// test/unit.js recomputes every family independently.
+import { fmt, rng } from './core.js';
+
+const hash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const seeded = id => rng((hash(id) % 2147483000) + 1);
+const shuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// four options fixed by the question's id: the right one and up to three wrong ones (duplicates of the right answer are dropped)
+const four = (id, right, wrong) => { const r = seeded(id), w = [...new Set(wrong.map(String))].filter(x => x !== String(right)), opts = shuffle([String(right), ...shuffle(w, r).slice(0, 3)], r); return { choices: opts.map(t => ({ t })), correct: opts.indexOf(String(right)) }; };
+const two = (a, b, firstWins) => ({ choices: [{ t: a }, { t: b }], correct: firstWins ? 0 : 1 });
+const WP = (t, slug) => ({ t: 'Wikipedia: ' + t, u: 'https://en.wikipedia.org/wiki/' + slug });
+const cap1 = t => t.charAt(0).toUpperCase() + t.slice(1), int = t => /^\d+$/.test(t), num = v => fmt(v, Number.isInteger(+(+v).toFixed(6)) ? 0 : Number.isInteger(+(v * 10).toFixed(6)) ? 1 : 2);
+const ord = n => { const v = n % 100; return n + (['th', 'st', 'nd', 'rd'][(v - 20) % 10] || ['th', 'st', 'nd', 'rd'][v] || 'th'); };
+const plural = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`;
+const sortedIdx = (v, max) => v.every(t => int(t) && +t < max) && v.every((t, k) => k === 0 || +v[k - 1] < +t);
+const base = (id, mode, o) => ({ id, mode, engine: 'lang', quick: true, hints: [], ...o });
+const est = (id, mode, o) => ({ id, mode, engine: 'est', quick: true, digits: 0, ...o });
+
+/* ================================================================ Language Detective */
+const WORDS = window.OXBOW_WORDS || { langs: {}, exo: [], days: {}, months: {}, own: [] };
+const CLDR = { t: 'Unicode CLDR locale data', u: 'https://cldr.unicode.org/' }, MLE = { t: 'Countries dataset: mledoze/countries', u: 'https://github.com/mledoze/countries' }, DFNS = { t: 'Checked against the date-fns locale files', u: 'https://github.com/date-fns/date-fns' };
+const LANG = c => WORDS.langs[c] || c, flat = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}]/gu, '');
+const EXO = WORDS.exo, EXL = [...new Set(EXO.flatMap(r => Object.keys(r[1])))].sort();
+const inLang = l => EXO.map((r, i) => i).filter(i => EXO[i][1][l]);
+const EXIDX = Object.fromEntries(EXL.map(l => [l, inLang(l)]));
+function exoRound(id, l, i) {
+  const row = EXO[i], name = row && row[1][l]; if (!name) return null;
+  const r = seeded(id), others = shuffle(EXIDX[l].filter(k => k !== i && flat(EXO[k][1][l]) !== flat(name)), r); if (others.length < 5) return null;
+  const wrong = others.slice(0, 3), evd = others.slice(3, 5), opts = shuffle([i, ...wrong], r);
+  return base(id, 'lang', { title: `${LANG(l)}: ${name}`, tag: 'Country names', ev: evd.map(k => ({ n: EXO[k][1][l], en: EXO[k][0] })),
+    prompt: `In ${LANG(l)}, which of these countries is called “${name}”?`, choices: opts.map(k => ({ t: EXO[k][0] })), correct: opts.indexOf(i),
+    hints: [`In English its name begins with ${row[0][0]}.`], partsTitle: `These four in ${LANG(l)}`, parts: opts.map(k => ({ n: EXO[k][1][l], en: EXO[k][0] })),
+    explain: `${row[0]}. “${name}” is the ${LANG(l)} name for it.`, sources: [MLE, CLDR] });
+}
+const EXOL = l => l !== 'ru'; // the which-language question stays within the Latin alphabet, so the script does not give it away
+function exolRound(id, i, l) {
+  const row = EXO[i], name = row && row[1][l]; if (!name || !EXOL(l)) return null;
+  const r = seeded(id), rivals = shuffle(Object.keys(row[1]).filter(k => k !== l && EXOL(k) && flat(row[1][k]) !== flat(name)).sort(), r); if (rivals.length < 3) return null;
+  const opts = shuffle([l, ...rivals.slice(0, 3)], r);
+  return base(id, 'lang', { title: `${row[0]}: ${name}`, tag: 'Which language', prompt: `“${name}” is the name for ${row[0]} in one of these languages. Which one?`,
+    choices: opts.map(k => ({ t: LANG(k) })), correct: opts.indexOf(l), partsTitle: `${row[0]} in these four`, parts: opts.map(k => ({ n: row[1][k], en: LANG(k) })),
+    explain: `${LANG(l)}. The other three languages each have their own name for ${row[0]}, listed above.`, sources: [MLE, CLDR] });
+}
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function calRound(id, kind, l, k) {
+  const set = (kind === 'day' ? WORDS.days : WORDS.months)[l], EN = kind === 'day' ? DAYS : MONTHS; if (!set || !(k < EN.length)) return null;
+  const r = seeded(id), rest = shuffle(EN.map((e, i) => i).filter(i => i !== k), r), evd = rest.slice(0, 2).sort((a, b) => a - b), opts = [k, ...rest.slice(2, 5)].sort((a, b) => a - b);
+  const hint = kind === 'day' ? (k === 0 || k === 6 ? 'It is one of the two weekend days.' : 'It falls between Monday and Friday.') : `It is in the ${k < 6 ? 'first' : 'second'} half of the year.`;
+  return base(id, 'lang', { title: `${LANG(l)}: ${set[k]}`, tag: kind === 'day' ? 'Days of the week' : 'Months', ev: evd.map(i => ({ n: set[i], en: EN[i] })),
+    prompt: `In ${LANG(l)}, which ${kind === 'day' ? 'day' : 'month'} is “${set[k]}”?`, choices: opts.map(i => ({ t: EN[i] })), correct: opts.indexOf(k), hints: [hint],
+    partsTitle: `The ${kind === 'day' ? 'week' : 'year'} in ${LANG(l)}`, parts: set.map((n, i) => ({ n, en: EN[i] })), explain: `${EN[k]}. The full ${kind === 'day' ? 'week' : 'year'} in ${LANG(l)} is listed above.`, sources: [CLDR, DFNS] });
+}
+const SCRIPT = { Arabic: 'Arabic', Armenian: 'Armenian', Bengali: 'Bengali', Cyrillic: 'Cyrillic', Devanagari: 'Devanagari', Ethiopic: 'Ethiopic', Georgian: 'Georgian', Greek: 'Greek', Gujarati: 'Gujarati', Gurmukhi: 'Gurmukhi', Han: 'Chinese characters', Hangul: 'Hangul', Hebrew: 'Hebrew', Khmer: 'Khmer', Lao: 'Lao', Myanmar: 'Burmese', Sinhala: 'Sinhala', Tamil: 'Tamil', Telugu: 'Telugu', Thaana: 'Thaana', Thai: 'Thai', Tibetan: 'Tibetan', Kannada: 'Kannada', Malayalam: 'Malayalam' };
+function scriptRound(id, i) {
+  const o = WORDS.own[i]; if (!o || !SCRIPT[o[2]]) return null; const [country, text, sc, language] = o;
+  return base(id, 'lang', { title: `A script: ${country}`, tag: 'Scripts', ev: [{ n: text, en: 'A country’s name' }], prompt: 'Which script is this written in?', ...four(id, SCRIPT[sc], Object.values(SCRIPT)),
+    explain: `${SCRIPT[sc]}. Every letter in it belongs to that script in the Unicode standard. It is the name of ${country} in ${language}.`, sources: [MLE, CLDR, { t: 'Unicode script properties', u: 'https://www.unicode.org/reports/tr24/' }] });
+}
+
+/* ================================================================ Time Detective
+   One row per event: what happened, the year, and the page the year was read on. */
+const SRC_H = { ma: WP('Timeline of the Middle Ages', 'Timeline_of_the_Middle_Ages'), c16: WP('16th century', '16th_century'), c17: WP('17th century', '17th_century'), c18: WP('18th century', '18th_century'), c19: WP('19th century', '19th_century'), t20: WP('Timeline of the 20th century', 'Timeline_of_the_20th_century'),
+  sr: WP('Space Race', 'Space_Race'), ds: WP('Diamond Sutra', 'Diamond_Sutra'), gb: WP('Gutenberg Bible', 'Gutenberg_Bible'), ad: WP('Age of Discovery', 'Age_of_Discovery'), tc: WP('Transatlantic telegraph cable', 'Transatlantic_telegraph_cable'), sp: WP('Smallpox', 'Smallpox'), bw: WP('Berlin Wall', 'Berlin_Wall') };
+export const EVENTS = [
+  ['the last Western Roman emperor is deposed', 476, 'ma'], ['Muhammad’s migration from Mecca to Medina', 622, 'ma'], ['the Battle of Tours', 732, 'ma'], ['Charlemagne is crowned emperor', 800, 'ma'], ['the Diamond Sutra is printed', 868, 'ds'],
+  ['the Battle of Hastings', 1066, 'ma'], ['the First Crusade takes Jerusalem', 1099, 'ma'], ['Genghis Khan becomes ruler of the Mongols', 1206, 'ma'], ['Magna Carta is sealed', 1215, 'ma'], ['the Hundred Years’ War begins', 1337, 'ma'],
+  ['the Black Death sweeps Europe', 1347, 'ma'], ['Constantinople falls to the Ottomans', 1453, 'ma'], ['the Gutenberg Bible is printed', 1455, 'gb'], ['Columbus reaches the Americas', 1492, 'ma'], ['Vasco da Gama reaches India by sea', 1498, 'ad'],
+  ['Michelangelo finishes the Sistine Chapel ceiling', 1512, 'c16'], ['Luther posts his Ninety-five Theses', 1517, 'c16'], ['the Spanish conquest of the Aztec Empire is complete', 1521, 'c16'], ['the first voyage around the world is completed', 1522, 'c16'], ['the Mughal Empire is founded', 1526, 'c16'],
+  ['Copernicus publishes his Sun-centered theory', 1543, 'c16'], ['the Gregorian calendar is introduced', 1582, 'c16'], ['England repels the Spanish Armada', 1588, 'c16'],
+  ['the Dutch East India Company is founded', 1602, 'c17'], ['the Tokugawa shogunate begins in Japan', 1603, 'c17'], ['Jamestown is founded', 1607, 'c17'], ['Galileo observes the moons of Jupiter', 1610, 'c17'], ['the Mayflower sails', 1620, 'c17'],
+  ['the Peace of Westphalia ends the Thirty Years’ War', 1648, 'c17'], ['Charles I of England is executed', 1649, 'c17'], ['the Great Fire of London', 1666, 'c17'], ['Newton publishes the Principia', 1687, 'c17'],
+  ['the Act of Union merges the English and Scottish parliaments', 1707, 'c18'], ['the Great Lisbon earthquake', 1755, 'c18'], ['the United States Declaration of Independence', 1776, 'c18'], ['the French Revolution begins', 1789, 'c18'], ['Jenner gives the first smallpox vaccination', 1796, 'c18'],
+  ['the Louisiana Purchase', 1803, 'c19'], ['Haiti wins independence from France', 1804, 'c19'], ['the Communist Manifesto is published', 1848, 'c19'], ['the first transatlantic telegraph cable is laid', 1858, 'tc'], ['Darwin publishes On the Origin of Species', 1859, 'c19'],
+  ['the Emancipation Proclamation', 1863, 'c19'], ['the first railroad across the United States is completed', 1869, 'c19'], ['the first telephone call', 1876, 'c19'], ['Röntgen identifies X-rays', 1895, 'c19'], ['the Olympic Games are revived in Athens', 1896, 'c19'],
+  ['the Wright brothers’ first powered flight', 1903, 't20'], ['the Titanic sinks', 1912, 't20'], ['the Panama Canal opens', 1914, 't20'], ['the First World War begins', 1914, 't20'], ['the Russian Revolution', 1917, 't20'], ['the armistice ends the First World War', 1918, 't20'],
+  ['Fleming discovers penicillin', 1928, 't20'], ['the Wall Street Crash', 1929, 't20'], ['the Second World War begins in Europe', 1939, 't20'], ['the Second World War ends', 1945, 't20'], ['the United Nations is founded', 1945, 't20'], ['India becomes independent', 1947, 't20'],
+  ['Sputnik 1 is launched', 1957, 'sr'], ['Yuri Gagarin becomes the first person in space', 1961, 'sr'], ['the first spacewalk', 1965, 'sr'], ['the Apollo 11 Moon landing', 1969, 'sr'], ['smallpox is declared eradicated', 1980, 'sp'], ['the Berlin Wall opens', 1989, 'bw'],
+  ['the Soviet Union is dissolved', 1991, 't20'], ['Nelson Mandela is elected president of South Africa', 1994, 't20'], ['Dolly the cloned sheep is born', 1996, 't20'], ['Hong Kong is transferred to China', 1997, 't20'], ['the euro is introduced', 1999, 't20'],
+];
+const EV = EVENTS, evSrc = (...ix) => [...new Set(ix.map(i => EV[i][2]))].map(k => SRC_H[k]);
+export const HGAP = 15; // two events are compared only when at least this many years lie between them
+export const firstOK = (i, j) => Math.abs(EV[i][1] - EV[j][1]) >= HGAP;
+function firstRound(id, i, j) {
+  const A = EV[i], B = EV[j], aFirst = A[1] < B[1], W = aFirst ? A : B, L = aFirst ? B : A;
+  return base(id, 'hist', { title: 'Which came first', tag: 'Which came first', prompt: 'Which came first?', ...two(cap1(A[0]), cap1(B[0]), aFirst),
+    hints: [`The later one was in ${L[1]}.`], partsTitle: 'The years', parts: [{ n: String(A[1]), en: cap1(A[0]) }, { n: String(B[1]), en: cap1(B[0]) }],
+    explain: `First: ${W[0]} (${W[1]}). Then, ${plural(L[1] - W[1], 'year')} later: ${L[0]} (${L[1]}).`, sources: evSrc(i, j) });
+}
+function era4Round(id, ix) {
+  const late = ix.reduce((s, v) => s + v, 0) % 2 === 1, sorted = ix.slice().sort((a, b) => late ? EV[b][1] - EV[a][1] : EV[a][1] - EV[b][1]); if (Math.abs(EV[sorted[0]][1] - EV[sorted[1]][1]) < HGAP) return null;
+  const opts = shuffle(ix, seeded(id)), w = sorted[0];
+  return base(id, 'hist', { title: late ? 'The latest of four' : 'The earliest of four', tag: 'Timeline', prompt: `Which of these four came ${late ? 'last' : 'first'}?`, choices: opts.map(k => ({ t: cap1(EV[k][0]) })), correct: opts.indexOf(w),
+    hints: [`The answer was in the ${ord(Math.floor((EV[w][1] - 1) / 100) + 1)} century.`],
+    partsTitle: 'In order', parts: ix.slice().sort((a, b) => EV[a][1] - EV[b][1]).map(k => ({ n: String(EV[k][1]), en: cap1(EV[k][0]) })), explain: `${cap1(EV[w][0])}, in ${EV[w][1]}.`, sources: evSrc(...ix) });
+}
+export const gapOK = (i, j) => Math.abs(EV[i][1] - EV[j][1]) >= 40;
+function gapRound(id, i, j) {
+  const [A, B] = EV[i][1] <= EV[j][1] ? [EV[i], EV[j]] : [EV[j], EV[i]], gap = B[1] - A[1];
+  return est(id, 'hist', { title: 'Years apart', given: [['Earlier', cap1(A[0])], ['Later', cap1(B[0])]], prompt: 'About how many years passed between the two?', unit: 'years', answer: () => gap,
+    input: { type: 'number', unit: 'years', units: ['years'] }, tol: { rel: [0.1, 0.8] }, mental: `${cap1(A[0])} (${A[1]}) to ${B[0]} (${B[1]}): ${B[1]} − ${A[1]} = ${plural(gap, 'year')}.`, sources: evSrc(i, j).filter(Boolean) });
+}
+function yearRound(id, i) {
+  const E = EV[i], y = E[1], tol = y < 1500 ? [10, 150] : y < 1900 ? [5, 80] : [2, 30];
+  return est(id, 'hist', { title: 'Name the year', year: true, given: [['Event', cap1(E[0])]], prompt: 'In what year?', unit: '', answer: () => y, input: { type: 'number', unit: '', units: [] }, tol: { abs: tol },
+    mental: `${cap1(E[0])}: ${y}.`, sources: evSrc(i) });
+}
+
+/* ================================================================ Sky and Stone */
+const CITIES = window.OXBOW_CITIES || [], RAD = Math.PI / 180;
+export const TILT = 23.44; // Earth's axial tilt in degrees, as read on the cited page
+const SRC_S = { tilt: WP('Axial tilt', 'Axial_tilt'), zen: WP('Solar zenith angle', 'Solar_zenith_angle'), rise: WP('Sunrise equation', 'Sunrise_equation'), nasa: { t: 'NASA Planetary Fact Sheet', u: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/' },
+  mohs: WP('Mohs scale', 'Mohs_scale'), mw: WP('Moment magnitude scale', 'Moment_magnitude_scale'), ml: WP('Richter scale', 'Richter_scale'), ne: { t: 'City positions: Natural Earth populated places, public domain', u: 'https://www.naturalearthdata.com/' }, light: WP('Speed of light', 'Speed_of_light') };
+const SEASON = [['June solstice', TILT], ['December solstice', -TILT], ['March or September equinox', 0]];
+const latT = v => `${Math.abs(v).toFixed(1)}°${v >= 0 ? 'N' : 'S'}`, lonT = v => `${Math.abs(v).toFixed(1)}°${v >= 0 ? 'E' : 'W'}`, place = c => `${c[0]}, ${String(c[1]).replace(/^the /, '')}`;
+export const noonAlt = (lat, decl) => 90 - Math.abs(lat - decl);
+export const dayHours = (lat, decl) => { const x = -Math.tan(lat * RAD) * Math.tan(decl * RAD); return x <= -1 ? 24 : x >= 1 ? 0 : 2 * Math.acos(x) / RAD / 15; };
+const SUN_NOTE = 'The Sun’s center at local solar noon, with no bending of light by the air. Earth’s tilt is taken as 23.44°.';
+function sunRound(id, ci, s) {
+  const c = CITIES[ci], S = SEASON[s]; if (!c || !S) return null; const alt = noonAlt(c[3], S[1]); if (alt < 1) return null; const off = Math.abs(c[3] - S[1]);
+  return est(id, 'sky', { title: `Noon over ${c[0]}`, given: [['City', place(c)], ['Its latitude', latT(c[3])], ['Date', S[0]], ['Sun straight overhead at', S[1] ? latT(S[1]) : 'the equator']],
+    prompt: 'How high above the horizon is the Sun at noon?', unit: '°', answer: () => alt, input: { type: 'slider', min: 0, max: 90, step: 1 }, tol: { abs: [3, 30] }, digits: 1,
+    mental: `${c[0]} is ${off.toFixed(1)}° of latitude from the place where the Sun is overhead, so the noon Sun stands ${off.toFixed(1)}° short of straight up: 90 − ${off.toFixed(1)} = ${alt.toFixed(1)}°.`, assumptions: SUN_NOTE, sources: [SRC_S.zen, SRC_S.tilt, SRC_S.ne] });
+}
+function sun4Round(id, s, ix) {
+  const S = SEASON[s]; if (!S || ix.some(i => !CITIES[i])) return null; const alt = i => noonAlt(CITIES[i][3], S[1]), sorted = ix.slice().sort((a, b) => alt(b) - alt(a)); if (alt(sorted[0]) - alt(sorted[1]) < 4 || alt(sorted[3]) < 1) return null;
+  const opts = shuffle(ix, seeded(id)), w = sorted[0];
+  return base(id, 'sky', { title: 'The highest noon Sun', tag: S[0], prompt: `At the ${S[0]}, over which of these cities does the noon Sun stand highest?`, choices: opts.map(i => ({ t: place(CITIES[i]) })), correct: opts.indexOf(w),
+    hints: [`On that date the Sun is straight overhead at ${S[1] ? latT(S[1]) : 'the equator'}.`], partsTitle: 'Noon Sun height', parts: sorted.map(i => ({ n: `${alt(i).toFixed(0)}°`, en: `${CITIES[i][0]}, at ${latT(CITIES[i][3])}` })),
+    explain: `${CITIES[w][0]}. The noon Sun is highest for the city nearest in latitude to the place where the Sun is overhead that day, ${S[1] ? latT(S[1]) : 'the equator'}.`, assumptions: SUN_NOTE, sources: [SRC_S.zen, SRC_S.tilt, SRC_S.ne] });
+}
+function daylRound(id, ci, s) {
+  const c = CITIES[ci], S = SEASON[s]; if (!c || s > 1 || Math.abs(c[3]) > 60 || Math.abs(c[3]) < 5) return null; const h = dayHours(c[3], S[1]), summer = (c[3] > 0) === (S[1] > 0);
+  return est(id, 'sky', { title: `Daylight in ${c[0]}`, given: [['City', place(c)], ['Its latitude', latT(c[3])], ['Date', S[0]]], prompt: 'About how many hours pass between sunrise and sunset?', unit: 'hours', answer: () => h,
+    input: { type: 'slider', min: 0, max: 24, step: 0.5 }, tol: { abs: [0.6, 5] }, digits: 1,
+    mental: `At the equator the day stays near 12 hours all year. Away from it the swing grows with latitude: at ${latT(c[3])} this is the ${summer ? 'longest' : 'shortest'} day of the year, about ${h.toFixed(1)} hours.`,
+    assumptions: 'Sunrise and sunset are taken as the Sun’s center crossing a flat horizon, with no bending of light by the air. Printed sunrise tables add a few minutes at each end.', sources: [SRC_S.rise, SRC_S.tilt, SRC_S.ne] });
+}
+export const lonGap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+export const solarOK = (a, b) => lonGap(a[2], b[2]) >= 30;
+function solarRound(id, i, j) {
+  const A = CITIES[i], B = CITIES[j], d = lonGap(A[2], B[2]), h = d / 15;
+  return est(id, 'sky', { title: `${A[0]} and ${B[0]} by the Sun`, given: [[A[0], `longitude ${lonT(A[2])}`], [B[0], `longitude ${lonT(B[2])}`]], prompt: 'By the Sun, not by the clock: how many hours apart do the two cities reach noon?', unit: 'hours', answer: () => h,
+    input: { type: 'slider', min: 0, max: 12, step: 0.5 }, tol: { abs: [0.5, 4] }, digits: 1, mental: `The Earth turns 15° every hour. The cities are ${d.toFixed(1)}° of longitude apart the short way round: ${d.toFixed(1)} ÷ 15 = ${h.toFixed(1)} hours.`,
+    assumptions: 'Solar noon, when the Sun is highest. Clock time differs because time zones are drawn along borders.', sources: [SRC_S.rise, SRC_S.ne] });
+}
+// NASA Planetary Fact Sheet: mass (10^24 kg), diameter (km), density (kg/m³), gravity (m/s²), length of day (hours), distance from the Sun (million km), year (days), mean temperature (°C)
+export const PLANETS = [['Mercury', 0.330, 4879, 5429, 3.7, 4222.6, 57.9, 88.0, 167], ['Venus', 4.87, 12104, 5243, 8.9, 2802.0, 108.2, 224.7, 464], ['Earth', 5.97, 12756, 5514, 9.8, 24.0, 149.6, 365.2, 15], ['Mars', 0.642, 6792, 3934, 3.7, 24.7, 228.0, 687.0, -65],
+  ['Jupiter', 1898, 142984, 1326, 23.1, 9.9, 778.5, 4331, -110], ['Saturn', 568, 120536, 687, 9.0, 10.7, 1432.0, 10747, -140], ['Uranus', 86.8, 51118, 1270, 8.7, 17.2, 2867.0, 30589, -195], ['Neptune', 102, 49528, 1638, 11.0, 16.1, 4515.0, 59800, -200]];
+export const PROPS = [{ k: 1, q: 'more mass', hi: 'the most mass', lo: 'the least mass', u: v => `${num(v)} × 10²⁴ kg`, name: 'Mass' }, { k: 2, q: 'the larger diameter', hi: 'the largest diameter', lo: 'the smallest diameter', u: v => `${fmt(v)} km`, name: 'Diameter' },
+  { k: 3, q: 'the higher average density', hi: 'the highest average density', lo: 'the lowest average density', u: v => `${fmt(v)} kg/m³`, name: 'Density' }, { k: 4, q: 'the stronger gravity at its surface or cloud tops', hi: 'the strongest gravity at its surface or cloud tops', lo: 'the weakest gravity at its surface or cloud tops', u: v => `${num(v)} m/s²`, name: 'Gravity' },
+  { k: 5, q: 'the longer day, sunrise to sunrise', hi: 'the longest day, sunrise to sunrise', lo: 'the shortest day, sunrise to sunrise', u: v => `${num(v)} hours`, name: 'Length of day' }, { k: 6, q: 'the orbit farther from the Sun', hi: 'the orbit farthest from the Sun', lo: 'the orbit nearest the Sun', u: v => `${num(v)} million km`, name: 'Distance from the Sun' },
+  { k: 8, q: 'the higher average temperature', hi: 'the highest average temperature', lo: 'the lowest average temperature', u: v => `${num(v).replace('-', '−')} °C`, name: 'Average temperature', diff: 20 }];
+export const plOK = (p, a, b) => { const P = PROPS[p], x = PLANETS[a][P.k], y = PLANETS[b][P.k]; return P.diff ? Math.abs(x - y) >= P.diff : Math.max(x, y) / Math.min(x, y) >= 1.15; };
+function plRound(id, p, i, j) {
+  const P = PROPS[p], A = PLANETS[i], B = PLANETS[j], aWins = A[P.k] > B[P.k], W = aWins ? A : B, L = aWins ? B : A;
+  return base(id, 'sky', { title: `${A[0]} or ${B[0]}`, tag: P.name, prompt: `Which planet has ${P.q}: ${A[0]} or ${B[0]}?`, ...two(A[0], B[0], aWins), hints: [`For ${L[0]} the figure is ${P.u(L[P.k])}.`],
+    partsTitle: P.name, parts: [{ n: P.u(A[P.k]), en: A[0] }, { n: P.u(B[P.k]), en: B[0] }], explain: `${W[0]}: ${P.u(W[P.k])} against ${P.u(L[P.k])} for ${L[0]}.`, sources: [SRC_S.nasa] });
+}
+function pl4Round(id, p, ix) {
+  const P = PROPS[p]; if (!P) return null; const low = (p + ix.reduce((s, v) => s + v, 0)) % 2 === 1, sorted = ix.slice().sort((a, b) => low ? PLANETS[a][P.k] - PLANETS[b][P.k] : PLANETS[b][P.k] - PLANETS[a][P.k]); if (!plOK(p, sorted[0], sorted[1])) return null;
+  const opts = shuffle(ix, seeded(id)), w = sorted[0];
+  return base(id, 'sky', { title: `Four planets: ${P.name.toLowerCase()}`, tag: P.name, prompt: `Which of these four planets has ${low ? P.lo : P.hi}?`, choices: opts.map(i => ({ t: PLANETS[i][0] })), correct: opts.indexOf(w),
+    partsTitle: P.name, parts: sorted.map(i => ({ n: P.u(PLANETS[i][P.k]), en: PLANETS[i][0] })), explain: `${PLANETS[w][0]}, at ${P.u(PLANETS[w][P.k])}.`, sources: [SRC_S.nasa] });
+}
+const C_KMS = 299792.458;
+function plxRound(id, kind, i) {
+  const P = PLANETS[i], E = PLANETS[2]; if (!P) return null;
+  if (kind === 'w' && i !== 2) { const v = P[2] / E[2]; return est(id, 'sky', { title: `${P[0]} beside Earth`, given: [[`${P[0]}’s diameter`, `${fmt(P[2])} km`], ['Earth’s diameter', `${fmt(E[2])} km`]], prompt: `How many Earths wide is ${P[0]}?`, unit: 'Earths', answer: () => v, input: { type: 'number', unit: 'Earths', units: ['Earths'] }, tol: { rel: [0.08, 0.6] }, digits: 2, mental: `${fmt(P[2])} ÷ ${fmt(E[2])} is about ${num(+v.toPrecision(2))}.`, sources: [SRC_S.nasa] }); }
+  if (kind === 'y' && i !== 2) { const v = P[7] / E[7]; return est(id, 'sky', { title: `A year on ${P[0]}`, given: [[`One orbit of ${P[0]}`, `${fmt(P[7], P[7] < 1000 ? 1 : 0)} days`], ['One orbit of Earth', `${E[7]} days`]], prompt: `How many Earth years is one year on ${P[0]}?`, unit: 'Earth years', answer: () => v, input: { type: 'number', unit: 'years', units: ['years'] }, tol: { rel: [0.08, 0.6] }, digits: 2, mental: `${fmt(P[7], P[7] < 1000 ? 1 : 0)} ÷ ${E[7]} is about ${num(+v.toPrecision(2))}.`, sources: [SRC_S.nasa] }); }
+  if (kind === 'l') { const v = P[6] * 1e6 / C_KMS / 60; return est(id, 'sky', { title: `Sunlight to ${P[0]}`, given: [[`${P[0]}’s distance from the Sun`, `${num(P[6])} million km`], ['Speed of light', '299,792 km per second']], prompt: `How many minutes does sunlight take to reach ${P[0]}?`, unit: 'minutes', answer: () => v, input: { type: 'number', unit: 'min', units: ['min', 'h'], alt: { h: 60, hr: 60, hours: 60, hour: 60, minutes: 1, mins: 1 } }, tol: { rel: [0.08, 0.6] }, digits: 1,
+    mental: `Light covers about 18 million km a minute (300,000 km × 60). ${num(P[6])} ÷ 18 is about ${num(+v.toPrecision(2))} minutes.`, assumptions: 'The planet’s average distance from the Sun.', sources: [SRC_S.nasa, SRC_S.light] }); }
+  return null;
+}
+export const MOHS = ['Talc', 'Gypsum', 'Calcite', 'Fluorite', 'Apatite', 'Orthoclase feldspar', 'Quartz', 'Topaz', 'Corundum', 'Diamond']; // hardness 1 to 10, in order
+function mohsRound(id, i, j) {
+  const hard = Math.max(i, j), soft = Math.min(i, j), flip = (i * 7 + j) % 2 === 1, a = flip ? hard : soft, b = flip ? soft : hard;
+  return base(id, 'sky', { title: `${MOHS[soft]} and ${MOHS[hard]}`, tag: 'Mohs hardness', prompt: `Rub ${MOHS[a].toLowerCase()} against ${MOHS[b].toLowerCase()}. Which one scratches the other?`, ...two(MOHS[a], MOHS[b], a === hard),
+    hints: [`${MOHS[soft]} is number ${soft + 1} on the ten-step Mohs scale.`], partsTitle: 'On the Mohs scale', parts: [{ n: String(a + 1), en: MOHS[a] }, { n: String(b + 1), en: MOHS[b] }], explain: `${MOHS[hard]}. It is ${hard + 1} on the Mohs scale and ${MOHS[soft].toLowerCase()} is ${soft + 1}: the harder mineral scratches the softer one.`, sources: [SRC_S.mohs] });
+}
+function mohs4Round(id, ix) {
+  const soft = ix.reduce((s, v) => s + v, 0) % 2 === 1, w = soft ? Math.min(...ix) : Math.max(...ix), opts = shuffle(ix, seeded(id));
+  return base(id, 'sky', { title: soft ? 'The softest of four' : 'The hardest of four', tag: 'Mohs hardness', prompt: `Which of these four minerals is the ${soft ? 'softest' : 'hardest'}?`, choices: opts.map(i => ({ t: MOHS[i] })), correct: opts.indexOf(w),
+    partsTitle: 'On the Mohs scale', parts: ix.slice().sort((a, b) => a - b).map(i => ({ n: String(i + 1), en: MOHS[i] })), explain: `${MOHS[w]}, number ${w + 1} of 10 on the Mohs scale.`, sources: [SRC_S.mohs] });
+}
+function quakeRound(id, a, b, k) {
+  const d = b - a; if (!(a >= 4 && b <= 9 && d >= 1 && d <= 3 && (k === 'a' || k === 'e'))) return null;
+  const amp = { 1: '10 times', 2: '100 times', 3: '1,000 times' }, en = { 1: 'about 32 times', 2: 'about 1,000 times', 3: 'about 32,000 times' }, right = k === 'a' ? amp[d] : en[d];
+  return base(id, 'sky', { title: `Magnitude ${a} and magnitude ${b}`, tag: 'Earthquakes', prompt: k === 'a' ? `A magnitude ${b} earthquake is recorded beside a magnitude ${a}. How much larger is its measured wave height?` : `How much more energy does a magnitude ${b} earthquake release than a magnitude ${a}?`,
+    ...four(id, right, k === 'a' ? [`${d + 1} times`, `${d * 10 + 10} times`, en[d], amp[d === 3 ? 2 : d + 1]] : [amp[d], `${d * 10 + 10} times`, `${d + 1} times`, en[d === 1 ? 2 : 1]]),
+    explain: k === 'a' ? `${cap1(right)}. Each whole step on the scale is ten times the measured wave height, so ${d} step${d === 1 ? '' : 's'} is ${amp[d]}.` : `${cap1(right)}. Each whole step is about 32 times the energy (10 to the power 1.5), and two steps is exactly 1,000 times.`, sources: k === 'a' ? [SRC_S.ml] : [SRC_S.mw] });
+}
+
+export const P1 = { WORDS, EXO, EXL, EXIDX, EXOL, LANG, flat, DAYS, MONTHS, SCRIPT, EV, CITIES, SEASON, four, two, base, est, seeded, shuffle, WP, cap1, int, num, plural, sortedIdx,
+  ord, rounds: { exoRound, exolRound, calRound, scriptRound, firstRound, era4Round, gapRound, yearRound, sunRound, sun4Round, daylRound, solarRound, plRound, pl4Round, plxRound, mohsRound, mohs4Round, quakeRound } };
+
+/* ================================================================ Body of Evidence */
+const SRC_L = { codon: WP('DNA and RNA codon tables', 'DNA_and_RNA_codon_tables'), comp: WP('Complementarity (molecular biology)', 'Complementarity_(molecular_biology)'), charg: WP('Chargaff’s rules', 'Chargaff%27s_rules'), abo: WP('ABO blood group system', 'ABO_blood_group_system'), blood: WP('Blood type', 'Blood_type'),
+  punn: WP('Punnett square', 'Punnett_square'), co: WP('Cardiac output', 'Cardiac_output'), mv: WP('Minute ventilation', 'Minute_ventilation'), mic: WP('Optical microscope', 'Optical_microscope'), dbl: WP('Doubling time', 'Doubling_time'), hw: WP('Hardy–Weinberg principle', 'Hardy%E2%80%93Weinberg_principle') };
+// the standard genetic code, first base U C A G, then second, then third (the layout of NCBI translation table 1)
+export const CODE = 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG';
+export const AA = { F: 'Phenylalanine', L: 'Leucine', S: 'Serine', Y: 'Tyrosine', '*': 'Stop: no amino acid', C: 'Cysteine', W: 'Tryptophan', P: 'Proline', H: 'Histidine', Q: 'Glutamine', R: 'Arginine', I: 'Isoleucine', M: 'Methionine', T: 'Threonine', N: 'Asparagine', K: 'Lysine', V: 'Valine', A: 'Alanine', D: 'Aspartic acid', E: 'Glutamic acid', G: 'Glycine' };
+export const codon = i => 'UCAG'[i >> 4] + 'UCAG'[(i >> 2) & 3] + 'UCAG'[i & 3];
+const AAK = Object.keys(AA), codonsFor = x => Array.from({ length: 64 }, (_, i) => i).filter(i => CODE[i] === x).map(codon);
+function codonRound(id, i) {
+  const x = CODE[i], same = codonsFor(x), n = same.length;
+  return base(id, 'life', { title: `Codon ${codon(i)}`, tag: 'The genetic code', prompt: `In the standard genetic code, what does the mRNA codon ${codon(i)} stand for?`, ...four(id, AA[x], Object.values(AA)), hints: [`${n} of the 64 codons share its meaning.`],
+    partsTitle: 'Every codon with this meaning', parts: [{ n: same.join(' '), en: AA[x] }], explain: `${AA[x]}. ${n === 1 ? 'It is the only codon with that meaning' : `${n} codons have that meaning`}.`, sources: [SRC_L.codon] });
+}
+function aaRound(id, k) {
+  const x = AAK[k], same = codonsFor(x), n = same.length;
+  return base(id, 'life', { title: `Codons for ${x === '*' ? 'stop' : AA[x].toLowerCase()}`, tag: 'The genetic code', prompt: x === '*' ? 'In the standard genetic code, how many of the 64 mRNA codons are stop signals?' : `In the standard genetic code, how many of the 64 mRNA codons stand for ${AA[x].toLowerCase()}?`,
+    ...four(id, n, [1, 2, 3, 4, 6]), partsTitle: 'The codons', parts: [{ n: same.join(' '), en: AA[x] }], explain: `${n} of the 64: ${same.join(', ')}.`, sources: [SRC_L.codon] });
+}
+const DNA = 'ATGC', PAIR = { A: 'T', T: 'A', G: 'C', C: 'G' };
+export const dnaSeq = n => Array.from({ length: 6 }, (_, k) => DNA[(n >> (2 * (5 - k))) & 3]).join('');
+export const dnaOK = n => { const s = dnaSeq(n), comp = [...s].map(c => PAIR[c]).join(''), rev = [...s].reverse().join(''), rc = [...comp].reverse().join(''); return new Set([s, comp, rev, rc]).size === 4; };
+function dnaRound(id, n) {
+  const s = dnaSeq(n), comp = [...s].map(c => PAIR[c]).join(''), rev = [...s].reverse().join(''), rc = [...comp].reverse().join(''), w = t => `5′-${t}-3′`;
+  return base(id, 'life', { title: `Partner strand of ${s}`, tag: 'DNA', prompt: `One strand of DNA reads ${w(s)}. Which is its partner strand, also written 5′ to 3′?`, ...four(id, w(rc), [w(comp), w(rev), w(s)]), hints: ['The two strands run in opposite directions.'],
+    explain: `${w(rc)}. A pairs with T and G with C, which gives ${comp} base by base. The partner runs the opposite way, so written 5′ to 3′ it reads backward: ${rc}.`, sources: [SRC_L.comp] });
+}
+function chargRound(id, a) {
+  return est(id, 'life', { title: `${a}% adenine`, given: [['Adenine (A)', `${a}% of the bases`], ['The sample', 'double-stranded DNA']], prompt: 'What percentage of the bases are guanine (G)?', unit: '%', answer: () => 50 - a, input: { type: 'slider', min: 0, max: 50, step: 1 }, tol: { abs: [0.5, 10] },
+    mental: `A pairs with T, so thymine is also ${a}%. That leaves ${100 - 2 * a}% for G and C, which pair with each other and so split it evenly: ${50 - a}% each.`, sources: [SRC_L.charg] });
+}
+export const GENO = ['AA', 'AO', 'BB', 'BO', 'AB', 'OO'], BT = ['A', 'B', 'AB', 'O'];
+export const pheno = g => g.includes('A') && g.includes('B') ? 'AB' : g.includes('A') ? 'A' : g.includes('B') ? 'B' : 'O';
+export const aboOdds = (g1, g2) => { const o = { A: 0, B: 0, AB: 0, O: 0 }; for (const x of g1) for (const y of g2) o[pheno(x + y)] += 25; return o; };
+const genes = g => g[0] === g[1] ? `two ${g[0]} genes` : `one ${g[0]} gene and one ${g[1]} gene`;
+function aboRound(id, i, j, t) {
+  const g1 = GENO[i], g2 = GENO[j], T = BT[t], odds = aboOdds(g1, g2);
+  return base(id, 'life', { title: `Parents ${g1} and ${g2}`, tag: 'Blood groups', ev: [{ n: `Type ${pheno(g1)}`, en: `One parent: ${genes(g1)}` }, { n: `Type ${pheno(g2)}`, en: `The other: ${genes(g2)}` }], prompt: `What is the chance that their child has type ${T} blood?`,
+    ...four(id, `${odds[T]}%`, ['0%', '25%', '50%', '75%', '100%']), hints: ['Each parent passes on one of their two genes, either one with equal chance.'], partsTitle: 'Chances for the child', parts: BT.map(b => ({ n: `${odds[b]}%`, en: `type ${b}` })),
+    explain: `${odds[T]}%. A and B both show when present, and O shows only when there is no A or B. Pair each gene from one parent with each gene from the other: the four pairings are equally likely.`, sources: [SRC_L.abo] });
+}
+export const BLOOD = ['O−', 'O+', 'A−', 'A+', 'B−', 'B+', 'AB−', 'AB+'];
+const marks = t => [...(t.includes('A') ? ['A'] : []), ...(t.includes('B') ? ['B'] : []), ...(t.endsWith('+') ? ['Rh'] : [])];
+export const canGive = (d, r) => marks(BLOOD[d]).every(m => marks(BLOOD[r]).includes(m));
+const CHART = 'The standard ABO and Rh chart for red cells. Hospitals also cross-match each unit for other markers.';
+function donRound(id, r, d, rev) {
+  // rev false: which donor suits patient r (d is the right donor). rev true: which patient can take from donor r (d is the right patient).
+  const ok = k => rev ? canGive(r, k) : canGive(k, r); if (!ok(d)) return null; const bad = BLOOD.map((b, k) => k).filter(k => !ok(k)); if (bad.length < 3) return null;
+  const good = BLOOD.filter((b, k) => ok(k));
+  return base(id, 'life', { title: rev ? `Red cells from ${BLOOD[r]}` : `Red cells for ${BLOOD[r]}`, tag: 'Blood groups', prompt: rev ? `Going by the standard chart, which of these patients can receive red cells from a type ${BLOOD[r]} donor?` : `Going by the standard chart, which of these donors can give red cells to a type ${BLOOD[r]} patient?`,
+    ...four(id, BLOOD[d], bad.map(k => BLOOD[k])), hints: ['Donated red cells must not carry an A, B or Rh marker that the patient’s own cells lack.'],
+    explain: `${BLOOD[d]}. Donated red cells must carry no A, B or Rh marker that the patient lacks. Type ${BLOOD[r]} ${rev ? 'cells can go to' : 'patients can take'}: ${good.join(', ')}.`, assumptions: CHART, sources: [SRC_L.blood] });
+}
+export const G3 = ['AA', 'Aa', 'aa'], punnOdds = (g1, g2) => { const o = { AA: 0, Aa: 0, aa: 0 }; for (const x of g1) for (const y of g2) o[x === y ? x + y : 'Aa'] += 25; return o; };
+function punnRound(id, i, j, k) {
+  const says = ['has no copy of it', 'carries one copy', 'has two copies and shows the trait'], o = punnOdds(G3[i], G3[j]), p = [o.aa, o.Aa, o.AA + o.Aa][k], what = ['shows the trait', 'carries one copy without showing the trait', 'does not show the trait'][k];
+  return base(id, 'life', { title: `A recessive trait: ${G3[i]} and ${G3[j]}`, tag: 'Inheritance', ev: [{ n: G3[i], en: `One parent ${says[i]}` }, { n: G3[j], en: `The other ${says[j]}` }], prompt: `A trait appears only in people with two copies of a gene variant, written “a”. What is the chance that this couple’s child ${what}?`,
+    ...four(id, `${p}%`, ['0%', '25%', '50%', '75%', '100%']), hints: ['Each parent passes on one of their two copies, either one with equal chance.'], partsTitle: 'Chances for the child', parts: [{ n: `${o.AA}%`, en: 'AA: no copy' }, { n: `${o.Aa}%`, en: 'Aa: one copy, a carrier' }, { n: `${o.aa}%`, en: 'aa: two copies, shows the trait' }],
+    explain: `${p}%. Pair each copy from one parent with each copy from the other: the four pairings are equally likely.`, assumptions: 'One gene with a dominant and a recessive variant.', sources: [SRC_L.punn] });
+}
+const VENT = [0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7].flatMap(tv => [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map(rr => [tv, rr]));
+const CARD = [60, 65, 70, 75, 80, 85, 90, 95, 100].flatMap(sv => [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180].map(hr => [sv, hr]));
+const MAG = [5, 10, 15, 20].flatMap(e => [4, 10, 40, 100].flatMap(o => [2, 5, 10, 20, 50].map(w => [e, o, w])));
+const GROW = [1, 10, 100, 1000].flatMap(n0 => [20, 30, 60].flatMap(g => [2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => [n0, g, k])));
+const HW = [100, 400, 900, 1600, 2500, 10000];
+const span = m => m % 60 === 0 ? plural(m / 60, 'hour') : m < 60 ? `${m} minutes` : `${Math.floor(m / 60)} hour${m >= 120 ? 's' : ''} ${m % 60} minutes`;
+function ventRound(id, n) { const [tv, rr] = VENT[n], v = tv * rr; return est(id, 'life', { title: 'Air in a minute', given: [['Each breath moves', `${num(tv)} L of air`], ['Breaths per minute', String(rr)]], prompt: 'How much air is breathed in one minute?', unit: 'L', answer: () => v, input: { type: 'number', unit: 'L', units: ['L'], alt: { l: 1, liters: 1, litres: 1 } }, tol: { rel: [0.03, 0.4] }, digits: 1, mental: `${num(tv)} × ${rr} = ${num(v)} L a minute.`, sources: [SRC_L.mv] }); }
+function cardRound(id, n) { const [sv, hr] = CARD[n], v = sv * hr / 1000; return est(id, 'life', { title: 'Blood in a minute', given: [['Each beat pumps', `${sv} mL`], ['Heart rate', `${hr} beats a minute`]], prompt: 'How much blood does the heart pump in one minute?', unit: 'L', answer: () => v, input: { type: 'number', unit: 'L', units: ['L', 'mL'], alt: { ml: 0.001, l: 1, liters: 1, litres: 1 } }, tol: { rel: [0.03, 0.4] }, digits: 1, mental: `${sv} mL × ${hr} = ${fmt(sv * hr)} mL, which is ${num(v)} L a minute.`, sources: [SRC_L.co] }); }
+function magRound(id, n) { const [e, o, w] = MAG[n], v = w * e * o / 1000; return est(id, 'life', { title: `A ${w} µm cell at ${e * o}×`, given: [['Eyepiece', `${e}×`], ['Objective lens', `${o}×`], ['The cell is really', `${w} µm wide`]], prompt: 'How wide does the cell appear through the microscope?', unit: 'mm', answer: () => v, input: { type: 'number', unit: 'mm', units: ['mm'], alt: { millimeters: 1, millimetres: 1 } }, tol: { rel: [0.05, 0.5] }, digits: v < 1 ? 2 : 1,
+  mental: `The lenses multiply: ${e} × ${o} = ${fmt(e * o)} times. ${w} µm × ${fmt(e * o)} = ${fmt(w * e * o)} µm, and 1,000 µm make a millimeter: ${num(v)} mm.`, sources: [SRC_L.mic] }); }
+function growRound(id, n) { const [n0, g, k] = GROW[n], v = n0 * 2 ** k; return base(id, 'life', { title: `${k} doublings`, tag: 'Growth', ev: [{ n: fmt(n0), en: n0 === 1 ? 'bacterium at the start' : 'bacteria at the start' }, { n: `${g} min`, en: 'for the number to double' }], prompt: `With food and room to spare, how many are there after ${span(g * k)}?`,
+  ...four(id, fmt(v), [fmt(n0 * 2 * k), fmt(n0 * k * k), fmt(n0 * 2 ** (k - 1)), fmt(n0 * 2 ** (k + 1)), fmt(n0 * k), fmt(n0 * 2 ** (k + 2)), fmt(n0 * 3 * k)]), hints: [`${span(g * k)} is ${k} doubling times.`], explain: `${fmt(v)}. ${cap1(span(g * k))} is ${k} doublings, and doubling ${k} times multiplies by ${fmt(2 ** k)}.`, assumptions: 'Steady doubling with nothing running out.', sources: [SRC_L.dbl] }); }
+function hwRound(id, n) { const N = HW[n], q = 1 / Math.sqrt(N), v = 200 * q * (1 - q); return est(id, 'life', { title: `1 in ${fmt(N)}`, given: [['Born with the condition', `1 in ${fmt(N)}`], ['Inheritance', 'recessive: two copies needed']], prompt: 'About what percentage of people carry one copy?', unit: '%', answer: () => v, input: { type: 'number', unit: '%', units: ['%'] }, tol: { rel: [0.08, 0.6] }, digits: 1,
+  mental: `Two copies turn up with chance q × q = 1/${fmt(N)}, so q = 1/${Math.sqrt(N)} = ${q.toFixed(3).replace(/0+$/, '')} and p = ${(1 - q).toFixed(3).replace(/0+$/, '')}. Carriers are 2 × p × q = ${num(+(v).toFixed(1))}%.`, assumptions: 'A large population in Hardy–Weinberg balance: partners chosen without regard to the gene, and no selection.', sources: [SRC_L.hw] }); }
+
+/* ================================================================ Art of the Matter */
+const SRC_A = { key: WP('Key signature', 'Key_signature'), iv: WP('Interval (music)', 'Interval_(music)'), triad: WP('Triad (music)', 'Triad_(music)'), maj: WP('Major scale', 'Major_scale'), min: WP('Minor scale', 'Minor_scale'), nv: WP('Note value', 'Note_value'), ts: WP('Time signature', 'Time_signature'),
+  metre: WP('Metre (poetry)', 'Metre_(poetry)'), foot: WP('Foot (prosody)', 'Foot_(prosody)'), tro: WP('Trochee', 'Trochee'), dac: WP('Dactyl (poetry)', 'Dactyl_(poetry)'), ana: WP('Anapaest', 'Anapaest'), iso: WP('ISO 216', 'ISO_216'), rgb: WP('RGB color model', 'RGB_color_model'), web: WP('Web colors', 'Web_colors') };
+const LET = 'CDEFGAB', NAT = [0, 2, 4, 5, 7, 9, 11];
+export const nn = ([l, a]) => LET[l] + (a > 0 ? '♯'.repeat(a) : '♭'.repeat(-a)), pcOf = ([l, a]) => ((NAT[l] + a) % 12 + 12) % 12;
+// the note a given number of letter steps and semitones above another, spelled on the right letter
+export const above = ([l, a], steps, semis) => { const l2 = (l + steps) % 7; let a2 = (pcOf([l, a]) + semis) % 12 - NAT[l2]; if (a2 > 6) a2 -= 12; if (a2 < -6) a2 += 12; return [l2, a2]; };
+const MAJ = [[0, 0], [1, 2], [2, 4], [3, 5], [4, 7], [5, 9], [6, 11]], NMIN = [[0, 0], [1, 2], [2, 3], [3, 5], [4, 7], [5, 8], [6, 10]];
+export const KEYS = (() => { const out = []; let t = [0, 0]; for (let k = 0; k <= 7; k++) { out.push({ t, sig: k }); t = above(t, 4, 7); } t = [0, 0]; for (let k = 1; k <= 7; k++) { t = above(t, 3, 5); out.push({ t, sig: -k }); } return out; })();
+export const scaleOf = (t, minor) => (minor ? NMIN : MAJ).map(([s, h]) => above(t, s, h));
+const sigText = s => s === 0 ? 'no sharps or flats' : `${Math.abs(s)} ${s > 0 ? 'sharp' : 'flat'}${Math.abs(s) === 1 ? '' : 's'}`, relMinor = t => above(t, 5, 9);
+const keyBySig = s => KEYS.find(k => k.sig === s);
+function keyRound(id, i, k) {
+  const K = KEYS[i], name = nn(K.t), sc = scaleOf(K.t).map(nn), order = K.sig > 0 ? 'FCGDAEB' : 'BEADGCF', marks2 = [...order].slice(0, Math.abs(K.sig)).map(c => c + (K.sig > 0 ? '♯' : '♭')), list = marks2.length ? `: ${marks2.join(', ')}` : '';
+  const parts = [{ n: sc.join(' '), en: `${name} major` }], near = [K.sig + 1, K.sig - 1, -K.sig, K.sig + 2, K.sig - 2].filter(s => s !== K.sig && Math.abs(s) <= 7);
+  if (k === 0) return base(id, 'arts', { title: `${name} major`, tag: 'Key signatures', prompt: `How many sharps or flats are in the key signature of ${name} major?`, ...four(id, sigText(K.sig), near.map(sigText)), partsTitle: 'The scale', parts, explain: `${cap1(sigText(K.sig))}${list}.`, sources: [SRC_A.key] });
+  if (k === 1) return base(id, 'arts', { title: `A key with ${sigText(K.sig)}`, tag: 'Key signatures', prompt: `Which major key has ${sigText(K.sig)} in its signature?`, ...four(id, `${name} major`, near.map(s => `${nn(keyBySig(s).t)} major`)), partsTitle: 'The scale', parts, explain: `${name} major: ${sigText(K.sig)}${list}.`, sources: [SRC_A.key] });
+  const rel = relMinor(K.t); return base(id, 'arts', { title: `Relative of ${name} major`, tag: 'Key signatures', prompt: `Which minor key shares its key signature with ${name} major?`, ...four(id, `${nn(rel)} minor`, [`${nn(above(K.t, 2, 4))} minor`, `${nn(above(K.t, 1, 2))} minor`, `${name} minor`, `${nn(above(K.t, 3, 5))} minor`]),
+    partsTitle: 'The two scales', parts: [...parts, { n: scaleOf(rel, true).map(nn).join(' '), en: `${nn(rel)} natural minor` }], explain: `${nn(rel)} minor, the relative minor: it starts on the sixth note of the ${name} major scale and uses the same notes.`, sources: [SRC_A.key] });
+}
+function degRound(id, i, n, minor) {
+  const K = KEYS[i], t = minor ? relMinor(K.t) : K.t, sc = scaleOf(t, minor).map(nn), kind = minor ? 'natural minor' : 'major';
+  return base(id, 'arts', { title: `${nn(t)} ${kind}, note ${n}`, tag: 'Scales', prompt: `What is the ${ord(n)} note of the ${nn(t)} ${kind} scale?`, ...four(id, sc[n - 1], sc.filter((x, k) => k !== n - 1 && k !== 0)), hints: [`The scale has ${sigText(K.sig)}.`],
+    partsTitle: 'The scale', parts: [{ n: sc.join(' '), en: `${nn(t)} ${kind}` }], explain: `${sc[n - 1]}. ${minor ? `${nn(t)} natural minor uses the notes of ${nn(K.t)} major, starting from its sixth note.` : `A major scale climbs by whole, whole, half, whole, whole, whole, half steps.`}`, sources: minor ? [SRC_A.key, SRC_A.min] : [SRC_A.maj, SRC_A.key] });
+}
+export const ROOTS = [[0, 0], [1, -1], [1, 0], [2, -1], [2, 0], [3, 0], [3, 1], [4, 0], [5, -1], [5, 0], [6, -1], [6, 0]];
+export const INTS = [['minor second', 1, 1], ['major second', 1, 2], ['minor third', 2, 3], ['major third', 2, 4], ['perfect fourth', 3, 5], ['perfect fifth', 4, 7], ['minor sixth', 5, 8], ['major sixth', 5, 9], ['minor seventh', 6, 10], ['major seventh', 6, 11]];
+const PLAIN = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+function ivRound(id, r, k) {
+  const R = ROOTS[r], I = INTS[k]; if (!R || !I) return null; const N = above(R, I[1], I[2]); if (Math.abs(N[1]) > 1) return null; const p = pcOf(N);
+  return base(id, 'arts', { title: `A ${I[0]} above ${nn(R)}`, tag: 'Intervals', prompt: `Which note is a ${I[0]} above ${nn(R)}?`, ...four(id, nn(N), [1, 11, 2, 10].map(d => PLAIN[(p + d) % 12])), hints: [`A ${I[0]} spans ${I[2]} semitone${I[2] === 1 ? '' : 's'}.`],
+    explain: `${nn(N)}. A ${I[0]} is ${I[2]} semitone${I[2] === 1 ? '' : 's'} up, and it lands on the ${ord(I[1] + 1)} letter counting from ${LET[R[0]]}.`, sources: [SRC_A.iv] });
+}
+function semiRound(id, a, b) { const n = (NAT[b] - NAT[a] + 12) % 12; return base(id, 'arts', { title: `${LET[a]} up to ${LET[b]}`, tag: 'Intervals', prompt: `Count every key on the piano, black and white. How many semitones is it from ${LET[a]} up to the next ${LET[b]}?`, ...four(id, n, [n + 1, n - 1, n + 2, n - 2, (b - a + 7) % 7 + 1, n + 3, n - 3].filter(v => v > 0 && v < 13)),
+  explain: `${n}. From C, the white keys sit 0, 2, 4, 5, 7, 9 and 11 semitones up: only E to F and B to C are a single semitone apart.`, sources: [SRC_A.iv, SRC_A.maj] }); }
+export const QUAL = [['major', 4, 7, 'major third', 'perfect fifth'], ['minor', 3, 7, 'minor third', 'perfect fifth'], ['diminished', 3, 6, 'minor third', 'diminished fifth'], ['augmented', 4, 8, 'major third', 'augmented fifth']];
+export const triad = (R, q) => [R, above(R, 2, QUAL[q][1]), above(R, 4, QUAL[q][2])];
+export const triadOK = r => ROOTS[r] && QUAL.every((Q, q) => triad(ROOTS[r], q).every(n => Math.abs(n[1]) <= 1));
+function triadRound(id, r, q) {
+  const R = ROOTS[r], Q = QUAL[q], sp = k => triad(R, k).map(nn).join(' – '), opts = shuffle([0, 1, 2, 3], seeded(id));
+  return base(id, 'arts', { title: `${nn(R)} ${Q[0]} triad`, tag: 'Chords', prompt: `Which three notes make the ${nn(R)} ${Q[0]} triad?`, choices: opts.map(k => ({ t: sp(k) })), correct: opts.indexOf(q), partsTitle: `Triads on ${nn(R)}`, parts: QUAL.map((x, k) => ({ n: sp(k), en: x[0] })),
+    explain: `${sp(q)}. A ${Q[0]} triad stacks a ${Q[3]} (${Q[1]} semitones) and a ${Q[4]} (${Q[2]} semitones) on its root.`, sources: [SRC_A.triad] });
+}
+export const NOTES = [['whole note', 4], ['dotted half note', 3], ['half note', 2], ['dotted quarter note', 1.5], ['quarter note', 1], ['dotted eighth note', 0.75], ['eighth note', 0.5], ['sixteenth note', 0.25]];
+const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
+function beatRound(id, ix) {
+  const v = ix.map(i => NOTES[i]), sum = v.reduce((s, x) => s + x[1], 0), plain = v.reduce((s, x) => s + (x[0].startsWith('dotted') ? x[1] / 1.5 : x[1]), 0);
+  return base(id, 'arts', { title: 'Count the beats', tag: 'Rhythm', ev: v.map((x, k) => ({ n: String(k + 1), en: x[0] })), prompt: 'A quarter note gets one beat. How many beats do these three notes last in all?',
+    ...four(id, num(sum), [num(plain), num(sum + 0.5), num(sum - 0.5), num(sum + 1), num(sum * 2)].filter(x => +x.replace(/,/g, '') > 0)), hints: ['A dot adds half of the note’s own length.'], partsTitle: 'In quarter-note beats', parts: v.map(x => ({ n: num(x[1]), en: x[0] })),
+    explain: `${num(sum)}. ${v.map(x => num(x[1])).join(' + ')} = ${num(sum)}. Each note value is half the one before it, and a dot adds half again.`, sources: [SRC_A.nv] });
+}
+export const TSIG = [[2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [3, 8], [6, 8], [9, 8], [12, 8], [2, 2], [3, 2]], NVAL = [['sixteenth', 16], ['eighth', 8], ['quarter', 4], ['half', 2]];
+export const barCount = (t, v) => TSIG[t][0] * NVAL[v][1] / TSIG[t][1];
+function barRound(id, t, v) {
+  const [top, bot] = TSIG[t], n = barCount(t, v), unit = NVAL.find(x => x[1] === bot)[0], each = NVAL[v][1] / bot;
+  return base(id, 'arts', { title: `${top}/${bot} in ${NVAL[v][0]} notes`, tag: 'Rhythm', prompt: `How many ${NVAL[v][0]} notes fill one bar of ${top}/${bot} time?`, ...four(id, n, [top, n * 2, n / 2, bot, top + bot, n + 2, n + 1, n * 4, n + 3].filter(x => Number.isInteger(x) && x > 0)),
+    explain: `${n}. The signature ${top}/${bot} means ${top} ${unit} notes to the bar${each === 1 ? '' : `, and each ${unit} note lasts as long as ${each < 1 ? `half of one ${NVAL[v][0]} note` : `${each} ${NVAL[v][0]} notes`}`}.`, sources: [SRC_A.ts, SRC_A.nv] });
+}
+export const FEET = [['iambic', 2, 'iamb', 'unstressed, STRESSED', 'foot'], ['trochaic', 2, 'trochee', 'STRESSED, unstressed', 'tro'], ['dactylic', 3, 'dactyl', 'STRESSED, unstressed, unstressed', 'dac'], ['anapestic', 3, 'anapest', 'unstressed, unstressed, STRESSED', 'ana']];
+export const METERS = [['dimeter', 2], ['trimeter', 3], ['tetrameter', 4], ['pentameter', 5], ['hexameter', 6], ['heptameter', 7]], LINES = [1, 4, 14];
+function metreRound(id, f, m, l) {
+  const F = FEET[f], M = METERS[m], L = LINES[l], n = F[1] * M[1] * L;
+  return base(id, 'arts', { title: `${cap1(F[0])} ${M[0]}`, tag: 'Meter', prompt: L === 1 ? `How many syllables are in one strictly regular line of ${F[0]} ${M[0]}?` : `A ${L}-line poem keeps strictly to ${F[0]} ${M[0]}. How many syllables does it have in all?`,
+    ...four(id, fmt(n), [fmt(M[1] * L), fmt((5 - F[1]) * M[1] * L), fmt(F[1] * (M[1] + 1) * L), fmt(F[1] * (M[1] - 1) * L), fmt(F[1] * (M[1] + 2) * L), fmt(F[1] * M[1] * L + L)]), hints: [`${cap1(M[0])} means ${M[1]} feet to the line.`],
+    explain: `${fmt(n)}. ${cap1(M[0])} is ${M[1]} feet to the line, and ${an(F[2])} has ${F[1]} syllables (${F[3]}): ${M[1]} × ${F[1]} = ${M[1] * F[1]} a line${L > 1 ? `, times ${L} lines` : ''}.`, assumptions: 'A strictly regular line. Real verse often swaps a foot or drops a syllable.', sources: [SRC_A.metre, SRC_A[F[4]]] });
+}
+function footRound(id, f, rev) {
+  const F = FEET[f];
+  return base(id, 'arts', { title: `The ${F[2]}`, tag: 'Meter', prompt: rev ? `Which metrical foot goes: ${F[3]}?` : `Which stress pattern is ${an(F[2])}?`, ...four(id, rev ? cap1(F[2]) : cap1(F[3]), FEET.map(x => rev ? cap1(x[2]) : cap1(x[3]))),
+    partsTitle: 'Four common feet', parts: FEET.map(x => ({ n: x[3], en: x[2] })), explain: `${cap1(F[2])}: ${F[3]}.`, sources: [SRC_A.foot, SRC_A.tro, SRC_A.dac, SRC_A.ana] });
+}
+const LV = ['00', '40', '80', 'C0', 'FF'], SETS = [], PERM = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+for (let a = 0; a < 5; a++) for (let b = a + 1; b < 5; b++) for (let c = b + 1; c < 5; c++) SETS.push([a, b, c]);
+export const hexCode = (s, p) => '#' + PERM[p].map(k => LV[SETS[s][k]]).join('');
+function hexRound(id, s, p) {
+  const code = hexCode(s, p), ch = PERM[p].map(k => parseInt(LV[SETS[s][k]], 16)), top = ['red', 'green', 'blue'][ch.indexOf(Math.max(...ch))];
+  return base(id, 'arts', { title: 'A color by its code', tag: 'Color', figure: `<svg viewBox="0 0 320 110" role="img" aria-label="A swatch of one flat color"><rect width="320" height="110" fill="${code}"/></svg>`, prompt: 'Which hex code is this color?',
+    ...four(id, code, PERM.map((x, k) => hexCode(s, k))), hints: [`Its strongest channel is ${top}.`], explain: `${code}. The digits come in three pairs: red, then green, then blue, each from 00 (none) to FF (255, full). Here red is ${ch[0]}, green ${ch[1]} and blue ${ch[2]}.`, sources: [SRC_A.web] });
+}
+const MIX = [['red and green', 'yellow'], ['green and blue', 'cyan'], ['red and blue', 'magenta'], ['red, green and blue', 'white']];
+function mixRound(id, k, rev) {
+  const M = MIX[k]; if (!M || (rev && k === 3)) return null;
+  return base(id, 'arts', { title: rev ? `Making ${M[1]} light` : `${cap1(M[0])} light`, tag: 'Color', prompt: rev ? `On a screen, which lights at full strength add up to ${M[1]}?` : `On a screen, ${M[0]} light are added at full strength. What color do you see?`,
+    ...four(id, rev ? cap1(M[0]) : cap1(M[1]), rev ? MIX.map(x => cap1(x[0])) : ['Yellow', 'Cyan', 'Magenta', 'White', 'Black']), explain: `${cap1(rev ? M[0] : M[1])}. Adding light: red and green give yellow, green and blue give cyan, red and blue give magenta, and all three give white.`, assumptions: 'Colored light adding together, as on a screen. Mixing paints works differently.', sources: [SRC_A.rgb] });
+}
+function paperRound(id, a, b) {
+  const d = b - a, n = 2 ** d;
+  return base(id, 'arts', { title: `A${b} into A${a}`, tag: 'Paper sizes', prompt: `How many A${b} sheets does it take to cover one A${a} sheet exactly?`, ...four(id, fmt(n), [fmt(2 * d), fmt(d * d), fmt(n / 2), fmt(n * 2), fmt(d + 1), fmt(n * 4), fmt(n + 2), fmt(n * 3)].filter(x => x !== '0' && x !== '0.5')), hints: ['Each size is the one before it cut in half.'],
+    explain: `${fmt(n)}. Each step up in number halves the sheet, so ${d} step${d === 1 ? '' : 's'} means ${d === 1 ? 'one halving' : `${d} halvings`}: ${Array(d).fill(2).join(' × ')} = ${fmt(n)}.`, sources: [SRC_A.iso] });
+}
+
+/* ================================================================ Call the Experiment
+   Each kind is a set-up, one change, and the outcome a stated rule gives. Variants are listed up front, so every one can be checked. */
+const SRC_X = { pend: WP('Pendulum', 'Pendulum'), fall: WP('Free fall', 'Free_fall'), ohm: WP('Ohm’s law', 'Ohm%27s_law'), lever: WP('Lever', 'Lever'), inv: WP('Inverse-square law', 'Inverse-square_law'), buoy: WP('Buoyancy', 'Buoyancy'), boyle: WP('Boyle’s law', 'Boyle%27s_law'), charles: WP('Charles’s law', 'Charles%27s_law'),
+  ke: WP('Kinetic energy', 'Kinetic_energy'), brake: WP('Braking distance', 'Braking_distance'), hooke: WP('Hooke’s law', 'Hooke%27s_law'), circ: WP('Series and parallel circuits', 'Series_and_parallel_circuits'), wave: WP('Wavelength', 'Wavelength'), press: WP('Pressure', 'Pressure'), kepler: WP('Kepler’s laws of planetary motion', 'Kepler%27s_laws_of_planetary_motion'), mix: WP('Richmann’s law', 'Richmann%27s_law') };
+const times = k => k === 0.25 ? 'a quarter as' : k === 0.5 ? 'half as' : `${num(k)} times as`, grid = (...lists) => lists.reduce((acc, l) => acc.flatMap(a => l.map(x => [...a, x])), [[]]), tidy = v => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9;
+const U = (v, u) => `${num(+(+v).toFixed(4))} ${u}`;
+export const EXPT = {
+  pendL: { list: grid([1, 1.5, 2, 3], [4, 9, 16, 0.25]), make: ([T, k]) => ({ title: 'A longer pendulum', given: [['One full swing takes', `${num(T)} s`]], prompt: `Make the string ${times(k)} long and set it swinging gently again. One full swing now takes…`, u: 's', right: T * Math.sqrt(k), wrong: [T * k, T, T / Math.sqrt(k), T * k * k],
+    explain: `The time for a swing grows with the square root of the length, and the square root of ${num(k)} is ${num(Math.sqrt(k))}.`, assumptions: 'Small swings and no air resistance.', sources: [SRC_X.pend] }) },
+  pendM: { list: grid([1, 1.5, 2, 3], [2, 3, 5, 10]), make: ([T, k]) => ({ title: 'A heavier pendulum', given: [['One full swing takes', `${num(T)} s`]], prompt: `Swap the weight on the end for one ${k} times as heavy. Same string, same gentle push. One full swing now takes…`, u: 's', right: T, wrong: [T * k, T / k, T * Math.sqrt(k), T / Math.sqrt(k)],
+    explain: 'The time for a swing does not depend on the weight on the end, only on the length of the string.', assumptions: 'Small swings and no air resistance.', sources: [SRC_X.pend] }) },
+  fallH: { list: grid([1, 2, 3], [4, 9]), make: ([t, k]) => ({ title: 'A higher drop', given: [['The ball takes', `${t} s to land`]], prompt: `Drop the same ball from ${k} times the height. With no air in the way, the fall now takes…`, u: 's', right: t * Math.sqrt(k), wrong: [t * k, t, t * k * k, t * k / 2],
+    explain: `The distance fallen grows as the square of the time, so ${k} times the height takes only ${num(Math.sqrt(k))} times as long.`, assumptions: 'No air resistance.', sources: [SRC_X.fall] }) },
+  fallM: { list: grid([1, 2, 3], [2, 5, 10]), make: ([t, k]) => ({ title: 'A heavier ball', given: [['The ball takes', `${t} s to land`]], prompt: `Drop a ball ${k} times as heavy from the same height, with no air in the way. Its fall takes…`, u: 's', right: t, wrong: [t / k, t / Math.sqrt(k), t * k, t / 2 === t / k ? t / 4 : t / 2],
+    explain: 'With no air resistance every object falls at the same rate, whatever its mass.', assumptions: 'No air resistance.', sources: [SRC_X.fall] }) },
+  ohmR: { list: grid([6, 9, 12, 24], [2, 3, 4, 6], [2, 3, 4, 0.5]).filter(([V, R, k]) => tidy(V / R) && tidy(V / (k * R))), make: ([V, R, k]) => ({ title: 'A different resistor', given: [['Battery', `${V} V`], ['Resistor', `${R} Ω`], ['Current', U(V / R, 'A')]], prompt: `Swap in a resistor of ${num(k * R)} Ω. The current is now…`, u: 'A', right: V / (k * R), wrong: [V / R * k, V / R, V / (k * k * R), V / R + k],
+    explain: `Current is voltage divided by resistance: ${V} ÷ ${num(k * R)}.`, sources: [SRC_X.ohm] }) },
+  ohmV: { list: grid([6, 9, 12], [2, 3, 4, 6], [2, 3, 0.5]).filter(([V, R, k]) => tidy(V / R) && tidy(V * k / R)), make: ([V, R, k]) => ({ title: 'A different battery', given: [['Battery', `${V} V`], ['Resistor', `${R} Ω`], ['Current', U(V / R, 'A')]], prompt: `Swap in a ${num(V * k)} V battery and keep the resistor. The current is now…`, u: 'A', right: V * k / R, wrong: [V / R, V / (k * R), V * k * k / R, V / R + k],
+    explain: `Current is voltage divided by resistance: ${num(V * k)} ÷ ${R}.`, sources: [SRC_X.ohm] }) },
+  lever: { list: grid([20, 30, 40, 60], [1, 1.5, 2, 3], [15, 20, 30, 40, 60]).filter(([a, d, b]) => a !== b && a * d / b <= 6 && tidy(a * d / b * 4) && tidy(d * b / a)), make: ([a, d, b]) => ({ title: 'Balance the beam', given: [['Left side', `${a} kg, ${num(d)} m from the pivot`], ['Right side', `${b} kg`]], prompt: 'How far from the pivot must the right-hand weight sit for the beam to balance?', u: 'm', right: a * d / b, wrong: [d, d * b / a, a * d / b * 2, a * d / b / 2],
+    explain: `The beam balances when weight times distance is the same on both sides: ${a} × ${num(d)} = ${num(a * d)}, and ${num(a * d)} ÷ ${b} gives the distance.`, assumptions: 'A rigid beam whose own weight can be ignored.', sources: [SRC_X.lever] }) },
+  light: { list: grid([100, 200, 400, 900], [2, 3, 4, 5, 10, 0.5]).filter(([E, d]) => tidy(E / (d * d))), make: ([E, d]) => ({ title: 'Farther from the lamp', given: [['Light on the page, 1 m from the lamp', `${E} lux`]], prompt: `Move the page to ${num(d)} m from the lamp. The light falling on it is now…`, u: 'lux', right: E / (d * d), wrong: [E / d, E, E * d, E / (d * d * d)],
+    explain: `Light from a small source spreads over an area that grows with the square of the distance: ${num(d)} × ${num(d)} = ${num(d * d)}, and ${E} ÷ ${num(d * d)} gives the answer.`, assumptions: 'A small lamp shining equally in all directions, with no other light.', sources: [SRC_X.inv] }) },
+  float: { list: grid([0.3, 0.45, 0.6, 0.75, 0.9], [1, 1.2, 1.5]).filter(([o, l]) => tidy(100 * o / l) && o / l !== 0.5), make: ([o, l]) => ({ title: 'How low it floats', given: [['The block', `${num(o)} g per cm³`], ['The liquid', `${num(l)} g per cm³`]], prompt: 'The block floats. What share of it sits below the surface?', u: '%', right: 100 * o / l, wrong: [100 * (1 - o / l), 50, 100, 100 * o / l / 2, 100 * o * l],
+    explain: `A floating block pushes aside its own weight of liquid, so the share below the surface is its density divided by the liquid’s: ${num(o)} ÷ ${num(l)}.`, sources: [SRC_X.buoy] }) },
+  boyle: { list: grid([100, 120, 150, 200], [20, 30, 60], [2, 3, 4, 0.5]).filter(([P, V, k]) => tidy(V / k)), make: ([P, V, k]) => ({ title: 'Squeeze the air', given: [['Air in the syringe', `${V} mL at ${P} kPa`]], prompt: `Move the plunger until the air takes up ${num(V / k)} mL, keeping the temperature steady. The pressure is now…`, u: 'kPa', right: P * k, wrong: [P / k, P, P * k * k, P + k * 10],
+    explain: `At a steady temperature, pressure times volume stays the same: ${P} × ${V} = ${fmt(P * V)}, and ${fmt(P * V)} ÷ ${num(V / k)} gives the new pressure.`, assumptions: 'A sealed amount of gas at constant temperature.', sources: [SRC_X.boyle] }) },
+  charles: { list: [[2, 300, 450], [2, 300, 600], [3, 300, 400], [6, 250, 300], [3, 200, 300], [4, 400, 300], [6, 300, 250], [5, 300, 360], [2, 250, 500], [6, 400, 200], [4, 300, 375], [3, 400, 600]], make: ([V, a, b]) => ({ title: b > a ? 'Warm the balloon' : 'Cool the balloon', given: [['The balloon holds', `${V} L at ${a} K`]], prompt: `${b > a ? 'Warm' : 'Cool'} it to ${b} K at the same pressure. Its volume is now…`, u: 'L', right: V * b / a, wrong: [V * a / b, V, V * b * b / (a * a), V + (b - a) / 100],
+    explain: `At a steady pressure, volume keeps step with the temperature counted in kelvins: ${V} × ${b} ÷ ${a}.`, assumptions: 'A sealed amount of gas at constant pressure.', sources: [SRC_X.charles] }) },
+  brake: { list: grid([30, 40, 50, 60], [6, 8, 12, 16], [2, 3, 1.5]).filter(([v, d, k]) => tidy(d * k * k)), make: ([v, d, k]) => ({ title: 'Braking from a higher speed', given: [['Speed', `${v} km/h`], ['Distance to stop once the brakes are on', `${d} m`]], prompt: `From ${num(v * k)} km/h, with the same braking force, that distance becomes…`, u: 'm', right: d * k * k, wrong: [d * k, d, d * k * k * k, d * k * k / 2],
+    explain: `The energy of motion grows with the square of the speed, and the brakes shed it at the same rate per meter: ${num(k)} times the speed needs ${num(k * k)} times the distance.`, assumptions: 'The same steady braking force. The distance covered before the driver reacts is left out.', sources: [SRC_X.ke, SRC_X.brake] }) },
+  spring: { list: grid([2, 3, 4, 5], [100, 200], [2, 3, 4, 1.5, 0.5]), make: ([x, m, k]) => ({ title: 'More weight on the spring', given: [['Load', `${m} g`], ['The spring stretches', `${x} cm`]], prompt: `Hang ${num(m * k)} g on the same spring. It now stretches…`, u: 'cm', right: x * k, wrong: [x * k * k, x, x * Math.sqrt(k), x + k],
+    explain: `The stretch of a spring is proportional to the load: ${num(k)} times the load gives ${num(k)} times the stretch.`, assumptions: 'The spring stays within its elastic range.', sources: [SRC_X.hooke] }) },
+  resist: { list: grid([[6, 3], [6, 6], [12, 6], [12, 4], [10, 10], [20, 5], [30, 6], [4, 4], [8, 8], [12, 12], [30, 15], [20, 20], [6, 2], [9, 18]], ['s', 'p']), make: ([[a, b], kind]) => ({ title: kind === 's' ? 'Resistors in series' : 'Resistors in parallel', given: [['Two resistors', `${a} Ω and ${b} Ω`]], prompt: kind === 's' ? 'Wire them in series, one after the other. Their combined resistance is…' : 'Wire them in parallel, side by side. Their combined resistance is…', u: 'Ω',
+    right: kind === 's' ? a + b : a * b / (a + b), wrong: [kind === 's' ? a * b / (a + b) : a + b, Math.max(a, b), (a + b) / 2 === (kind === 's' ? a + b : a * b / (a + b)) ? a * b : (a + b) / 2, Math.abs(a - b) || a * 2, a * b],
+    explain: kind === 's' ? `In series the resistances add: ${a} + ${b}.` : `In parallel the current has two paths, and the total is less than either resistor: 1 ÷ (1/${a} + 1/${b}).`, sources: [SRC_X.circ] }) },
+  wave: { list: grid([[340, 170], [340, 85], [300, 100], [12, 2], [6, 3], [1500, 500], [20, 4], [340, 680]], [2, 4, 0.5]), make: ([[v, f], k]) => ({ title: 'Change the pitch', given: [['Wave speed', `${fmt(v)} m/s`], ['Frequency', `${f} Hz`], ['Wavelength', U(v / f, 'm')]], prompt: `Change the frequency to ${num(f * k)} Hz at the same speed. The wavelength is now…`, u: 'm', right: v / (f * k), wrong: [v / f * k, v / f, v / (f * k * k), v / f * k * k],
+    explain: `Wavelength is the wave’s speed divided by its frequency: ${fmt(v)} ÷ ${num(f * k)}.`, sources: [SRC_X.wave] }) },
+  press: { list: grid([[60, 3], [100, 5], [120, 4], [200, 10], [90, 6], [240, 8]], [2, 4, 10, 0.5]).filter(([[F, A], k]) => tidy(F / (A * k))), make: ([[F, A], k]) => ({ title: 'Spread the force', given: [['Force', `${F} N`], ['Area it presses on', `${A} cm²`], ['Pressure', U(F / A, 'N per cm²')]], prompt: `Put the same force on ${num(A * k)} cm². The pressure is now…`, u: 'N per cm²', right: F / (A * k), wrong: [F / A * k, F / A, F / (A * k * k), F * A * k / 100],
+    explain: `Pressure is force divided by area: ${F} ÷ ${num(A * k)}.`, sources: [SRC_X.press] }) },
+  kepler: { list: grid([1, 2, 3, 5], [4, 9, 0.25]), make: ([T, k]) => ({ title: 'A moon farther out', given: [['The inner moon', `one orbit every ${T} day${T === 1 ? '' : 's'}`]], prompt: `A second moon circles the same planet ${times(k)} far out. One orbit takes it…`, u: 'days', right: T * Math.pow(k, 1.5), wrong: [T * k, T * k * k, T * Math.sqrt(k), T],
+    explain: `The square of the orbit time is proportional to the cube of the orbit’s size. ${cap1(times(k))} far means ${num(k)} cubed, ${num(k * k * k)}, and the square root of that is ${num(Math.pow(k, 1.5))}.`, assumptions: 'Circular orbits around the same planet.', sources: [SRC_X.kepler] }) },
+  mix: { list: grid([100, 200, 300], [20, 30, 40], [100, 200, 300], [60, 80, 90]).filter(([m1, t1, m2, t2]) => m1 !== m2 && tidy((m1 * t1 + m2 * t2) / (m1 + m2))), make: ([m1, t1, m2, t2]) => ({ title: 'Two cups of water', given: [['Cup A', `${m1} g of water at ${t1} °C`], ['Cup B', `${m2} g of water at ${t2} °C`]], prompt: 'Pour them together and stir. With no heat lost, the water settles at…', u: '°C', right: (m1 * t1 + m2 * t2) / (m1 + m2), wrong: [(t1 + t2) / 2, (m2 * t1 + m1 * t2) / (m1 + m2), t2, t1],
+    explain: `The mixture settles at the average of the two temperatures weighted by the amounts: (${m1} × ${t1} + ${m2} × ${t2}) ÷ ${m1 + m2}.`, assumptions: 'No heat is lost to the cups or the air.', sources: [SRC_X.mix] }) },
+};
+function expRound(id, tpl, n) {
+  const T = EXPT[tpl], p = T && T.list[n]; if (!p) return null; const o = T.make(p), f = v => U(v, o.u).replace(' %', '%'), right = f(o.right), wrong = [...new Set(o.wrong.filter(v => isFinite(v) && v > 0).map(f))].filter(w => w !== right); if (wrong.length < 3) return null;
+  return base(id, 'exp', { title: o.title, tag: 'Change one thing', given: o.given, prompt: o.prompt, ...four(id, right, wrong), explain: `${right}. ${o.explain}`, assumptions: o.assumptions, sources: o.sources });
+}
+
+/* ================================================================ the register: ids, lists and counts */
+export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', sun: 'sky', sun4: 'sky', dayl: 'sky', solar: 'sky', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'sky', mohs4: 'sky', quake: 'sky',
+  codon: 'life', aa: 'life', dna: 'life', charg: 'life', abo: 'life', don: 'life', rec: 'life', punn: 'life', vent: 'life', card: 'life', mag: 'life', grow: 'life', hw: 'life',
+  key: 'arts', deg: 'arts', degm: 'arts', iv: 'arts', semi: 'arts', triad: 'arts', beat: 'arts', bar: 'arts', metre: 'arts', foot: 'arts', hex: 'arts', mixl: 'arts', paper: 'arts', exp: 'exp' };
+const range = n => Array.from({ length: n }, (_, i) => i), pairs = n => range(n).flatMap(i => range(n).filter(j => j > i).map(j => [i, j])), quads = n => { const out = []; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) out.push([a, b, c, d]); return out; };
+// every id of a family, in a fixed order. The two families too large to list (era4, sun4) are drawn at random instead.
+const LISTS = {
+  exo: () => EXL.flatMap(l => EXIDX[l].map(i => `q:exo:${l}:${i}`)), exol: () => EXO.flatMap((r, i) => Object.keys(r[1]).filter(EXOL).map(l => `q:exol:${i}:${l}`)),
+  day: () => Object.keys(WORDS.days).flatMap(l => range(7).map(k => `q:day:${l}:${k}`)), mon: () => Object.keys(WORDS.months).flatMap(l => range(12).map(k => `q:mon:${l}:${k}`)), script: () => WORDS.own.map((o, i) => `q:script:${i}`),
+  first: () => pairs(EV.length).filter(([i, j]) => firstOK(i, j)).map(p => `q:first:${p.join(':')}`), gap: () => pairs(EV.length).filter(([i, j]) => gapOK(i, j)).map(p => `q:gap:${p.join(':')}`), year: () => EV.map((e, i) => `q:year:${i}`),
+  sun: () => CITIES.flatMap((c, i) => [0, 1, 2].map(s => `q:sun:${i}:${s}`)), dayl: () => CITIES.flatMap((c, i) => [0, 1].map(s => `q:dayl:${i}:${s}`)), solar: () => pairs(CITIES.length).filter(([i, j]) => solarOK(CITIES[i], CITIES[j])).map(p => `q:solar:${p.join(':')}`),
+  pl: () => PROPS.flatMap((P, p) => pairs(8).filter(([i, j]) => plOK(p, i, j)).map(x => `q:pl:${p}:${x.join(':')}`)), pl4: () => PROPS.flatMap((P, p) => quads(8).map(x => `q:pl4:${p}:${x.join(':')}`)),
+  plx: () => [...range(8).filter(i => i !== 2).flatMap(i => [`q:plx:w:${i}`, `q:plx:y:${i}`]), ...range(8).map(i => `q:plx:l:${i}`)], mohs: () => pairs(10).map(p => `q:mohs:${p.join(':')}`), mohs4: () => quads(10).map(x => `q:mohs4:${x.join(':')}`),
+  quake: () => [4, 5, 6, 7, 8].flatMap(a => [1, 2, 3].filter(d => a + d <= 9).flatMap(d => ['a', 'e'].map(k => `q:quake:${a}:${a + d}:${k}`))),
+  codon: () => range(64).map(i => `q:codon:${i}`), aa: () => AAK.map((x, k) => `q:aa:${k}`), dna: () => range(4096).filter(dnaOK).map(n => `q:dna:${n}`), charg: () => range(31).map(k => `q:charg:${k + 10}`),
+  abo: () => range(6).flatMap(i => range(6).filter(j => j >= i).flatMap(j => range(4).map(t => `q:abo:${i}:${j}:${t}`))), don: () => range(8).flatMap(r => range(8).map(d => `q:don:${r}:${d}`)), rec: () => range(8).flatMap(r => range(8).map(d => `q:rec:${r}:${d}`)),
+  punn: () => range(3).flatMap(i => range(3).filter(j => j >= i).flatMap(j => range(3).map(k => `q:punn:${i}:${j}:${k}`))), vent: () => VENT.map((v, n) => `q:vent:${n}`), card: () => CARD.map((v, n) => `q:card:${n}`), mag: () => MAG.map((v, n) => `q:mag:${n}`), grow: () => GROW.map((v, n) => `q:grow:${n}`), hw: () => HW.map((v, n) => `q:hw:${n}`),
+  key: () => range(15).flatMap(i => [0, 1, 2].map(k => `q:key:${i}:${k}`)), deg: () => range(15).flatMap(i => [2, 3, 4, 5, 6, 7].map(n => `q:deg:${i}:${n}`)), degm: () => range(15).flatMap(i => [2, 3, 4, 5, 6, 7].map(n => `q:degm:${i}:${n}`)),
+  iv: () => range(12).flatMap(r => range(10).map(k => `q:iv:${r}:${k}`)), semi: () => range(7).flatMap(a => range(7).filter(b => b !== a).map(b => `q:semi:${a}:${b}`)), triad: () => range(12).filter(triadOK).flatMap(r => range(4).map(q => `q:triad:${r}:${q}`)),
+  beat: () => { const out = []; for (let a = 0; a < 8; a++) for (let b = a; b < 8; b++) for (let c = b; c < 8; c++) out.push(`q:beat:${a}:${b}:${c}`); return out; }, bar: () => range(TSIG.length).flatMap(t => range(4).filter(v => Number.isInteger(barCount(t, v)) && barCount(t, v) >= 1).map(v => `q:bar:${t}:${v}`)),
+  metre: () => range(4).flatMap(f => range(6).flatMap(m => range(3).map(l => `q:metre:${f}:${m}:${l}`))), foot: () => range(4).flatMap(f => [`q:foot:${f}:0`, `q:foot:${f}:1`]), hex: () => range(10).flatMap(s => range(6).map(p => `q:hex:${s}:${p}`)), mixl: () => [...range(4).map(k => `q:mixl:${k}:0`), ...range(3).map(k => `q:mixl:${k}:1`)],
+  paper: () => pairs(9).map(p => `q:paper:${p.join(':')}`), exp: () => Object.keys(EXPT).flatMap(t => EXPT[t].list.map((p, n) => `q:exp:${t}:${n}`)),
+};
+const CACHE = {};
+export const moreList = fam => LISTS[fam] ? (CACHE[fam] ||= LISTS[fam]().filter(id => moreRound(id))) : null;
+export function moreRound(id) {
+  const [q, kind, ...v] = String(id).split(':'), [a, b, c, d] = v, N = v.map(Number), n = CITIES.length, E = EV.length;
+  if (q !== 'q' || !FAMILY[kind]) return null;
+  switch (kind) {
+    case 'exo': return v.length === 2 && EXIDX[a] && int(b) ? exoRound(id, a, +b) : null;
+    case 'exol': return v.length === 2 && int(a) && EXO[+a] ? exolRound(id, +a, b) : null;
+    case 'day': case 'mon': return v.length === 2 && int(b) ? calRound(id, kind, a, +b) : null;
+    case 'script': return v.length === 1 && int(a) ? scriptRound(id, +a) : null;
+    case 'first': return v.length === 2 && sortedIdx(v, E) && firstOK(N[0], N[1]) ? firstRound(id, N[0], N[1]) : null;
+    case 'era4': return v.length === 4 && sortedIdx(v, E) ? era4Round(id, N) : null;
+    case 'gap': return v.length === 2 && sortedIdx(v, E) && gapOK(N[0], N[1]) ? gapRound(id, N[0], N[1]) : null;
+    case 'year': return v.length === 1 && int(a) && +a < E ? yearRound(id, +a) : null;
+    case 'sun': return v.length === 2 && int(a) && int(b) ? sunRound(id, +a, +b) : null;
+    case 'sun4': return v.length === 5 && int(a) && +a < 3 && sortedIdx(v.slice(1), n) ? sun4Round(id, +a, N.slice(1)) : null;
+    case 'dayl': return v.length === 2 && int(a) && int(b) ? daylRound(id, +a, +b) : null;
+    case 'solar': return v.length === 2 && sortedIdx(v, n) && solarOK(CITIES[N[0]], CITIES[N[1]]) ? solarRound(id, N[0], N[1]) : null;
+    case 'pl': return v.length === 3 && int(a) && PROPS[+a] && sortedIdx(v.slice(1), 8) && plOK(+a, N[1], N[2]) ? plRound(id, +a, N[1], N[2]) : null;
+    case 'pl4': return v.length === 5 && int(a) && sortedIdx(v.slice(1), 8) ? pl4Round(id, +a, N.slice(1)) : null;
+    case 'plx': return v.length === 2 && int(b) ? plxRound(id, a, +b) : null;
+    case 'mohs': return v.length === 2 && sortedIdx(v, 10) ? mohsRound(id, N[0], N[1]) : null;
+    case 'mohs4': return v.length === 4 && sortedIdx(v, 10) ? mohs4Round(id, N) : null;
+    case 'quake': return v.length === 3 && int(a) && int(b) ? quakeRound(id, +a, +b, c) : null;
+    case 'codon': return v.length === 1 && int(a) && +a < 64 ? codonRound(id, +a) : null;
+    case 'aa': return v.length === 1 && int(a) && +a < AAK.length ? aaRound(id, +a) : null;
+    case 'dna': return v.length === 1 && int(a) && +a < 4096 && dnaOK(+a) ? dnaRound(id, +a) : null;
+    case 'charg': return v.length === 1 && int(a) && +a >= 10 && +a <= 40 ? chargRound(id, +a) : null;
+    case 'abo': return v.length === 3 && v.every(int) && N[0] <= N[1] && N[1] < 6 && N[2] < 4 ? aboRound(id, N[0], N[1], N[2]) : null;
+    case 'don': case 'rec': return v.length === 2 && v.every(int) && N[0] < 8 && N[1] < 8 ? donRound(id, N[0], N[1], kind === 'rec') : null;
+    case 'punn': return v.length === 3 && v.every(int) && N[0] <= N[1] && N[1] < 3 && N[2] < 3 ? punnRound(id, N[0], N[1], N[2]) : null;
+    case 'vent': return v.length === 1 && int(a) && VENT[+a] ? ventRound(id, +a) : null;
+    case 'card': return v.length === 1 && int(a) && CARD[+a] ? cardRound(id, +a) : null;
+    case 'mag': return v.length === 1 && int(a) && MAG[+a] ? magRound(id, +a) : null;
+    case 'grow': return v.length === 1 && int(a) && GROW[+a] ? growRound(id, +a) : null;
+    case 'hw': return v.length === 1 && int(a) && HW[+a] ? hwRound(id, +a) : null;
+    case 'key': return v.length === 2 && v.every(int) && N[0] < 15 && N[1] < 3 ? keyRound(id, N[0], N[1]) : null;
+    case 'deg': case 'degm': return v.length === 2 && v.every(int) && N[0] < 15 && N[1] >= 2 && N[1] <= 7 ? degRound(id, N[0], N[1], kind === 'degm') : null;
+    case 'iv': return v.length === 2 && v.every(int) ? ivRound(id, N[0], N[1]) : null;
+    case 'semi': return v.length === 2 && v.every(int) && N[0] < 7 && N[1] < 7 && N[0] !== N[1] ? semiRound(id, N[0], N[1]) : null;
+    case 'triad': return v.length === 2 && v.every(int) && triadOK(N[0]) && N[1] < 4 ? triadRound(id, N[0], N[1]) : null;
+    case 'beat': return v.length === 3 && v.every(int) && N.every(x => x < 8) && N[0] <= N[1] && N[1] <= N[2] ? beatRound(id, N) : null;
+    case 'bar': return v.length === 2 && v.every(int) && TSIG[N[0]] && NVAL[N[1]] && Number.isInteger(barCount(N[0], N[1])) && barCount(N[0], N[1]) >= 1 ? barRound(id, N[0], N[1]) : null;
+    case 'metre': return v.length === 3 && v.every(int) && FEET[N[0]] && METERS[N[1]] && LINES[N[2]] ? metreRound(id, N[0], N[1], N[2]) : null;
+    case 'foot': return v.length === 2 && v.every(int) && FEET[N[0]] && N[1] < 2 ? footRound(id, N[0], N[1] === 1) : null;
+    case 'hex': return v.length === 2 && v.every(int) && SETS[N[0]] && PERM[N[1]] ? hexRound(id, N[0], N[1]) : null;
+    case 'mixl': return v.length === 2 && v.every(int) && N[1] < 2 ? mixRound(id, N[0], N[1] === 1) : null;
+    case 'paper': return v.length === 2 && sortedIdx(v, 9) ? paperRound(id, N[0], N[1]) : null;
+    case 'exp': return v.length === 2 && int(b) ? expRound(id, a, +b) : null;
+  }
+  return null;
+}
+// one question of a family that has not been asked on this device; rnd(k) gives a whole number below k
+export function moreNext(fam, asked, rnd) {
+  if (!FAMILY[fam]) return null;
+  if (fam === 'era4' || fam === 'sun4') {
+    for (let t = 0; t < 120; t++) { const pool = fam === 'era4' ? EV.length : CITIES.length, s = new Set(); while (s.size < 4 && pool >= 4) s.add(rnd(pool)); const id = fam === 'era4' ? `q:era4:${[...s].sort((x, y) => x - y).join(':')}` : `q:sun4:${rnd(3)}:${[...s].sort((x, y) => x - y).join(':')}`; if (pool >= 4 && !asked.has(id) && moreRound(id)) return { id, sig: id }; }
+    return null;
+  }
+  const list = moreList(fam); if (!list || !list.length) return null;
+  for (let t = 0; t < 40; t++) { const id = list[rnd(list.length)]; if (!asked.has(id)) return { id, sig: id }; }
+  for (const id of list) if (!asked.has(id)) return { id, sig: id };
+  return null;
+}
+export const MODEFAM = Object.keys(FAMILY).reduce((o, f) => { (o[FAMILY[f]] ||= []).push(f); return o; }, {});
+// how many distinct questions a game has, leaving out the two families that are too large to list
+export const moreCount = mode => (MODEFAM[mode] || []).reduce((s, f) => s + (LISTS[f] ? moreList(f).length : 0), 0);

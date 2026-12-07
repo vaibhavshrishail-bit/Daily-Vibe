@@ -119,7 +119,7 @@ ok(Array.isArray(EXP.bottles.listen('A')) && EXP.bottles.listen('A').length === 
    different method; every map question is recomputed on the WGS84 ellipsoid with GeographicLib (the game uses a sphere);
    every city is matched to the GeoNames gazetteer; every country area is re-measured from its mapped outline. */
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/quick.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(ROOT, 'test/.quick.cjs'), logLevel: 'error' });
-require(path.join(ROOT, 'dist/cities.js'));
+require(path.join(ROOT, 'dist/cities.js')); require(path.join(ROOT, 'dist/words.js'));
 const Q = require('./.quick.cjs');
 const num = t => +String(t).replace(/−/g, '-').replace(/[^\d.\-:]/g, '');
 const CHECK = {

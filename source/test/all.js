@@ -20,7 +20,7 @@ async function run(mode, r, fn, sv) {
     const stamp = (await page.locator('.stamp').innerText()).replace(/\n/g, ' ');
     T.ok(await page.locator('.src').count() === 1, 'sources block ' + r.id);
     T.ok(await page.locator('.deep').count() === 1 && (await page.locator('.deep p').innerText()).length > 120, 'longer story shown ' + r.id);
-    T.ok(await page.locator('#dock .btn').innerText() === 'Next clue', 'next button ' + r.id);
+    T.ok(await page.locator('#dock .btn').innerText() === 'Next question', 'next button ' + r.id);
     await T.shot(`r-${r.id}-1`);
     log.push(`${r.id.padEnd(20)} ${stamp}`);
     return { T, stamp, score: parseInt(stamp) };

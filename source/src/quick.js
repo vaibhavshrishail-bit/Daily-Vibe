@@ -2,6 +2,7 @@
 // city positions come from Natural Earth's populated-places table (built into cities.js by build/site.js),
 // and every other number is calculated from the inputs shown on screen.
 import { fmt, rng } from './core.js';
+import { moreRound, moreNext, moreCount, FAMILY as MOREFAM, MODEFAM } from './quick2.js';
 
 const CITIES = window.OXBOW_CITIES || []; // [name, country, lon, lat, 1 if the name needs its country to be unambiguous]
 const pick = (r, a) => a[Math.floor(r() * a.length)];
@@ -300,7 +301,7 @@ export function quickRound(id) {
   if (kind === 'cap' || kind === 'capof') return v.length === 1 && /^\d+$/.test(a) ? capRound(id, +a, kind === 'capof') : null;
   if (kind === 'bd') return v.length === 2 && /^\d+$/.test(a) && /^\d+$/.test(b) ? bdRound(id, +a, +b) : null;
   if (kind === 'math' && v.length === 2 && MATH[a] && /^\d+$/.test(b)) return { id, mode: 'est', engine: 'est', quick: true, sources: [], ...MATH[a](rng(+b)) };
-  return null;
+  return moreRound(id); // the families for the other six games live in quick2.js
 }
 // what makes two questions "the same": the id for map and knowledge questions, the wording and numbers for arithmetic
 export function quickSig(id) { if (!id.startsWith('q:math:')) return id; const r = quickRound(id); return 'm' + hash(r.prompt + JSON.stringify(r.given)); }
@@ -341,6 +342,7 @@ function candidate(family, lv, rnd, recentMath = []) {
 // It looks at the asked-for level first and then at the harder ones, so a small family is used up before it is skipped.
 export function nextQuick(family, asked, recentMath = [], level = 2) {
   const rnd = k => Math.floor(Math.random() * k);
+  if (MOREFAM[family]) return moreNext(family, asked, rnd);
   for (let lv = Math.max(0, Math.min(2, level)); lv <= 2; lv++) for (let t = 0; t < 80; t++) {
     const id = candidate(family, lv, rnd, recentMath); if (!id || !quickRound(id)) continue;
     const sig = quickSig(id); if (!asked.has(sig)) return { id, sig };
@@ -363,3 +365,18 @@ export function fillFinal(id) {
   const known = CAPS.filter(c => (KNOWN.get(c[1]) || 4) <= 3), pool = known.length >= 20 ? known : CAPS, C = pool[Math.floor(rng(+m[1] * 15485863 + 5)() * pool.length)];
   return { id, category: 'World capitals', clue: `This city is the capital of ${withThe(C[0])}.`, answer: C[1], accept: [C[1], ...(C[3] ? [C[3]] : [])], explain: `${C[1]} is the capital of ${withThe(C[0])}. Both datasets behind this game list it, and neither lists a second capital.`, sources: NATSRC, fill: true };
 }
+
+/* One game at a time. Each game has its own families of computed questions; a single game works through them in turn, so the
+   kinds of question keep changing, and a family that runs dry is passed over. */
+export const GAMEFAM = { geo: ['pin', 'ns', 'shape', 'near', 'km', 'cap', 'area', 'bd'], est: ['math'], ...MODEFAM };
+export function nextFor(mode, asked, turn = 0, recentMath = [], level = 1) {
+  const fams = GAMEFAM[mode] || [];
+  for (let k = 0; k < fams.length; k++) {
+    const f = fams[(turn + k) % fams.length];
+    if (f !== 'math') { const got = nextQuick(f, asked, recentMath, level); if (got) return got; continue; }
+    for (let t = 0; t < 60; t++) { const got = nextQuick('math', asked, recentMath, level); if (got && quickRound(got.id).mode === mode) return got; } // Close Enough keeps to plain arithmetic
+  }
+  return null;
+}
+// how many computed questions a game can draw on (a floor: the families too large to list are left out)
+export const gameCount = mode => mode === 'geo' ? (QUICK.count ? QUICK.count.total : 0) : mode === 'est' ? Infinity : moreCount(mode);

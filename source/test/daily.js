@@ -76,16 +76,17 @@ const { open } = require('./lib');
   await page.locator('#dock .btn, #view .btn').filter({ hasText: 'Copy as text' }).click(); await page.waitForTimeout(300); ok(await page.locator('.toast').count() === 1, 'copy gives feedback: ' + (await page.locator('.toast').innerText().catch(() => '')));
   // ---- map room and free play
   await page.locator('#home').click(); await page.waitForTimeout(300); ok(/Games/.test(await T.text()) && /Finished with 0 points/.test(await T.text()) && /Your record/.test(await T.text()) && /1 daily run/.test((await page.locator('.tiles').innerText()).replace(/\s+/g, ' ')), 'map room shows the finished daily and the record'); await T.shot('d19-home');
-  ok((await page.locator('.mode em').allInnerTexts()).every(t => t === 'opens soon'), 'on day 1 no single game is open yet: nothing has been in a past daily');
-  await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); ok(/Nothing to replay here yet/.test(await T.text()) && !(await T.state()).free, 'a single game with nothing past explains why and deals nothing');
-  await T.dock(1);
+  ok((await page.locator('.mode em').allInnerTexts()).every(t => /questions$|^Fresh numbers/.test(t)), 'every single game says how many questions it has');
+  await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); const f1 = (await T.state()).free; ok(f1 && f1.id.startsWith('q:') && /Geography, question 1/.test(await T.text()), 'on day 1 a single game deals a computed question, never a round from the daily: ' + (f1 && f1.id));
+  await page.locator('#menu').click(); await page.waitForTimeout(300);
   // next day: a new run, nothing lost for the gap
   await page.clock.setFixedTime(new Date(2026, 11, 8, 9, 0, 0)); await T.reload(); ok(/Daily № 4/.test(await T.text()) && /Today’s run/.test(await T.text()) && /Start the clock/.test(await page.locator('#dock').innerText()), 'three days later opens Daily № 4 with no penalty, waiting at its start screen');
   await T.dock(); ok(/Daily № 4, round 1 of 5/.test(await T.text()), 'and starts on round 1');
   // single games on day 4: only rounds from days 1 to 3
-  await page.locator('#menu').click(); await page.waitForTimeout(300); const labels = await page.locator('.mode em').allInnerTexts(); ok(/^\d+ (new|open)$/.test(labels[0]) && labels.filter(t => t === 'opens soon').length >= 3, 'on day 4 the games that were in days 1 to 3 are open: ' + labels.join(' | '));
-  await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); const fid = (await T.state()).free.id;
-  ok(/Single game, \d of 6 open/.test(await T.text()) && ['nile-fan', 'wakhan', 'africa-equator', 'nyc-delhi', 'dover', 'thames'].includes(fid), 'a single game deals a round from a past daily: ' + fid);
-  await T.reload(); ok((await T.state()).free.id === fid && /Single game/.test(await T.text()), 'refresh keeps the same single-game round');
+  await page.locator('#menu').click(); await page.waitForTimeout(300); const labels = await page.locator('.mode em').allInnerTexts(); ok(labels.length === 8 && labels.every(t => /questions$|^Fresh numbers/.test(t)), 'the game tiles: ' + labels.join(' | '));
+  await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); ok((await T.state()).free.id === f1.id && /Geography, question 1/.test(await T.text()), 'a single game picks up the question that was left open');
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('dailyvibe.v1')); s.free = null; localStorage.setItem('dailyvibe.v1', JSON.stringify(s)); }); await T.reload(); const fid = (await T.state()).free.id;
+  ok(/Geography, question 2/.test(await T.text()) && ['nile-fan', 'wakhan', 'africa-equator', 'nyc-delhi', 'dover', 'thames'].includes(fid), 'a single game first offers the written rounds from past dailies: ' + fid);
+  await T.reload(); ok((await T.state()).free.id === fid && /Geography, question 2/.test(await T.text()), 'refresh keeps the same single-game round');
   const f = await T.done(); console.log(f ? `${f} FAILED` : 'DAILY RUN: ALL CHECKS PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

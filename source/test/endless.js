@@ -43,8 +43,8 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
       await setRange(5000); if (first) await T.shot('e-km-0'); await T.dock(); if (/Second look/.test(await T.text())) await T.dock(0);
       T.ok(/degree of arc is about 111 km/.test(await T.text()), 'distance reveal explains the mental route'); if (first) await T.shot('e-km-1');
     } else {
-      const kind = await page.evaluate(() => document.querySelector('.entry input') ? 'number' : 'slider');
-      if (kind === 'number') await page.locator('.entry input').fill('100'); else { const mid = await page.$eval('input[type=range]', e => (+e.min + +e.max) / 2); await setRange(mid * 0.9); }
+      const kind = await page.evaluate(() => document.querySelector('.opt') ? 'choice' : document.querySelector('.entry input') ? 'number' : 'slider');
+      if (kind === 'choice') await page.locator('.opt').first().click(); else if (kind === 'number') await page.locator('.entry input').fill('100'); else { const mid = await page.$eval('input[type=range]', e => (+e.min + +e.max) / 2); await setRange(mid * 0.9); }
       if (first) await T.shot('e-math-0'); await T.dock(); if (/Second look/.test(await T.text())) await T.dock(0); if (first) await T.shot('e-math-1');
     }
     await page.waitForTimeout(300);
@@ -57,7 +57,8 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
   const st = await T.state();
   T.ok(new Set(ids).size === ids.length && new Set(st.asked).size === st.asked.length && st.asked.length === 25, 'no question repeats, and each is on the record (' + st.asked.length + ')');
   const got = k => k.reduce((a, x) => a + (fam[x] || 0), 0);
-  T.ok(got(['pin']) === 2 && got(['ns', 'n4']) === 2 && got(['near', 'c4']) === 2 && got(['area', 'a4']) === 2 && got(['km']) === 2 && got(['shape']) === 2 && got(['cap', 'capof']) === 2 && got(['bd']) === 2 && got(['math']) === 8, 'every family comes round in turn: ' + JSON.stringify(fam));
+  const old = ['pin', 'ns', 'n4', 'near', 'c4', 'area', 'a4', 'km', 'shape', 'cap', 'capof', 'bd', 'math'], rest = Object.keys(fam).filter(k => !old.includes(k));
+  T.ok(got(['pin']) === 1 && got(['ns', 'n4']) === 1 && got(['near', 'c4']) === 1 && got(['area', 'a4']) === 1 && got(['km']) === 1 && got(['shape']) === 1 && got(['cap', 'capof']) === 1 && got(['bd']) === 1 && got(['math']) === 4 && got(rest) === 12 && rest.length >= 8, 'all eight games take turns: ' + JSON.stringify(fam));
   T.ok(Object.values(st.seen).flat().length === 0, 'no written round is used, so none is spent for the daily or the single games');
   T.ok(st.run.pts >= 0 && st.run.n === 24 && st.best.streak >= st.run.streak, 'run totals saved');
   T.ok(!st.daily['2026-12-05'] || !st.daily['2026-12-05'].results.length, 'the daily run is untouched');
@@ -68,7 +69,7 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
   console.log(ids.map((id, i) => `${String(i + 1).padStart(2)} ${id}`).join('\n'));
   // difficulty follows the streak: the same slot in the rota gives two easy options at streak 0 and four options from streak 5
   for (const [streak, kind, n] of [[0, 'ns', 2], [6, 'n4', 4], [20, 'n4', 4]]) {
-    const T2 = await open({ state: { ...seed, view: 'run', run: { n: 10, d: 2, pts: 500, streak, q: 2, recent: [], cur: null }, best: { streak } }, wait: 500 });
+    const T2 = await open({ state: { ...seed, view: 'run', run: { n: 10, d: 3, pts: 500, streak, q: 3, recent: [], cur: null }, best: { streak } }, wait: 500 });
     const id = (await T2.state()).run.cur.id; T2.ok(id.split(':')[1] === kind && await T2.page.locator('.opt').count() === n, `at a streak of ${streak} the latitude question has ${n} options (${id})`);
     if (streak === 6) await T2.shot('e-level1'); T.fails += await T2.done(); }
   const f = await T.done(); console.log(f ? `${f} FAILED` : 'ENDLESS RUN: ALL CHECKS PASSED'); process.exit(f ? 1 : 0);

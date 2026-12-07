@@ -16,8 +16,15 @@ A mobile-first educational arcade. Open it on a phone:
   distances, which is closer, country sizes, outlines, capitals, borders and 21 kinds of calculation. It starts
   on well-known cities with wide margins and two options, and tightens after 5 and 15 solid rounds in a row.
   Each device keeps a record of what it has been asked and is never asked the same question twice.
-- **Single games.** Eight games playable on their own. They deal only rounds that have already been in a daily.
-- **Leaderboard.** A daily board and an endless-streak board, shareable as a picture or four lines of text.
+- **Single games.** Eight games playable on their own. Each first offers written rounds that have already run in
+  a daily, then its own computed questions, all outside the daily: Geography 3.9 million, Sky and Stone 28,538,
+  Body of Evidence 4,621, Time Detective 4,531, Language Detective 3,023, Art of the Matter 752, Call the
+  Experiment 479, and Close Enough with fresh numbers every time. The endless run rotates through all eight.
+- **Leaderboard.** A daily board and an endless-streak board. A shared daily result is one link that previews as a
+  card with the score on it (`s/<score>/`, drawn by `source/build/scorecards.js`); a picture and a text version
+  are also offered.
+- **Staying current.** The stylesheet travels inside the script, the page and script must carry the same build
+  stamp, and the game checks `version.json` whenever it returns to the front.
   **Friends boards** show the same scores for one group, joined through an invite link.
 - **Your record and past dailies.** Streaks, averages by game and a four-week calendar. A missed day can be
   played once for practice, off the leaderboard and off the streak.
@@ -49,6 +56,13 @@ on screen, and `source/test/unit.js` checks all of them before a release:
   GeographicLib (the game uses a sphere; the worst gap is 0.55%, against a 10% full-marks band). All 3.9 million
   which-is-closer answers are confirmed under both models, and 180,000 four-option draws are re-derived.
   Each calculation type is recomputed from the text the player sees, by a different method.
+- **The six newer games follow the same rule** (`source/src/quick2.js`, checked by `source/test/unit2.js`).
+  Country, day and month names are kept only where two datasets agree (mledoze/countries or date-fns against
+  Unicode CLDR). History uses a table of 70 dated events, each year read on the cited page, and compares two
+  events only when 15 or more years apart. Sky questions are computed from city latitudes and longitudes, Earth's
+  tilt and the NASA planetary fact sheet. Life, music, color and experiment questions apply one stated rule
+  (the genetic code, ABO inheritance, the red-cell chart, key signatures, Ohm's law and so on) to numbers shown
+  on screen. Every listed question, about 42,000, is built and recomputed by a second route in the tests.
 - **Pin rounds say what is scored.** Each states its target and full-marks radius beside the map. The full-marks
   zone is never smaller than a fingertip on a phone. A pin on the right river but the wrong spot earns 60%.
   Small islands near any pin target are added to the globe, and the build stops if a target could not be seen.

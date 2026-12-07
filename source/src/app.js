@@ -2,7 +2,7 @@ import { geoDistance, geoContains } from 'd3-geo';
 import { $, $$, el, esc, clamp, KM, fmt, store, BANK, ROUND, MODES, dayKey, dayNo, dayLabel, dailyPlan, findFinal, HINT_COST, cap, pinPct, linePct, estPct, score, band, parseNumber, matches, offText, kmToLine, speedTier, SPEED, SPEED_FROM, readSecs, pastRounds } from './core.js';
 import { Globe } from './globe.js';
 import { EXP } from './exp.js';
-import { quickRound, nextQuick, QUICK, fillRound, fillFinal, levelFor } from './quick.js';
+import { quickRound, nextQuick, QUICK, fillRound, fillFinal, levelFor, nextFor, gameCount } from './quick.js';
 import { SITE, OFFLINE, boardOn, fetchBoard, postScore, newDevice, createGroup, joinGroup, fetchGroup, nameOK } from './board.js';
 
 const FMT = fmt; // the estimation screens shadow fmt so that years print without a thousands comma
@@ -225,6 +225,7 @@ function startCentre(r) { const lon = r.answer.lon; return [lon > -30 && lon < 1
 function langUI(r, ctx) {
   const sv = ctx.sv; sv.h ??= 0;
   const figHTML = () => r.figure ? el(`<div class="fig">${r.figure}</div>`) : null;
+  const givenHTML = () => r.given ? el(`<dl class="given">${r.given.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`) : null;
   const evHTML = () => r.ev ? el(`<div class="ev${r.ev.length === 1 ? ' one' : ''}">${r.ev.map(e => `<div><span class="n">${esc(e.n)}</span>${e.tr ? `<span class="tr">${esc(e.tr)}</span>` : ''}${e.en ? `<span class="en">${esc(e.en)}</span>` : ''}</div>`).join('')}</div>`) : null;
   const signHTML = showTr => r.sign ? el(`<figure style="margin:0;display:flex;flex-direction:column;gap:6px"><div class="sign">${r.sign.lines.map(l => `<span class="n${l.rtl ? ' rtl' : ''}">${esc(l.n)}</span>`).join('')}</div><figcaption class="fine">${esc(r.sign.cap)}${showTr && r.sign.lines.some(l => l.tr) ? '. Reads: ' + esc([...new Set(r.sign.lines.map(l => l.tr).filter(Boolean))].join(' / ')) : ''}</figcaption></figure>`) : null;
   function commit() { const ok = sv.g === r.correct; sv.r = { id: r.id, mode: r.mode, score: ok ? cap(sv.h) : 0, max: 100, hints: sv.h, detail: ok ? 'right' : 'missed', pct: ok ? 1 : 0 }; ctx.commit(sv.r); chime(sv.r.pct); draw(); }
@@ -232,14 +233,14 @@ function langUI(r, ctx) {
     const parts = [metaRow(ctx.left, MODES[r.mode].name)];
     if (!sv.r) {
       const lock = button('Lock in answer', commit); lock.disabled = sv.g == null;
-      parts.push(signHTML(false), figHTML(), evHTML(), el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), choiceList(r.choices, sv, () => { lock.disabled = false; ctx.save(); }), hintsBlock(r, sv, ctx, draw));
+      parts.push(signHTML(false), figHTML(), evHTML(), givenHTML(), el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), choiceList(r.choices, sv, () => { lock.disabled = false; ctx.save(); }), hintsBlock(r, sv, ctx, draw));
       mount(parts); dock(lock); return;
     }
     const c = r.choices[r.correct], name = c.n ? c.n + (c.tr ? ` (${c.tr})` : '') : c.t;
     parts.push(stamp(sv.r.score, cap(sv.r.hints), sv.r.hints ? `${sv.r.hints} hint${sv.r.hints > 1 ? 's' : ''}` : ''), el(`<h1 class="verdict">${sv.r.pct ? 'Correct: ' : 'It was: '}<span style="font-family:var(--scripts)">${esc(name)}</span></h1>`));
-    parts.push(signHTML(true), figHTML(), choiceList(r.choices, sv, null, { done: sv.g, correct: r.correct }));
+    parts.push(signHTML(true), figHTML(), givenHTML(), choiceList(r.choices, sv, null, { done: sv.g, correct: r.correct }));
     if (r.parts) parts.push(el(`<div class="card"><h3>${esc(r.partsTitle || 'Piece by piece')}</h3><div class="parts">${r.parts.map(p => `<span class="n">${esc(p.n)}</span> <span class="tr">${esc(p.tr || '')}</span> <span class="en">${esc(p.en || '')}</span>`).join('')}</div></div>`));
-    parts.push(P('explain', esc(r.explain)), ...deepBlock(r), sourcesBlock(r));
+    parts.push(P('explain', esc(r.explain)), ...(r.assumptions ? [P('fine', `<b>Assumes:</b> ${esc(r.assumptions)}`)] : []), ...deepBlock(r), sourcesBlock(r));
     mount(parts); dock(button(ctx.nextLabel, ctx.next));
   }
   draw();
@@ -250,13 +251,13 @@ function estUI(r, ctx) {
   const fmt = (v, d) => r.year ? String(Math.round(v)) : FMT(v, d);
   const sv = ctx.sv; sv.st ??= 0;
   const ans = r.answer(), inp = r.input, dg = r.digits ?? 0;
-  const minus = t => String(t).replace('-', '−'), unit = t => r.unit === '%' ? t + '%' : r.unit ? `${t} ${r.unit}` : t;
+  const minus = t => String(t).replace('-', '−'), unit = t => r.unit === '%' || r.unit === '°' ? t + r.unit : r.unit ? `${t} ${r.unit}` : t;
   const show = v => inp.type === 'range' ? inp.buckets[v].label : unit(minus(fmt(v, Number.isInteger(v) ? 0 : 1)));
   function finish() {
     const p1 = estPct(r, sv.g1), revised = sv.g2 != null && sv.g2 !== sv.g1, p2 = revised ? 0.8 * estPct(r, sv.g2) : 0, pct = Math.max(p1, p2), used = revised && p2 > p1 ? sv.g2 : sv.g1;
     let detail;
     if (inp.type === 'range') { const bi = inp.buckets.findIndex(b => ans >= b.lo && ans < b.hi), d = Math.abs(used - bi); detail = d === 0 ? 'right range' : d === 1 ? 'one range off' : 'well off'; }
-    else if (r.tol.abs) { const e = Math.abs(used - ans); detail = e < 0.5 ? 'dead on' : `${fmt(e, e < 10 ? 1 : 0)} ${r.unit === '%' ? 'points' : r.unit} off`; }
+    else if (r.tol.abs) { const e = Math.abs(used - ans); detail = e < 0.5 ? 'dead on' : r.unit === '°' ? `${fmt(e, e < 10 ? 1 : 0)}° off` : `${fmt(e, e < 10 ? 1 : 0)} ${r.unit === '%' ? 'points' : r.unit} off`; }
     else { const e = Math.abs(used - ans) / Math.abs(ans) * 100; detail = e < 0.5 ? 'dead on' : `${e < 10 ? e.toFixed(1) : Math.round(e)}% off`; }
     sv.st = 2; sv.r = { id: r.id, mode: r.mode, score: score(pct), max: 100, hints: 0, detail: detail + (revised ? ', revised' : ''), pct };
     ctx.commit(sv.r); chime(pct); draw();
@@ -397,11 +398,11 @@ function pinUI(r, ctx) {
    None of the written rounds is dealt, so the run never overlaps the daily. Each device keeps a record of what it has been asked,
    and nothing on that record is asked again. Nothing is lost by stopping: the run waits where you left it. */
 const SOLID = 60; // a round at or above this keeps the streak going
-const ROTA = ['pin', 'math', 'ns', 'shape', 'math', 'near', 'km', 'cap', 'math', 'area', 'bd', 'math']; // the order question types come round in
+const ROTA = ['pin', 'math', 'm:lang', 'ns', 'm:hist', 'shape', 'm:sky', 'math', 'm:exp', 'near', 'm:life', 'km', 'm:arts', 'cap', 'math', 'm:lang', 'area', 'm:hist', 'bd', 'm:sky', 'math', 'm:life', 'm:arts', 'm:exp']; // the order question types come round in: all eight games take turns
 const ASKED = new Set(S.asked);
 function runDeal() {
   const R = S.run; let got = null;
-  for (let k = 0; k < ROTA.length && !got; k++) got = nextQuick(ROTA[(R.d + k) % ROTA.length], ASKED, R.recent || [], levelFor(R.streak || 0)); // harder as the streak grows
+  for (let k = 0; k < ROTA.length && !got; k++) { const f = ROTA[(R.d + k) % ROTA.length], lv = levelFor(R.streak || 0); got = f.startsWith('m:') ? nextFor(f.slice(2), ASKED, R.d, R.recent || [], lv) : nextQuick(f, ASKED, R.recent || [], lv); } // harder as the streak grows
   if (!got) { const id = `q:math:${QUICK.templates[R.d % QUICK.templates.length]}:${1 + Math.floor(Math.random() * 1e9)}`; got = { id, sig: id }; } // every family spent: unreachable in practice
   ASKED.add(got.sig); S.asked.push(got.sig);
   if (got.id.startsWith('q:math:')) R.recent = [...(R.recent || []).filter(x => !x.includes(':')), got.id.split(':')[2]].slice(-5); // spread the arithmetic types out
@@ -424,7 +425,7 @@ function runUI() {
 const bankSize = () => QUICK.count ? `More than ${fmt(Math.floor(QUICK.count.total / 1e5) * 1e5)}` : 'Thousands of';
 function runCard() {
   const R = S.run, going = R && R.n > 0;
-  const card = el(`<div class="today run"><p class="n">Endless run</p><p>${going ? `${fmt(R.n)} round${R.n === 1 ? '' : 's'} so far, averaging ${fmt(R.pts / R.n)} points. Streak ${R.streak}, best ${S.best.streak}.` : `${bankSize()} computed questions: maps, distances and mental math. None repeats, and none comes from the daily.`}</p></div>`);
+  const card = el(`<div class="today run"><p class="n">Endless run</p><p>${going ? `${fmt(R.n)} round${R.n === 1 ? '' : 's'} so far, averaging ${fmt(R.pts / R.n)} points. Streak ${R.streak}, best ${S.best.streak}.` : `${bankSize()} computed questions across all eight games. None repeats, and none comes from the daily.`}</p></div>`);
   card.append(button(going ? 'Keep going' : 'Start the endless run', () => go('run')));
   return card;
 }
@@ -750,16 +751,18 @@ function dailyUI(D = daily()) {
 // The single games deal only written rounds that have already appeared in a daily, so nobody meets a daily round early.
 const openIds = mode => { const past = new Set(pastRounds(dayNo())); return BANK[mode].filter(r => past.has(r.id)).map(r => r.id); };
 function freeUI(mode) {
+  // A single game first offers any written rounds of its kind that have already run in a daily, then its own computed questions.
   const pool = openIds(mode), D = S.daily[today()], held = D && !D.done ? D.rounds : [];
-  if (!S.free || S.free.mode !== mode || !ROUND[S.free.id]) {
-    if (!pool.length) { mount([tabs('home'), el(`<h1 class="h1">${esc(MODES[mode].name)}</h1>`), P('explain', 'Nothing to replay here yet. A round opens in the single games the day after it appears in a daily run, so no one sees a daily round early.'), P('sub', 'The endless run has no such wait.')]); dock(button('Start the endless run', () => go('run')), button('Back', () => go('home'), 'ghost nb')); return; }
-    let left = pool.filter(id => !S.seen[mode].includes(id) && !held.includes(id));
-    if (!left.length) { S.seen[mode] = S.seen[mode].filter(id => !pool.includes(id)); left = pool.filter(id => !held.includes(id)); if (!left.length) left = pool; }
-    const id = left[Math.floor(Math.random() * left.length)];
-    S.free = { mode, id, sv: {} }; S.seen[mode].push(id); save();
+  S.fn ??= {}; S.fn[mode] ??= 0;
+  if (!S.free || S.free.mode !== mode || !getRound(S.free.id)) {
+    const left = pool.filter(id => !S.seen[mode].includes(id) && !held.includes(id)); let id = null;
+    if (left.length) { id = left[Math.floor(Math.random() * left.length)]; S.seen[mode].push(id); }
+    else { const got = nextFor(mode, ASKED, S.fn[mode], S.fr || [], 1); if (got) { id = got.id; ASKED.add(got.sig); S.asked.push(got.sig); if (id.startsWith('q:math:')) S.fr = [...(S.fr || []), id.split(':')[2]].slice(-6); } } // arithmetic kinds are spread out
+    if (!id) { mount([tabs('home'), el(`<h1 class="h1">${esc(MODES[mode].name)}</h1>`), P('explain', 'You have answered every question this game has. More arrive with each daily run.')]); dock(button('Back to the games', () => go('home'))); return; }
+    S.fn[mode]++; S.free = { mode, id, sv: {}, no: S.fn[mode] }; save();
   }
-  const r = ROUND[S.free.id], seen = pool.filter(id => S.seen[mode].includes(id)).length;
-  play(r, { sv: S.free.sv, left: `Single game, ${Math.max(1, Math.min(seen, pool.length))} of ${pool.length} open`, save, nextLabel: 'Next clue', commit: () => save(), next: () => { S.free = null; save(); render(); } });
+  const r = getRound(S.free.id);
+  play(r, { sv: S.free.sv, left: `${MODES[mode].short}, question ${fmt(S.free.no || S.fn[mode])}`, save, nextLabel: 'Next question', commit: () => save(), next: () => { S.free = null; save(); render(); } });
 }
 
 /* ---------------------------------------------------------------- final clue with a wager */
@@ -799,6 +802,7 @@ function shareText(D, place) {
   return [`Daily Vibe № ${D.n}: ${fmt(D.total)} pts`, `${D.results.map(r => SQ[band(r.score)]).join(' ')} ${D.fin.ok ? '◆' : '◇'}`, ...(bits.length ? [bits.join(', ')] : []), ...(SITE ? [SITE] : [])].join('\n');
 }
 const rankText = p => `${ord(p.rank)} of ${fmt(p.total)} on today’s board${p.ahead != null ? `, ahead of ${p.ahead}% of players` : ''}.`;
+const depth = m => { const c = gameCount(m); return c === Infinity ? 'Fresh numbers every time' : c >= 1e6 ? `${(Math.floor(c / 1e5) / 10).toFixed(1)} million questions` : `${fmt(c)} questions`; };
 function modeList() {
   const icons = { geo: '<path d="M17 4c-5 0-9 4-9 9 0 7 9 17 9 17s9-10 9-17c0-5-4-9-9-9z"/><circle cx="17" cy="13" r="3"/>', lang: '<path d="M5 7h24v16H17l-6 6v-6H5z"/><path d="M11 13h12M11 18h7"/>', est: '<path d="M5 13c4-5 8 4 12 0s8-5 12 0M5 22c4-5 8 4 12 0s8-5 12 0"/>', exp: '<path d="M13 4h8M14.5 4v9L6 27c-1 2 0 3 2 3h18c2 0 3-1 2-3l-8.5-14V4"/><path d="M10 21h14"/>' };
   Object.assign(icons, { hist: '<circle cx="17" cy="17" r="11"/><path d="M17 10v7l5 3"/>', sky: '<circle cx="15" cy="18" r="8"/><path d="M4 24c8 2 20-6 26-14"/><circle cx="27" cy="8" r="2"/>', life: '<path d="M17 29s-11-7-11-15a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 8-11 15-11 15z"/><path d="M8 17h5l2-4 3 8 2-4h6"/>', arts: '<path d="M12 25V8l14-3v17"/><circle cx="9" cy="25" r="3.5"/><circle cx="23" cy="22" r="3.5"/>' });
@@ -806,7 +810,7 @@ function modeList() {
   const box = el('<div class="modes"></div>');
   Object.keys(MODES).forEach(m => {
     const open = openIds(m), n = open.length, left = open.filter(id => !S.seen[m].includes(id) && !held.includes(id)).length;
-    const b = el(`<button type="button" class="mode"><svg viewBox="0 0 34 34" aria-hidden="true">${icons[m]}</svg><div><b>${MODES[m].name}</b> <span>${MODES[m].blurb}</span></div><em>${n ? (left ? `${left} new` : `${n} open`) : 'opens soon'}</em></button>`);
+    const b = el(`<button type="button" class="mode"><svg viewBox="0 0 34 34" aria-hidden="true">${icons[m]}</svg><div><b>${MODES[m].name}</b> <span>${MODES[m].blurb}</span></div><em>${depth(m)}</em></button>`);
     b.addEventListener('click', () => { if (S.free && S.free.mode !== m) S.free = null; go('free:' + m); }); box.append(b);
   });
   return box;
@@ -866,7 +870,7 @@ function homeUI() {
   const t1 = button(S.mute ? 'Sound: off' : 'Sound: on', () => { S.mute = !S.mute; save(); render(); if (!S.mute) sfx.pin(); }, 'ghost small'), t2 = button(S.calm ? 'Motion: reduced' : 'Motion: on', () => { S.calm = !S.calm; save(); render(); }, 'ghost small');
   t1.setAttribute('aria-pressed', String(!S.mute)); t2.setAttribute('aria-pressed', String(!S.calm)); tog.append(t1, t2);
   const counts = Object.keys(MODES).map(m => `${BANK[m].length} ${MODES[m].short.toLowerCase()}`).join(', ') + ` and ${BANK.finals.length + BANK.themes.length} final clues`;
-  parts.push(el('<h2 class="h1" style="font-size:22px">Settings</h2>'), tog, P('fine', 'Scoring: every round is worth 100. A hint costs 20. Pins lose points with distance, estimates with how far off they land, and a second guess after a benchmark scores at 80%. In the endless run, a round of 60 or more keeps your streak going.'), P('fine', `Speed bonus, in the daily run from Daily № ${SPEED_FROM}: a round answered solidly (60 or more) earns ${speedRules()}, counted after a reading allowance of a quarter of a second per word. The clock counts only the time a round is on screen.`), P('fine', `The daily and the single games draw on these written rounds: ${counts}.`), P('fine', QUICK.count ? `The endless run uses none of them. It draws on ${fmt(QUICK.count.total)} computed questions: ${fmt(QUICK.count.pin)} cities to pin, ${fmt(QUICK.count.ns)} north-or-south pairs, ${fmt(QUICK.count.km)} distances, ${fmt(QUICK.count.near)} which-is-closer questions, ${fmt(QUICK.count.area)} country-size pairs, ${fmt(QUICK.count.shape)} outlines, ${fmt(QUICK.count.cap)} capitals and ${fmt(QUICK.count.bd)} borders, plus four-option versions and ${QUICK.templates.length} kinds of calculation with fresh numbers each time. It starts with well-known cities and wide margins, and tightens after 5 and 15 solid rounds in a row. This device has been asked ${fmt(S.asked.length)} so far, and none is asked twice.` : 'The endless run uses computed questions only.'), P('fine', 'What is kept, and where. On this device: your progress, your name and a random id for this device. On the leaderboard, only if you play with a name: that name, your scores, each daily run’s round pattern, the device id (never shown to anyone) and a one-day fingerprint of your network, used only to stop one network flooding a board. No account, no email, no tracking, no advertising.'), P('fine', 'How the computed questions are kept accurate: city positions come from Natural Earth and were each matched to the GeoNames gazetteer; a country is used only if its listed area agrees with the area of its mapped outline; a capital or a border is used only where two datasets agree, and countries whose capital is moving or whose borders are disputed are left out; a comparison is asked only when the gap is far wider than any error in the data; and every answer is recalculated a second way before the game is published.'), P('fine', `Each written round was checked against the source linked on its reveal. Satellite views are NASA Blue Marble and NOAA relief imagery; maps are drawn from Natural Earth data. Progress is saved in this browser only.`));
+  parts.push(el('<h2 class="h1" style="font-size:22px">Settings</h2>'), tog, P('fine', 'Scoring: every round is worth 100. A hint costs 20. Pins lose points with distance, estimates with how far off they land, and a second guess after a benchmark scores at 80%. In the endless run, a round of 60 or more keeps your streak going.'), P('fine', `Speed bonus, in the daily run from Daily № ${SPEED_FROM}: a round answered solidly (60 or more) earns ${speedRules()}, counted after a reading allowance of a quarter of a second per word. The clock counts only the time a round is on screen.`), P('fine', `The daily and the single games draw on these written rounds: ${counts}.`), P('fine', QUICK.count ? `The endless run uses none of them. It draws on ${fmt(QUICK.count.total)} computed questions: ${fmt(QUICK.count.pin)} cities to pin, ${fmt(QUICK.count.ns)} north-or-south pairs, ${fmt(QUICK.count.km)} distances, ${fmt(QUICK.count.near)} which-is-closer questions, ${fmt(QUICK.count.area)} country-size pairs, ${fmt(QUICK.count.shape)} outlines, ${fmt(QUICK.count.cap)} capitals and ${fmt(QUICK.count.bd)} borders, plus four-option versions, ${QUICK.templates.length} kinds of calculation with fresh numbers each time, and the computed questions of the six other games. It starts with well-known cities and wide margins, and tightens after 5 and 15 solid rounds in a row. This device has been asked ${fmt(S.asked.length)} so far, and none is asked twice.` : 'The endless run uses computed questions only.'), P('fine', 'What is kept, and where. On this device: your progress, your name and a random id for this device. On the leaderboard, only if you play with a name: that name, your scores, each daily run’s round pattern, the device id (never shown to anyone) and a one-day fingerprint of your network, used only to stop one network flooding a board. No account, no email, no tracking, no advertising.'), P('fine', 'How the computed questions are kept accurate: city positions come from Natural Earth and were each matched to the GeoNames gazetteer; a country is used only if its listed area agrees with the area of its mapped outline; a capital or a border is used only where two datasets agree, and countries whose capital is moving or whose borders are disputed are left out; a comparison is asked only when the gap is far wider than any error in the data; and every answer is recalculated a second way before the game is published.'), P('fine', `Each written round was checked against the source linked on its reveal. Satellite views are NASA Blue Marble and NOAA relief imagery; maps are drawn from Natural Earth data. Progress is saved in this browser only.`));
   mount(parts); dock();
 }
 
