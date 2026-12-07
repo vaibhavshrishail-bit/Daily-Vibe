@@ -12,6 +12,13 @@ for (const f of fs.readdirSync(path.join(ROOT, 'src/brand'))) fs.copyFileSync(pa
 fs.writeFileSync(dist('manifest.webmanifest'), JSON.stringify({ name: 'Daily Vibe', short_name: 'Daily Vibe', description: 'Five rounds and a wagered final clue: maps, languages, science and mental math.', start_url: './', scope: './', display: 'standalone', background_color: '#e9efee', theme_color: '#14243a',
   icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, null, 1));
 for (const f of ['index.html', 'bank.js', 'bank-more.js', 'deep.js', 'config.js']) fs.copyFileSync(path.join(ROOT, 'src', f), dist(f));
+// The page names its build and asks for its scripts by that build, so a cached page can never run with scripts from another build.
+{
+  let html = fs.readFileSync(dist('index.html'), 'utf8'); const before = html;
+  html = html.replace('<meta name="viewport"', `<meta name="dv-build" content="${BUILD}">\n<meta name="viewport"`).replace(/<script src="([a-z-]+\.js)"><\/script>/g, `<script src="$1?v=${BUILD}"></script>`);
+  if (html === before || !html.includes('app.js?v=' + BUILD) || !html.includes(`name="dv-build" content="${BUILD}"`)) throw new Error('index.html was not stamped with the build');
+  fs.writeFileSync(dist('index.html'), html);
+}
 fs.copyFileSync(nm('@fontsource-variable/besley/files/besley-latin-wght-normal.woff2'), dist('fonts/besley.woff2'));
 fs.copyFileSync(nm('@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2'), dist('fonts/hanken.woff2'));
 fs.copyFileSync(nm('@fontsource/caveat/files/caveat-latin-600-normal.woff2'), dist('fonts/caveat-600.woff2'));
@@ -137,8 +144,21 @@ walk(dist('')); console.log('dist built:', (total / 1024).toFixed(0), 'KB;', 'bo
   const files = []; const walkAll = (d, rel) => fs.readdirSync(d, { withFileTypes: true }).forEach(e => { if (e.isDirectory()) walkAll(path.join(d, e.name), rel + e.name + '/'); else if (!['sw.js', 'og.png'].includes(rel + e.name) && !e.name.startsWith('.')) files.push(rel + e.name); });
   walkAll(dist(''), '');
   fs.writeFileSync(dist('sw.js'), `// Daily Vibe offline cache, build ${BUILD}
-const V = 'dv-${BUILD}', FILES = ${JSON.stringify(['./', ...files.sort()])};
-self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
+const B = '${BUILD}', V = 'dv-' + B, FILES = ${JSON.stringify(files.sort())};
+// Every file is fetched past the browser's own cache. The page and the script must both carry this build before anything is kept:
+// a half-updated site is refused, the previous cache stays in charge, and the browser tries again on the next visit.
+const fresh = u => fetch(new Request(u, { cache: 'reload' })).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r; });
+self.addEventListener('install', e => { e.waitUntil((async () => {
+  try {
+    const [page, app] = await Promise.all([fresh('./'), fresh('app.js')]);
+    const [pt, at] = await Promise.all([page.clone().text(), app.clone().text()]);
+    if (!pt.includes('name="dv-build" content="' + B + '"') || !at.includes(B)) throw new Error('mixed build');
+    const c = await caches.open(V);
+    await Promise.all([c.put('./', page.clone()), c.put('index.html', page), c.put('app.js', app)]);
+    await Promise.all(FILES.filter(u => u !== 'index.html' && u !== 'app.js').map(u => fresh(u).then(r => c.put(u, r))));
+  } catch (err) { await caches.delete(V); throw err; }
+  await self.skipWaiting();
+})()); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('dv-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);

@@ -856,13 +856,30 @@ $('#home').addEventListener('click', () => go(S.view === 'home' ? 'daily' : 'hom
 $('#menu').addEventListener('click', () => go(S.view === 'home' ? 'daily' : 'home'));
 $('#snd').addEventListener('click', () => { S.mute = !S.mute; save(); header(); if (!S.mute) sfx.pin(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.day !== today()) render(); });
+// The page and this script must come from the same build. A cached page running a newer script shows unstyled screens, so on a
+// mismatch the offline cache is dropped and the page is loaded again from the network, once per build.
+let healing = false;
+{
+  const pageBuild = (document.querySelector('meta[name="dv-build"]') || {}).content || '';
+  if (BUILD !== 'dev' && pageBuild !== BUILD) {
+    let tried = true; try { tried = sessionStorage.getItem('dv-heal') === BUILD; if (!tried) sessionStorage.setItem('dv-heal', BUILD); } catch (e) { /* no session storage: never loop */ }
+    if (!tried) {
+      healing = true; let gone = false;
+      const again = () => { if (gone) return; gone = true; const u = new URL(location.href); u.searchParams.set('v', BUILD); location.replace(u.href); };
+      const jobs = [];
+      try { if (window.caches) jobs.push(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('dv-')).map(k => caches.delete(k))))); } catch (e) { /* carry on */ }
+      try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister())))); } catch (e) { /* carry on */ }
+      Promise.all(jobs).catch(() => {}).then(again); setTimeout(again, 2500);
+    }
+  }
+}
 // a link ending in #board opens the leaderboard, whether the game is loading or already open
 const toBoard = () => { const inv = /^#g=([a-f0-9]{8})$/i.exec(location.hash); if (inv) S.join = inv[1].toLowerCase(); if (location.hash !== '#board' && !inv) return false; S.day = today(); S.view = 'board'; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file: pages */ } return true; };
 toBoard(); addEventListener('hashchange', () => { if (toBoard()) { save(); render(); } });
 { const D = S.daily[today()]; try { const o = JSON.parse(localStorage.getItem(TKEY) || 'null'); if (D && D.cur && !D.cur.r && o && o.k === today() + ':' + D.idx && o.t > (D.cur.t || 0)) D.cur.t = o.t; } catch (e) { /* no saved clock */ } }
 setInterval(tick, 200);
 let updateReady = false;
-if (OFFLINE && 'serviceWorker' in navigator) {
+if (OFFLINE && !healing && 'serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => { /* the game works without it */ });
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !updateReady) { updateReady = true; if (['home', 'board'].includes(S.view) || !$('.stamp, .opt, .globe, .plate, .entry', view)) render(); } });

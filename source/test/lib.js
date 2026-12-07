@@ -15,7 +15,8 @@ async function open(opts = {}) {
   if (opts.state && opts.state.name === undefined && !opts.anon) opts.state = { ...opts.state, name: 'Tester', dev: '99999999-aaaa-4bbb-8ccc-dddddddddddd' };
   if (opts.state) await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('dailyvibe.v1', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(opts.state));
   // tests never talk to the real leaderboard: config.js is swapped for a blank one, or for one a test supplies
-  await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.DAILY_VIBE=' + JSON.stringify(opts.config || { site: 'https://example.test/daily-vibe/' }) + ';' }));
+  await page.route('**/config.js*', route => route.fulfill({ contentType: 'text/javascript', body: 'window.DAILY_VIBE=' + JSON.stringify(opts.config || { site: 'https://example.test/daily-vibe/' }) + ';' }));
+  if (opts.setup) await opts.setup(page, ctx);
   await page.clock.setFixedTime(opts.date || new Date(2026, 11, 5, 10, 0, 0));
   await page.goto(BASE); await page.waitForTimeout(opts.wait ?? 500);
   const T = { browser, page, errs, fails: 0,
