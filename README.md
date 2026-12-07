@@ -7,12 +7,14 @@ A mobile-first educational arcade. Open it on a phone:
 ## What is in it
 
 - **Name first.** A new player picks a leaderboard name before anything is played, so every finished run counts.
-- **Today.** Five rounds and a final clue with a wager, the same for everyone on the same day: one written
-  geography round, three written rounds from three other games, and one computed geography question. No written
-  round and no final clue is ever dealt twice.
+- **Today.** Five rounds and a final clue with a wager, the same for everyone on the same day. From Daily № 4 the
+  five rounds come from five different games, taken from a ring of all eight so that any eight runs in a row give
+  every game exactly five rounds; geography gets the same share as the rest. Four are written rounds and one slot,
+  moving along the run, is a computed question of that slot's game. No written round and no final clue is ever
+  dealt twice.
 - **Speed bonus** (from Daily № 3). A solid answer, 60 points or more, earns +50 within 3 seconds, +30 within 10
   and +10 within 30, counted after a reading allowance of a quarter of a second per word on screen.
-- **Endless run.** Computed questions only, so it never overlaps the daily: city pins, farther north or south,
+- **Endless run.** The eight games strictly in turn, an equal share each. Computed questions only, so it never overlaps the daily: city pins, farther north or south,
   distances, which is closer, country sizes, outlines, capitals, borders and 21 kinds of calculation. It starts
   on well-known cities with wide margins and two options, and tightens after 5 and 15 solid rounds in a row.
   Each device keeps a record of what it has been asked and is never asked the same question twice.
@@ -63,6 +65,8 @@ on screen, and `source/test/unit.js` checks all of them before a release:
   tilt and the NASA planetary fact sheet. Life, music, color and experiment questions apply one stated rule
   (the genetic code, ABO inheritance, the red-cell chart, key signatures, Ohm's law and so on) to numbers shown
   on screen. Every listed question, about 42,000, is built and recomputed by a second route in the tests.
+- **Map plates zoom.** Pinch, or use the + and − buttons, to zoom a map up to four times; a pin dropped while
+  zoomed lands under the finger.
 - **Pin rounds say what is scored.** Each states its target and full-marks radius beside the map. The full-marks
   zone is never smaller than a fingertip on a phone. A pin on the right river but the wrong spot earns 60%.
   Small islands near any pin target are added to the globe, and the build stops if a target could not be seen.

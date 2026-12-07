@@ -7,6 +7,9 @@ require(path.join(ROOT, 'dist/bank-geo.js')); require(path.join(ROOT, 'src/bank.
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/core.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(ROOT, 'test/.core.cjs'), logLevel: 'error' });
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/exp.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(ROOT, 'test/.exp.cjs'), logLevel: 'error' });
 const C = require('./.core.cjs'), { EXP } = require('./.exp.cjs');
+require(path.join(ROOT, 'dist/cities.js')); require(path.join(ROOT, 'dist/words.js'));
+esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/quick.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(ROOT, 'test/.quick.cjs'), logLevel: 'error' });
+const Q0 = require('./.quick.cjs'); // the computed rounds, needed early to check each day's computed slot
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; if (fails <= 60) console.log('FAIL', m); } };
 const d3 = require('d3-geo'), GEO = C.BANK.geo;
 const B = C.BANK;
@@ -24,7 +27,7 @@ const idsAll = Object.keys(C.ROUND); ok(idsAll.length === [B.geo, ...C.SIDE.map(
 console.log('decks:', Object.entries(C._POOL).map(([k, v]) => k + ' ' + v.length).join(', '));
 const SERVED3 = [['nile-fan', 'tokyo-metro', 'free-throws', 'hoop', 'wakhan', 'f-kailash'], ['africa-equator', 'doubling', 'tank', 'hangul-block', 'nyc-delhi', 'f-eastriver'], ['dover', 'mirror', 'polynesian', 'sun-volume', 'thames', 'f-greenland']];
 SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...p.rounds, p.final.id]) === JSON.stringify(d), 'day ' + (i + 1) + ' stays as it was served'); });
-{ const usedR = new Set(), usedF = new Set(); let themed = 0, lastWritten = 0, firstGap = 0, firstFillFinal = 0;
+{ const usedR = new Set(), usedF = new Set(), share = {}; let themed = 0, lastWritten = 0, firstGap = 0, firstFillFinal = 0, variety = 0;
   for (let n = 1; n <= 400; n++) {
     const p = C.dailyPlan(n); ok(p.rounds.length === 5 && new Set(p.rounds).size === 5, 'five distinct rounds day ' + n);
     for (const id of p.rounds) { if (C.ROUND[id]) { ok(!usedR.has(id), `written round dealt twice: ${id} day ${n}`); usedR.add(id); lastWritten = n; } else ok(new RegExp(`^fill:${n}:[0-4]$`).test(id), 'a slot without a written round holds that day’s computed round ' + id); }
@@ -32,19 +35,22 @@ SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...
     if (p.final.fill) { ok(p.final.id === 'fillfinal:' + n, 'computed final ' + n); firstFillFinal = firstFillFinal || n; } else { ok(p.final.clue && p.final.accept.length, 'plan final day ' + n); ok(!(p.final.avoid || []).some(a => p.rounds.includes(a)), 'final spoiled day ' + n + ' ' + p.final.id); }
     if (p.themed) { themed++; ok(p.rounds.every(id => C.ROUND[id]), 'a themed day is all written ' + n); continue; }
     if (n <= 3) continue;
-    ok(p.rounds[4] === `fill:${n}:4`, 'the fifth round is the computed one, day ' + n);
-    const written = p.rounds.slice(0, 4).filter(id => C.ROUND[id]); if (written.length < 4 && !firstGap) firstGap = n;
-    if (C.ROUND[p.rounds[0]]) ok(C.ROUND[p.rounds[0]].mode === 'geo', 'a written geography round opens day ' + n);
-    const mids = p.rounds.slice(1, 4).filter(id => C.ROUND[id]).map(id => C.ROUND[id].mode); ok(mids.every(m => C.SIDE.includes(m)), 'middle rounds come from the other games ' + n);
-    if (!firstGap && n < 12) ok(new Set(mids).size === 3, 'three different games in the middle ' + n);
+    // a variety day: five different games, the same share for all eight over any eight such days, and every round belongs to its slot's game
+    ok(p.modes && p.modes.length === 5 && new Set(p.modes).size === 5 && JSON.stringify(p.modes) === JSON.stringify(C.ringGames(variety)), 'five different games on day ' + n + ': ' + (p.modes || []).join(' '));
+    p.rounds.forEach((id, j) => { if (C.ROUND[id]) ok(C.ROUND[id].mode === p.modes[j], `day ${n} slot ${j}: ${id} is a ${p.modes[j]} round`); else { const f = Q0.fillRound(id); ok(f && f.mode === p.modes[j], `day ${n} slot ${j}: the computed round is a ${p.modes[j]} question (${f && f.mode})`); } });
+    ok(!C.ROUND[p.rounds[variety % 5]], 'one slot a day is computed, moving along the run: day ' + n);
+    p.modes.forEach(m => { share[m] = (share[m] || 0) + 1; }); variety++;
+    if (variety % 8 === 0) ok(C.GAMES.every(m => share[m] === variety / 8 * 5), `after ${variety} variety days every game has had the same number of rounds: ${JSON.stringify(share)}`);
+    const written = p.rounds.filter(id => C.ROUND[id]); if (written.length < 4 && !firstGap) firstGap = n;
   }
+  console.log('share of daily rounds by game over', variety, 'variety days:', JSON.stringify(share));
   ok(usedR.size === Object.keys(C.ROUND).length, `every written round is dealt exactly once (${usedR.size} of ${Object.keys(C.ROUND).length})`);
   ok(themed === B.themes.length, 'each themed day runs once: ' + themed);
   console.log('daily runway: written rounds last to day', lastWritten, '| first day short of four written rounds:', firstGap, '| first computed final: day', firstFillFinal); }
-ok(C.dailyPlan(4).rounds.slice(1, 4).some(id => ['hist', 'sky', 'life', 'arts'].includes(C.ROUND[id].mode)), 'new categories appear on day 4');
+ok(JSON.stringify(C.dailyPlan(4).modes) === JSON.stringify(['geo', 'hist', 'lang', 'sky', 'est']) && JSON.stringify(C.dailyPlan(5).modes) === JSON.stringify(['life', 'exp', 'arts', 'geo', 'hist']), 'days 4 and 5 between them use all eight games');
 ok(C.dailyPlan(0) === C.dailyPlan(1) && C.dailyPlan(-5) === C.dailyPlan(1), 'days before the start fall back to day 1');
 // the ledger: once a day is in it, that day is fixed, and the days after it still never repeat a round
-{ const ledger = [1, 2, 3, 4, 5, 6, 7].map(n => { const p = C.dailyPlan(n); return { rounds: p.rounds, final: p.final.id, ...(p.themed ? { themed: true } : {}) }; }), S2 = C.makeSchedule(999, ledger), seen2 = new Set();
+{ const ledger = [1, 2, 3, 4, 5, 6, 7].map(n => { const p = C.dailyPlan(n); return { rounds: p.rounds, final: p.final.id, ...(p.themed ? { themed: true } : {}), ...(p.modes ? { modes: p.modes } : {}) }; }), S2 = C.makeSchedule(999, ledger), seen2 = new Set();
   for (let n = 1; n <= 7; n++) ok(JSON.stringify(S2.plan(n).rounds) === JSON.stringify(C.dailyPlan(n).rounds) && S2.plan(n).final.id === C.dailyPlan(n).final.id, 'a day in the ledger is served as recorded, whatever the shuffle: day ' + n);
   for (let n = 1; n <= 120; n++) for (const id of S2.plan(n).rounds) { if (!C.ROUND[id]) continue; ok(!seen2.has(id), 'no repeat after a longer ledger: ' + id); seen2.add(id); } }
 ok(C.pastRounds(1).length === 0 && C.pastRounds(4).length === 15 && C.pastRounds(4).every(id => SERVED3.flat().includes(id)), 'single games may deal only rounds from days already past');
@@ -262,11 +268,11 @@ const CAPS = window.OXBOW_CAPS, BORD = window.OXBOW_BORD;
 // ---- the daily run's computed round and computed final: fixed by the day, and always playable
 for (let n = 4; n <= 400; n++) { for (const slot of [0, 1, 2, 3, 4]) { const id = `fill:${n}:${slot}`, r = Q.fillRound(id), again = Q.fillRound(id);
     ok(r && r.id === id && r.fill && C.MODES[r.mode] && ['lang', 'est'].includes(r.engine) && r.prompt && JSON.stringify(r.choices || r.given) === JSON.stringify(again.choices || again.given), 'computed daily round ' + id);
-    if (slot === 4) ok(r.mode === 'geo' && C.readSecs(r) >= 2, 'the fifth round is a geography question ' + id);
-    if (r.engine === 'lang') ok(r.correct >= 0 && r.correct < r.choices.length && r.hints.length >= 1 && r.explain, 'computed choice round is complete ' + id); else ok(isFinite(r.answer()) && C.estPct(r, r.answer()) === 1, 'computed estimate round is complete ' + id); }
+    ok(C.readSecs(r) >= 2, 'reading time for ' + id);
+    if (r.engine === 'lang') ok(r.correct >= 0 && r.correct < r.choices.length && Array.isArray(r.hints) && r.explain, 'computed choice round is complete ' + id); else ok(isFinite(r.answer()) && C.estPct(r, r.answer()) === 1, 'computed estimate round is complete ' + id); }
   const f = Q.fillFinal('fillfinal:' + n); ok(f && f.clue && f.answer && f.accept.includes(f.answer) && C.matches(f.answer, f.accept) && C.matches(f.answer.toLowerCase(), f.accept) && CAPS.some(c => c[1] === f.answer && f.clue.includes(c[0])), 'computed final clue ' + n); }
 ok(Q.fillRound('fill:x:1') === null && Q.fillRound('q:pin:1') === null && Q.fillFinal('f-kailash') === null, 'other ids are not computed rounds');
-{ const kinds = {}; for (let n = 4; n <= 200; n++) { const r = Q.fillRound(`fill:${n}:4`); const k = r.tag || r.title.split(' ')[0]; kinds[k] = (kinds[k] || 0) + 1; } console.log('fifth-round kinds over 197 days:', JSON.stringify(kinds)); }
+{ const kinds = {}; for (let n = 4; n <= 200; n++) { const p = C.dailyPlan(n); if (!p.modes) continue; p.rounds.forEach(id => { if (!C.ROUND[id]) { const r = Q.fillRound(id); kinds[r.mode] = (kinds[r.mode] || 0) + 1; } }); } console.log('computed daily rounds by game over days 4 to 200:', JSON.stringify(kinds)); }
 
 // ---- dealing: nothing asked twice, and nothing from the written bank
 { const asked = new Set(), ids = [], ROTA = ['pin', 'math', 'ns', 'shape', 'math', 'near', 'km', 'cap', 'math', 'area', 'bd', 'math']; let recent = [];

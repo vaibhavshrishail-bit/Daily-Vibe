@@ -1,7 +1,7 @@
 // Quick rounds for the endless run. Nothing in this file states a fact from memory:
 // city positions come from Natural Earth's populated-places table (built into cities.js by build/site.js),
 // and every other number is calculated from the inputs shown on screen.
-import { fmt, rng } from './core.js';
+import { fmt, rng, dailyPlan } from './core.js';
 import { moreRound, moreNext, moreCount, FAMILY as MOREFAM, MODEFAM } from './quick2.js';
 
 const CITIES = window.OXBOW_CITIES || []; // [name, country, lon, lat, 1 if the name needs its country to be unambiguous]
@@ -353,11 +353,16 @@ export function nextQuick(family, asked, recentMath = [], level = 2) {
 }
 
 /* The daily run's computed round and its fall-back final clue. Both are fixed by the day number, so everyone gets the same one. */
+const GEOFILL = ['shape', 'bd', 'near', 'cap', 'ns', 'area', 'km'], NONE = new Set();
 export function fillRound(id) {
   const m = /^fill:(\d+):(\d)$/.exec(String(id)); if (!m) return null;
   const day = +m[1], slot = +m[2], r = rng(day * 7919 + slot * 104729 + 17), rnd = k => Math.floor(r() * k);
-  const fams = slot === 0 || slot === 4 || day % 2 === 0 ? ['shape', 'bd', 'near', 'cap', 'ns', 'area', 'km'] : ['math'], family = fams[rnd(fams.length)];
-  for (let t = 0; t < 400; t++) { const qid = candidate(family, 1, rnd), round = qid && quickRound(qid); if (round) return { ...round, id, fill: true }; }
+  // the day's plan says which game this slot belongs to, so the daily keeps its even spread of games
+  const plan = dailyPlan(day), mode = (plan.modes && plan.modes[slot]) || 'geo', fams = mode === 'geo' ? GEOFILL : mode === 'est' ? ['math'] : MODEFAM[mode];
+  for (let t = 0; t < 400; t++) {
+    const family = fams[rnd(fams.length)], qid = MOREFAM[family] ? (moreNext(family, NONE, rnd) || {}).id : candidate(family, 1, rnd), round = qid && quickRound(qid);
+    if (round && (round.mode === mode || (mode === 'geo' && round.mode === 'pin'))) return { ...round, id, fill: true };
+  }
   return { ...quickRound('q:math:pct:' + (day * 10 + slot + 1)), id, fill: true };
 }
 export function fillFinal(id) {

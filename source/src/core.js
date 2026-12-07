@@ -72,25 +72,30 @@ const deckOf = r => r.mode === 'geo' ? (r.opener ? 'opener' : 'geo') : r.mode;
    (an id beginning "fill:", built by src/quick.js from the day number, the same for everyone). No written round is ever dealt twice:
    when a game's deck runs out its slot goes to another game's deck, and when every deck is empty, to a computed round.
    Final clues work the same way, falling back to a computed capital-city clue ("fillfinal:"). */
+// From Daily № 4 a run takes five different games. The eight games sit on a ring that is read five at a time, so any eight runs in a
+// row give every game exactly five rounds: no game, geography included, gets more than its share. One slot a day, moving along the
+// run, holds a computed question of that slot's game; the other four are written rounds, and a game with none left is computed too.
+export const GAMES = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts'];
+export const ringGames = k => [0, 1, 2, 3, 4].map(j => GAMES[(5 * k + j) % GAMES.length]);
 export function makeSchedule(seed, ledger = SERVED) {
   const themed = new Set(B.themes.flatMap(t => t.rounds)), served = ledger.flatMap(d => d.rounds).filter(id => ROUND[id]);
   const deck = (list, sd, head) => [...head.filter(id => list.some(r => r.id === id)), ...shuffled(ids(list.filter(r => !themed.has(r.id) && !head.includes(r.id))), sd)];
   const POOL = {};
   ['opener', 'geo', ...SIDE].forEach((k, i) => { POOL[k] = deck(Object.values(ROUND).filter(r => deckOf(r) === k), seed + i * 7919, served); });
   const FINALS = deck(B.finals.filter(f => !RESERVE.includes(f.id)), seed + 99991, ledger.map(d => d.final)).map(id => B.finals.find(f => f.id === id));
-  const ptr = Object.fromEntries(Object.keys(POOL).map(k => [k, 0])), plans = [], used = new Set(), usedFinal = new Set(); let side = 3, themeNo = 0;
+  const ptr = Object.fromEntries(Object.keys(POOL).map(k => [k, 0])), plans = [], used = new Set(), usedFinal = new Set(); let turn = 0, themeNo = 0; // turn counts the variety days so far
   const take = (keys, n, slot) => { for (const k of keys) while (ptr[k] < POOL[k].length) { const id = POOL[k][ptr[k]++]; if (!used.has(id)) { used.add(id); return id; } } return `fill:${n}:${slot}`; };
   const build = n => {
     const i = n - 1, d = ledger[i], themeDay = mod(i, THEME_EVERY) === THEME_EVERY - 1;
-    if (d) { d.rounds.forEach(id => used.add(id)); usedFinal.add(d.final); if (d.themed) themeNo++; else if (i >= 3) side += 3; return { rounds: d.rounds.slice(), final: findFinal(d.final) || { id: d.final, fill: true }, themed: !!d.themed }; }
+    if (d) { d.rounds.forEach(id => used.add(id)); usedFinal.add(d.final); if (d.themed) themeNo++; else if (d.modes) turn++; return { rounds: d.rounds.slice(), final: findFinal(d.final) || { id: d.final, fill: true }, themed: !!d.themed, ...(d.modes ? { modes: d.modes.slice() } : {}) }; }
     if (themeDay && themeNo < B.themes.length) { const t = B.themes[themeNo++]; t.rounds.forEach(id => used.add(id)); usedFinal.add(t.final.id); return { rounds: t.rounds.slice(), final: t.final, themed: true }; }
-    const sides = [0, 1, 2].map(j => SIDE[(side + j) % SIDE.length]); side += 3;
-    const rounds = [take(['opener', 'geo'], n, 0), ...sides.map((k, j) => take([k, ...SIDE.filter(o => o !== k)], n, j + 1)), `fill:${n}:4`];
+    const modes = ringGames(turn), computed = turn % 5; turn++;
+    const rounds = modes.map((m, j) => j === computed ? `fill:${n}:${j}` : take(m === 'geo' ? ['opener', 'geo'] : [m], n, j));
     let final = FINALS.find(f => !usedFinal.has(f.id) && !(f.avoid || []).some(a => rounds.includes(a)));
     if (!final) final = RESERVE.map(id => B.finals.find(f => f.id === id)).find(f => f && !usedFinal.has(f.id) && !(f.avoid || []).some(a => rounds.includes(a)));
     if (!final) final = { id: `fillfinal:${n}`, fill: true };
     usedFinal.add(final.id);
-    return { rounds, final, themed: false };
+    return { rounds, final, themed: false, modes };
   };
   const plan = n => { n = Math.max(1, n); while (plans.length < n) plans.push(build(plans.length + 1)); return plans[n - 1]; };
   return { POOL, plan };

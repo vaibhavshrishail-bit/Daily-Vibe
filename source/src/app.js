@@ -101,21 +101,58 @@ const G = {
   ll(g, x, y) { const lon = g.lw + x / g.w * (g.le - g.lw); return g.type === 'lin' ? [lon, g.ln - y / g.h * (g.ln - g.ls)] : [lon, (2 * Math.atan(Math.exp((g.y0 - y) / g.k)) - Math.PI / 2) * 180 / Math.PI]; },
   xy(g, lon, lat) { const x = (lon - g.lw) / (g.le - g.lw) * g.w; return g.type === 'lin' ? [x, (g.ln - lat) / (g.ln - g.ls) * g.h] : [x, g.y0 - g.k * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360))]; },
 };
-const pinMark = ([x, y]) => `<g class="pin" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><path d="M0,0L-6.5,-17A8.5,8.5 0 1 1 6.5,-17Z"/><circle cy="-22.5" r="2.7"/></g>`;
+const pinMark = ([x, y], k = 1) => `<g class="pin" transform="translate(${x.toFixed(1)},${y.toFixed(1)})${k < 0.99 ? ` scale(${k.toFixed(3)})` : ''}"><path d="M0,0L-6.5,-17A8.5,8.5 0 1 1 6.5,-17Z"/><circle cy="-22.5" r="2.7"/></g>`;
 const tgtMark = ([x, y]) => `<g class="tgt" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="9"/><circle r="9"/><path d="M-14,0H-5M5,0H14M0,-14V-5M0,5V14"/></g>`;
+// Any map plate can be zoomed up to four times: pinch it, or use the + and − buttons. Zooming changes the part of the plate on show
+// (the SVG viewBox), so the plate keeps its size on the page. When zoomed, two fingers slide the view; on a plate with no pin to
+// place, one finger does too.
+function zoomable(plate, svg, live) {
+  const vb = svg.viewBox.baseVal, W = vb.width, H = vb.height, view = { x: 0, y: 0, w: W, h: H }; if (!W || !H) return; svg._view = view;
+  const ctl = el('<div class="z-ctl"><button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out" disabled>−</button></div>'), [zin, zout] = $$('button', ctl);
+  const apply = () => {
+    view.w = clamp(view.w, W / 4, W); view.h = view.w * H / W; view.x = clamp(view.x, 0, W - view.w); view.y = clamp(view.y, 0, H - view.h);
+    svg.setAttribute('viewBox', `${view.x.toFixed(2)} ${view.y.toFixed(2)} ${view.w.toFixed(2)} ${view.h.toFixed(2)}`);
+    const z = W / view.w; zout.disabled = z <= 1.01; zin.disabled = z >= 3.99; plate.classList.toggle('zoomed', z > 1.01); if (!live) svg.style.touchAction = z > 1.01 ? 'none' : '';
+    if (svg._onview) svg._onview();
+  };
+  const zoomAt = (f, px, py) => { const z = clamp(W / view.w * f, 1, 4), rx = (px - view.x) / view.w, ry = (py - view.y) / view.h; view.w = W / z; view.h = H / z; view.x = px - rx * view.w; view.y = py - ry * view.h; apply(); };
+  const focus = () => (svg._focus && svg._focus()) || [view.x + view.w / 2, view.y + view.h / 2]; // zoom toward the pin if there is one
+  zin.addEventListener('click', () => { const p = focus(); if (svg._focus && svg._focus()) { view.x = p[0] - view.w / 2; view.y = p[1] - view.h / 2; } zoomAt(1.6, p[0], p[1]); });
+  zout.addEventListener('click', () => { const p = focus(); zoomAt(1 / 1.6, p[0], p[1]); });
+  plate.append(ctl);
+  const pts = new Map(), at = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }; let g = null;
+  svg.addEventListener('pointerdown', e => {
+    pts.set(e.pointerId, at(e));
+    if (pts.size === 2) { svg._pinch = true; if (svg._cancel) svg._cancel(); const [a, b] = [...pts.values()]; g = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 0.01, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v: { ...view } }; }
+    else if (pts.size === 1 && !live && W / view.w > 1.01) { g = { one: at(e), v: { ...view } }; try { svg.setPointerCapture(e.pointerId); } catch (x) { /* older Safari */ } }
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, at(e)); if (!g) return;
+    if (g.one && pts.size === 1) { const p = at(e); view.x = g.v.x - (p[0] - g.one[0]) * g.v.w; view.y = g.v.y - (p[1] - g.one[1]) * g.v.h; apply(); return; }
+    if (pts.size >= 2 && g.d) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 0.01, c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z = clamp(W / g.v.w * d / g.d, 1, 4), px = g.v.x + g.c[0] * g.v.w, py = g.v.y + g.c[1] * g.v.h;
+      view.w = W / z; view.h = H / z; view.x = px - c[0] * view.w; view.y = py - c[1] * view.h; apply(); } // the spot under the fingers stays under them
+  });
+  const end = e => { pts.delete(e.pointerId); if (pts.size < 2 && g && g.d) g = null; if (pts.size === 0) { g = null; setTimeout(() => { svg._pinch = false; }, 0); } };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  svg.addEventListener('touchmove', e => { if (e.touches.length > 1 || plate.classList.contains('zoomed')) e.preventDefault(); }, { passive: false });
+}
 // tap to jump, drag from anywhere to nudge: the finger never has to sit on the mark
 function livePlate(svg, geo, sv, kind, changed) {
   const ov = $('.ov', svg), W = geo.w, H = geo.h;
-  const pos = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+  const view = () => svg._view || { x: 0, y: 0, w: W, h: H }; // the part of the plate on show: all of it until the player zooms in
+  const pos = e => { const r = svg.getBoundingClientRect(), v = view(); return [v.x + (e.clientX - r.left) / r.width * v.w, v.y + (e.clientY - r.top) / r.height * v.h]; };
   const cur = () => kind === 'parallel' ? [W / 2, G.xy(geo, geo.lw, sv.g)[1]] : G.xy(geo, sv.g[0], sv.g[1]);
   const put = (x, y) => { sv.g = kind === 'parallel' ? +G.ll(geo, 0, clamp(y, 2, H - 2))[1].toFixed(3) : G.ll(geo, clamp(x, 0, W), clamp(y, 0, H)).map(v => +v.toFixed(3)); };
-  const paint = () => { if (sv.g == null) { ov.innerHTML = ''; return; } const p = cur(); ov.innerHTML = kind === 'parallel' ? `<g class="pline"><path class="halo" d="M0,${p[1].toFixed(1)}H${W}"/><path d="M0,${p[1].toFixed(1)}H${W}"/><rect x="${W - 30}" y="${(p[1] - 9).toFixed(1)}" width="24" height="18" rx="4"/></g>` : pinMark(p); };
+  const paint = () => { if (sv.g == null) { ov.innerHTML = ''; return; } const p = cur(); ov.innerHTML = kind === 'parallel' ? `<g class="pline"><path class="halo" d="M0,${p[1].toFixed(1)}H${W}"/><path d="M0,${p[1].toFixed(1)}H${W}"/><rect x="${W - 30}" y="${(p[1] - 9).toFixed(1)}" width="24" height="18" rx="4"/></g>` : pinMark(p, view().w / W); };
   let st = null;
   svg.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-  svg.addEventListener('pointerdown', e => { try { svg.setPointerCapture(e.pointerId); } catch (x) { /* older Safari */ } const p = pos(e); let fresh = false; if (sv.g == null) { put(p[0], p[1]); fresh = true; sfx.pin(); paint(); changed(); } st = { p, from: cur(), moved: false, fresh }; });
-  svg.addEventListener('pointermove', e => { if (!st) return; const p = pos(e), dx = p[0] - st.p[0], dy = p[1] - st.p[1]; if (!st.moved && Math.hypot(dx, dy) < 4) return; st.moved = true; put(st.from[0] + dx, st.from[1] + dy); paint(); });
-  svg.addEventListener('pointerup', e => { if (!st) return; if (!st.moved && !st.fresh) { const p = pos(e); put(p[0], p[1]); sfx.pin(); } st = null; paint(); changed(); });
+  svg.addEventListener('pointerdown', e => { if (svg._pinch) return; try { svg.setPointerCapture(e.pointerId); } catch (x) { /* older Safari */ } const p = pos(e), g0 = sv.g == null ? null : JSON.parse(JSON.stringify(sv.g)); let fresh = false; if (sv.g == null) { put(p[0], p[1]); fresh = true; sfx.pin(); paint(); changed(); } st = { p, from: cur(), moved: false, fresh, g0 }; });
+  svg.addEventListener('pointermove', e => { if (!st || svg._pinch) return; const p = pos(e), dx = p[0] - st.p[0], dy = p[1] - st.p[1]; if (!st.moved && Math.hypot(dx, dy) < 4) return; st.moved = true; put(st.from[0] + dx, st.from[1] + dy); paint(); });
+  svg.addEventListener('pointerup', e => { if (!st || svg._pinch) return; if (!st.moved && !st.fresh) { const p = pos(e); put(p[0], p[1]); sfx.pin(); } st = null; paint(); changed(); });
   svg.addEventListener('pointercancel', () => { st = null; });
+  // a second finger means a pinch, not a pin: whatever the first finger did is undone
+  svg._cancel = () => { if (!st) return; sv.g = st.g0; st = null; paint(); changed(); };
+  svg._onview = paint; svg._focus = () => sv.g == null ? null : cur();
   paint();
   return { paint, nudge(dy) { if (sv.g == null) put(W / 2, H / 2); else { const p = cur(); put(p[0], p[1] + dy); } paint(); changed(); } };
 }
@@ -156,7 +193,7 @@ function geoUI(r, ctx) {
   function draw() {
     const done = !!sv.r, parts = [metaRow(ctx.left, MODES.geo.name)];
     const plate = el(`<div class="plate">${plateSVG(r, done ? 'reveal' : sv.h)}</div>`);
-    const svg = $('svg', plate);
+    const svg = $('svg', plate); zoomable(plate, svg, !done && (kind === 'imgpin' || kind === 'parallel'));
     let ready = () => sv.g != null, lock = button('Lock in guess', commit); let tools = null;
 
     if (!done) {
@@ -165,7 +202,7 @@ function geoUI(r, ctx) {
         plate.classList.add('live');
         const lp = livePlate(svg, geo0, sv, kind, () => { lock.disabled = !ready(); ctx.save(); });
         if (kind === 'parallel') { tools = [button('▲', () => lp.nudge(-1), 'ghost nb'), button('▼', () => lp.nudge(1), 'ghost nb')]; tools[0].setAttribute('aria-label', 'Nudge the line up'); tools[1].setAttribute('aria-label', 'Nudge the line down'); }
-        parts.push(P('sub', kind === 'parallel' ? 'Tap or drag anywhere on the map to move the line. The arrows nudge it.' : `Tap the ${isImg ? 'image' : 'map'} to drop your pin. Drag from anywhere to nudge it.`));
+        parts.push(P('sub', kind === 'parallel' ? 'Tap or drag anywhere on the map to move the line. The arrows nudge it.' : `Tap the ${isImg ? 'image' : 'map'} to drop your pin. Drag from anywhere to nudge it. Pinch, or use + and −, to zoom in.`));
       } else if (kind === 'globe') {
         const toClue = () => { sv.w = 0; ctx.save(); draw(); };
         if (sv.w) {
@@ -398,11 +435,12 @@ function pinUI(r, ctx) {
    None of the written rounds is dealt, so the run never overlaps the daily. Each device keeps a record of what it has been asked,
    and nothing on that record is asked again. Nothing is lost by stopping: the run waits where you left it. */
 const SOLID = 60; // a round at or above this keeps the streak going
-const ROTA = ['pin', 'math', 'm:lang', 'ns', 'm:hist', 'shape', 'm:sky', 'math', 'm:exp', 'near', 'm:life', 'km', 'm:arts', 'cap', 'math', 'm:lang', 'area', 'm:hist', 'bd', 'm:sky', 'math', 'm:life', 'm:arts', 'm:exp']; // the order question types come round in: all eight games take turns
+const ROTA = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts']; // the endless run takes the eight games strictly in turn, so each gets an equal share
 const ASKED = new Set(S.asked);
 function runDeal() {
   const R = S.run; let got = null;
-  for (let k = 0; k < ROTA.length && !got; k++) { const f = ROTA[(R.d + k) % ROTA.length], lv = levelFor(R.streak || 0); got = f.startsWith('m:') ? nextFor(f.slice(2), ASKED, R.d, R.recent || [], lv) : nextQuick(f, ASKED, R.recent || [], lv); } // harder as the streak grows
+  R.mc ??= {}; // how many questions each game has dealt in this run: within a game, the kinds of question also take turns
+  for (let k = 0; k < ROTA.length && !got; k++) { const m = ROTA[(R.d + k) % ROTA.length]; got = nextFor(m, ASKED, R.mc[m] || 0, R.recent || [], levelFor(R.streak || 0)); if (got) R.mc[m] = (R.mc[m] || 0) + 1; } // harder as the streak grows
   if (!got) { const id = `q:math:${QUICK.templates[R.d % QUICK.templates.length]}:${1 + Math.floor(Math.random() * 1e9)}`; got = { id, sig: id }; } // every family spent: unreachable in practice
   ASKED.add(got.sig); S.asked.push(got.sig);
   if (got.id.startsWith('q:math:')) R.recent = [...(R.recent || []).filter(x => !x.includes(':')), got.id.split(':')[2]].slice(-5); // spread the arithmetic types out
@@ -706,7 +744,7 @@ function render() {
 const speedRules = () => SPEED.map(t => `+${t[1]} within ${t[0]} seconds`).join(', ');
 function startUI(D) {
   const parts = [tabs('daily'), metaRow(`Daily № ${D.n}`, dayLabel()), el('<h1 class="h1">Today’s run</h1>'),
-    P('explain', 'Five rounds, then a final clue with a wager. Everyone gets the same run today.'),
+    P('explain', 'Five rounds from five different games, then a final clue with a wager. Everyone gets the same run today.'),
     el(`<div class="card"><h3>Speed bonus</h3><ul class="speedtiers">${SPEED.map(t => `<li><b>+${t[1]}</b> <span>${esc(t[2])}</span> <span>within ${t[0]} seconds</span></li>`).join('')}<li><b>+0</b> <span>Slowww Solve</span> <span>after 30 seconds</span></li></ul><p class="fine">The clock starts after your reading time: a quarter of a second for every word on screen. The bonus needs 60 points or more on the round. The final clue has no clock.</p></div>`)];
   mount(parts); dock(button('Start the clock', () => { D.go = 1; save(); render(); }));
 }
@@ -762,7 +800,7 @@ function freeUI(mode) {
     S.fn[mode]++; S.free = { mode, id, sv: {}, no: S.fn[mode] }; save();
   }
   const r = getRound(S.free.id);
-  play(r, { sv: S.free.sv, left: `${MODES[mode].short}, question ${fmt(S.free.no || S.fn[mode])}`, save, nextLabel: 'Next question', commit: () => save(), next: () => { S.free = null; save(); render(); } });
+  play(r, { sv: S.free.sv, left: `${MODES[mode].short}, question ${fmt(S.free.no || S.fn[mode] || 1)}`, save, nextLabel: 'Next question', commit: () => save(), next: () => { S.free = null; save(); render(); } });
 }
 
 /* ---------------------------------------------------------------- final clue with a wager */

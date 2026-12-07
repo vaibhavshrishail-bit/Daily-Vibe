@@ -387,6 +387,11 @@ input[type=range]::-webkit-slider-runnable-track{border:0;background:var(--edge)
 .tiles{gap:10px}.tiles div{padding:12px}.tiles b{font:800 30px/1 var(--display)}.tiles span{font-size:13px}
 .speedtiers li{grid-template-columns:58px 1fr auto;padding:10px 0}.speedtiers b{font:800 22px/1 var(--display)}.speedtiers span{font-weight:600}.speedtiers span:last-child{font-weight:500;font-size:14.5px}
 .clock{border:1.5px solid var(--edge);border-radius:14px;min-width:64px}
+/* zoom on map plates */
+.z-ctl{position:absolute;right:8px;top:8px;z-index:2;display:flex;flex-direction:column;gap:6px}
+.z-ctl button{width:40px;height:40px;padding:0;border:1.5px solid var(--edge);border-radius:12px;background:var(--sheet);color:var(--ink);font:700 22px/1 var(--ui);box-shadow:0 1px 4px rgba(0,0,0,.28)}
+.z-ctl button[disabled]{opacity:.5}
+.plate{overflow:hidden}
 /* the share sheet */
 .cardhint{margin:0;max-width:440px;text-align:center;font:500 14px/1.4 var(--ui);color:#c9d6e6}
 .cardbtns{flex-wrap:wrap}.cardbtns .btn{box-shadow:none}.cardbtns .btn:first-child{flex:1 0 100%;background:#f47fc0;color:#2a0a1c}

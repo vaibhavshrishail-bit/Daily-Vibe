@@ -5,9 +5,10 @@ const GEO = Object.values(global).find(v => Array.isArray(v) && v[0] && v[0].kin
 global.localStorage = { getItem: () => null, setItem() {} }; global.matchMedia = () => ({ matches: false }); require(path.join(__dirname, '../src/deep.js'));
 require('esbuild').buildSync({ entryPoints: [path.join(__dirname, '../src/core.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(__dirname, '.core-speed.cjs'), logLevel: 'error' });
 const CORE = require('./.core-speed.cjs'), read = id => CORE.readSecs(R(id)) * 1000;
-const PLAN = CORE.dailyPlan(4).rounds; // whatever today’s bank deals for Daily № 4: an image pin, then three choice or estimate rounds, then the computed one
+const TODAY4 = CORE.dailyPlan(4); // this test is about the clock, so it plays a fixed run: an image pin, the day's three written choice or estimate rounds, then a computed one
+const PLAN = ['ganges-delta', ...TODAY4.rounds.filter(id => !id.startsWith('fill')).slice(0, 3), 'fill:4:4'];
 const right = async (T, id) => { const r = R(id), page = T.page; if (r.choices) await page.locator('.opt').nth(r.correct).click(); else if (await page.locator('.entry input').count()) await page.locator('.entry input').fill(String(Math.round(r.answer() * 10) / 10)); else await page.$eval('input[type=range]', (e, x) => { e.value = Math.round(x / +e.step) * +e.step; e.dispatchEvent(new Event('input', { bubbles: true })); }, r.answer()); await T.dock(await page.locator('#dock .btn').count() - 1); if (/Second look/.test(await T.text())) await T.dock(0); };
-const DAY = '2026-12-08', seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [], exp: [] }, daily: {}, free: null, view: 'daily', day: DAY };
+const DAY = '2026-12-08', seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [], exp: [] }, daily: { [DAY]: { n: 4, rounds: PLAN, fid: TODAY4.final.id, themed: false, speed: true, idx: 0, cur: {}, results: [], done: false } }, free: null, view: 'daily', day: DAY };
 const tierOf = (ms0, id) => { const ms = Math.max(0, ms0 - (id ? read(id) : 0)); return tier0(ms); };
 const tier0 = ms => ms <= 3000 ? ['Lightning Solve', 50] : ms <= 10000 ? ['Sprint Solve', 30] : ms <= 30000 ? ['Normal Solve', 10] : ['Slowww Solve', 0];
 (async () => {
@@ -56,10 +57,11 @@ const tier0 = ms => ms <= 3000 ? ['Lightning Solve', 50] : ms <= 10000 ? ['Sprin
   d = await D(); T.ok(d.results[3].score === 100 && d.results[3].tier === 'Slowww Solve' && d.results[3].bonus === 0, `round 4: right but past 30 seconds is a ${d.results[3].tier}, +${d.results[3].bonus}`);
   T.ok(/Slowww Solve: \+0/.test(await page.locator('.speedline').innerText()), 'the slow reveal says so');
   await T.dock();
-  // round 5 is the day's computed geography question, the same for everyone
-  { const st = await T.state(), id = st.daily[DAY].rounds[4]; T.ok(id === 'fill:4:4' && /Daily № 4, round 5 of 5/.test(await T.text()) && /Geography Detective/.test(await T.text()) && await page.locator('#dock .clock').count() === 1, 'round 5 is the computed geography round, on the clock');
+  // round 5 is the day's computed question, the same for everyone: on Daily № 4 that slot belongs to Close Enough
+  { const st = await T.state(), id = st.daily[DAY].rounds[4]; T.ok(id === 'fill:4:4' && /Daily № 4, round 5 of 5/.test(await T.text()) && /Close Enough/.test(await T.text()) && await page.locator('#dock .clock').count() === 1, 'round 5 is the computed round of that slot’s game, on the clock');
     await T.shot('s-round5');
     if (await page.locator('.opt').count()) { T.ok(await page.locator('.opt').count() === 4, 'it offers four options'); await page.locator('.opt').first().click(); }
+    else if (await page.locator('.entry input').count()) await page.locator('.entry input').fill('100');
     else await page.$eval('input[type=range]', e => { e.value = (+e.min + +e.max) / 3; e.dispatchEvent(new Event('input', { bubbles: true })); });
     await T.dock(await page.locator('#dock .btn').count() - 1); if (/Second look/.test(await T.text())) await T.dock(0); await page.waitForTimeout(400);
     T.ok(await page.locator('.stamp').count() === 1 && await page.locator('.report').count() === 1, 'it reaches its reveal, with the report link'); }
