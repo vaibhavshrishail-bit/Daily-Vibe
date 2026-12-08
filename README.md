@@ -67,8 +67,8 @@ A mobile-first educational arcade. Open it on a phone:
 
 ## The written bank
 
-173 rounds (40 geography, 18 language, 24 estimation, 21 experiments, 17 history, 18 space and Earth, 18 life,
-17 arts), 45 final clues and 3 themed days. Every round was checked against the source linked on its reveal,
+193 rounds (40 geography, 18 language, 24 estimation, 21 experiments, 17 history, 33 space and Earth, 18 life,
+22 arts), 45 final clues and 3 themed days. Every round was checked against the source linked on its reveal,
 which was read on the day the round was written, and each carries a second, longer explanation. Rounds that could
 not be verified were left out. `source/src/shelf.json` lists rounds kept in the files but not dealt.
 

@@ -53,9 +53,9 @@ export const MODES = {
   est: { name: 'Close Enough', short: 'Close Enough', blurb: 'Estimate first, then see the quickest route to the neighborhood.' },
   exp: { name: 'Call the Experiment', short: 'Experiment', blurb: 'Predict the result of an experiment. Some then change one thing and ask again.' },
   hist: { name: 'Time Detective', short: 'History', blurb: 'History and timelines. Place the moment, or work out which came first.' },
-  sky: { name: 'Sky and Stone', short: 'Space & Earth', blurb: 'Planets, the Moon, seasons, oceans and earthquakes, by the numbers.' },
+  sky: { name: 'Sky and Stone', short: 'Space & Earth', blurb: 'Stars, planets and the Moon above; oceans, seasons and earthquakes below.' },
   life: { name: 'Body of Evidence', short: 'Life', blurb: 'Life science and the human body: blood, genes, cells and breath.' },
-  arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry and color. Read the notation and count the beats.' },
+  arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry, color and great buildings.' },
   logic: { name: 'Process of Elimination', short: 'Logic', blurb: 'A few clues and one answer that can be proved. No outside facts needed.' },
 };
 
