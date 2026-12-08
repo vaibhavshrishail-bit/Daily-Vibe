@@ -10,7 +10,20 @@ const og = `<body style="margin:0;width:1200px;height:630px;background:#0b161b;p
 <div style="position:absolute;left:92px;top:262px;width:170px;height:4px;background:linear-gradient(90deg,#e6c36a 68%,#4de8ff 68%)"></div>
 <div style="position:absolute;left:90px;top:304px;font:600 40px/1.3 'Exo 2';color:#e8f0ea;max-width:1060px">Five rounds and a wagered final clue.<br>Maps, languages, science and mental math.</div>
 <div style="position:absolute;left:90px;top:448px;display:flex;gap:14px;align-items:center">${[2, 1, 2, 2, 0].map(b => `<div style="width:44px;height:44px;box-sizing:border-box;border:4px solid #e6c36a;background:${b === 2 ? '#e6c36a' : b === 1 ? 'linear-gradient(90deg,#e6c36a 50%,transparent 50%)' : 'transparent'}"></div>`).join('')}<div style="width:36px;height:36px;margin-left:12px;transform:rotate(45deg);background:#ff4fa3"></div></div></body>`;
-const icon = px => `<body style="margin:0;width:${px}px;height:${px}px;background:#0b161b;display:grid;place-items:center">${MARK('#4de8ff', '#ff4fa3', Math.round(px * 0.74))}</body>`;
+// The app icon: the initials in the display face, gold with a shaded edge, over the night-teal ground with faint contour lines and
+// the cyan-to-magenta wave from the mark. Everything sits inside the middle 80%, so a round or squircle mask never clips it.
+const iconWaves = Array.from({ length: 7 }, (_, k) => { let d = ''; for (let i = 0; i <= 48; i++) { const x = i * 512 / 48, y = 40 + k * 76 + Math.sin(i / 5.5 + k * 1.4) * 15 + Math.sin(i / 2.1 + k) * 5; d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); } return `<path d="${d}" fill="none" stroke="#4de8ff" stroke-opacity="${k % 2 ? 0.07 : 0.11}" stroke-width="2.5"/>`; }).join('');
+const icon = px => `<body style="margin:0;width:${px}px;height:${px}px;overflow:hidden;background:#0a1317"><style>${FONTS}</style><svg viewBox="0 0 512 512" width="${px}" height="${px}" xmlns="http://www.w3.org/2000/svg"><defs>
+<radialGradient id="bg" cx="28%" cy="18%" r="105%"><stop offset="0" stop-color="#245867"/><stop offset=".42" stop-color="#122c35"/><stop offset="1" stop-color="#060d10"/></radialGradient>
+<radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#e6c36a" stop-opacity=".2"/><stop offset="1" stop-color="#e6c36a" stop-opacity="0"/></radialGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c9"/><stop offset=".42" stop-color="#ecca74"/><stop offset="1" stop-color="#a87c28"/></linearGradient>
+<linearGradient id="wave" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4de8ff"/><stop offset="1" stop-color="#ff4fa3"/></linearGradient>
+<linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="drop" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="9" stdDeviation="8" flood-color="#000" flood-opacity=".6"/></filter>
+<filter id="glow" x="-20%" y="-300%" width="140%" height="700%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect width="512" height="512" fill="url(#bg)"/>${iconWaves}<ellipse cx="256" cy="236" rx="230" ry="170" fill="url(#halo)"/><rect width="512" height="512" fill="url(#sheen)"/>
+<g filter="url(#drop)"><text x="254" y="322" text-anchor="middle" font-family="Marcellus" font-size="258" letter-spacing="-4" fill="#7a5a18">DV</text><text x="254" y="317" text-anchor="middle" font-family="Marcellus" font-size="258" letter-spacing="-4" fill="url(#gold)">DV</text></g>
+<path d="M112 392c36 0 42-24 74-24 28 0 32 20 62 20s36-22 64-22 40 26 88 26" fill="none" stroke="url(#wave)" stroke-width="13" stroke-linecap="round" filter="url(#glow)"/></svg></body>`;
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const fs = require('fs'), tmp = path.join(__dirname, '../dist/_brand.html');

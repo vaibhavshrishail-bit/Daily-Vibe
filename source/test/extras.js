@@ -90,10 +90,20 @@ let fails = 0;
     T.ok(before.qs === 0 && after.qs === 1 && after.games.lang === 1, 'one question answered, one counted, under its game');
     fails += await T.done(); }
   { // the eighth game completes "Eight for eight"; a pinned city counts as geography
-    const life = { runs: 0, top: 0, fin: 0, light: 0, qs: 7, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, games: { hist: 1, lang: 1, sky: 1, est: 1, life: 1, exp: 1, arts: 1, logic: 1 } };
+    const life = { runs: 0, top: 0, fin: 0, light: 0, qs: 7, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, games: { hist: 1, lang: 1, sky: 1, earth: 1, est: 1, life: 1, exp: 1, arts: 1, logic: 1 } };
     const T = await open({ state: { ...base(), view: 'run', life, badges: {}, run: { n: 7, d: 0, pts: 0, streak: 0, q: 7, recent: [], cur: { id: 'q:n4:3:40:90:150', no: 8, sv: {} } } }, date: at(8) }); const { page } = T;
     await page.locator('.opt').nth(0).click(); await T.dock(); const s = await T.state();
-    T.ok(s.life.games.geo === 1 && s.badges.eight === '2026-12-08' && /Nine for nine/.test(await page.locator('.toast.wide').innerText().catch(() => '')), 'answering in the last of the nine games reaches “Nine for nine”: ' + JSON.stringify(s.life.games));
+    T.ok(s.life.games.geo === 1 && s.badges.eight === '2026-12-08' && /Every game/.test(await page.locator('.toast.wide').innerText().catch(() => '')), 'answering in the last of the games reaches “Every game”: ' + JSON.stringify(s.life.games));
+    fails += await T.done(); }
+  { // Add to Home Screen: Settings opens a walkthrough worded for the browser in use, here Chrome on an iPhone
+    const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1';
+    const T = await open({ state: { ...base(), view: 'home', how: 1 }, date: at(8), setup: page => page.addInitScript(u => Object.defineProperty(navigator, 'userAgent', { get: () => u }), ua) }); const { page } = T;
+    await page.locator('#view .btn', { hasText: 'Add to Home Screen' }).click(); await page.waitForTimeout(250);
+    const t = await T.text();
+    T.ok(/In Chrome on your iPhone/.test(t) && /at the end of the address bar/.test(t) && /Edit Actions/.test(t) && await page.locator('.steps li').count() === 3, 'the walkthrough names Chrome on iPhone and gives three steps');
+    T.ok(await page.locator('.a2hs img').evaluate(i => i.complete && i.naturalWidth === 180), 'and it shows the app icon');
+    await T.shot('x-a2hs'); await T.dock(); await page.waitForTimeout(200);
+    T.ok((await T.state()).a2hs === 1 && !/In Chrome on your iPhone/.test(await T.text()), 'Done goes back to the games');
     fails += await T.done(); }
   console.log(fails ? `${fails} FAILED` : 'EXTRAS PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -45,7 +45,7 @@ SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...
       const d = p.rounds.map((id, j) => C.diffOf(id, p.modes[j])); ok(d.every((v, j) => j === 0 || d[j - 1] <= v), `day ${n} runs from gentler to harder: ${d.join(' ')}`);
       ok(fills >= 1, 'at least one slot a day is computed: day ' + n); if (p.modes.includes('logic')) ok(!C.ROUND[p.rounds[p.modes.indexOf('logic')]], 'the logic slot is computed: day ' + n);
       p.modes.forEach(m => { since[m] = (since[m] || 0) + 1; }); sinceDays++;
-      if (sinceDays % 9 === 0) ok(C.GAMES.length === 9 && C.GAMES.every(m => since[m] === sinceDays / 9 * 5), `after ${sinceDays} days of the nine-game ring every game has had the same number of rounds: ${JSON.stringify(since)}`);
+      if (sinceDays % C.GAMES.length === 0) ok(C.GAMES.length === 10 && C.GAMES.every(m => since[m] === sinceDays / C.GAMES.length * 5), `after ${sinceDays} days of the ring every game has had the same number of rounds: ${JSON.stringify(since)}`);
     }
     p.modes.forEach(m => { share[m] = (share[m] || 0) + 1; }); variety++;
     const written = p.rounds.filter(id => C.ROUND[id]); if (written.length < 4 && !firstGap) firstGap = n;
@@ -67,13 +67,13 @@ ok(C.readSecs({ prompt: 'One two three four five six seven eight nine ten eleven
 for (const r of Object.values(C.ROUND)) { ok(typeof r.deep === 'string' && r.deep.split(' ').length >= 25, 'longer story ' + r.id); ok(r.deep !== r.explain, 'longer story adds to the explanation ' + r.id); ok(!/undefined|NaN/.test(r.deep), 'clean text ' + r.id); }
 { const DIFF = require('../src/difficulty.json'), ids = Object.keys(C.ROUND); ok(ids.every(id => Number.isInteger(DIFF[id]) && DIFF[id] >= 3 && DIFF[id] <= 9), 'every written round has a difficulty estimate from 3 to 9; missing: ' + ids.filter(id => !Number.isInteger(DIFF[id])).slice(0, 6)); }
 ok(B.finals.filter(f => !f.deep).length <= 2, 'finals without a longer story: ' + B.finals.filter(f => !f.deep).map(f => f.id));
-for (const m of ['hist', 'sky', 'life', 'arts']) { ok(B[m].length >= 6, m + ' has at least six rounds'); for (const r of B[m]) {
+for (const m of ['hist', 'sky', 'earth', 'life', 'arts']) { ok(B[m].length >= 6, m + ' has at least six rounds'); for (const r of B[m]) {
   ok(r.mode === m && ['est', 'lang'].includes(r.engine) && r.title && r.prompt && r.sources.length >= 1 && r.sources.every(x => /^https:\/\/en\.wikipedia\.org\/wiki\//.test(x.u)), 'fields ' + r.id);
   if (r.engine === 'lang') ok(r.ev.length >= 2 && r.choices.length >= 3 && r.correct < r.choices.length && r.hints.length >= 1 && r.hints.length <= 2 && r.parts.length >= 1 && r.explain && r.tag, 'evidence round ' + r.id);
   else { const a = r.answer(); ok(isFinite(a) && r.mental && C.estPct(r, a) === 1, 'estimate round ' + r.id);
     if (r.input.type === 'slider') { ok(a > r.input.min && a < r.input.max, 'slider holds answer ' + r.id); ok(C.estPct(r, Math.round(a / r.input.step) * r.input.step) === 1, 'slider stop earns full credit ' + r.id); }
     else ok(C.estPct(r, C.parseNumber(String(Math.round(a)), r.input)) === 1, 'typed answer ' + r.id); } } }
-{ const g = id => B.hist.concat(B.sky, B.life, B.arts).find(r => r.id === id).answer();
+{ const g = id => B.hist.concat(B.sky, B.earth, B.life, B.arts).find(r => r.id === id).answer();
   ok(g('h-east-west') === 977 && g('h-flight-moon') === 66 && g('a-numerals') === 1813 && g('a-octave') === 1760 && g('l-codons') === 64 && g('l-mendel') === 25 && g('l-cell') === 4 && g('l-breath') === 8640 && g('s-ocean') === 2500 && g('s-quake') === 1000, 'new-category arithmetic');
   ok(Math.abs(g('s-moons') - 3.668) < 0.001 && Math.abs(g('s-echo') - 2.533) < 0.001, 'moon sums'); ok(Math.abs(152.1 / 147.1 - 1.034) < 0.001, 'orbit varies by about 3%'); ok(2600 - 30 > 30 + 1969, 'Cleopatra is nearer the Moon landing'); ok(1325 - 1096 > 200, 'Oxford is older by two centuries'); }
 console.log('day 1:', C.dailyPlan(1).rounds.join(', '), '| final', C.dailyPlan(1).final.id); console.log('day 2:', C.dailyPlan(2).rounds.join(', '), '| final', C.dailyPlan(2).final.id); console.log('day 6:', C.dailyPlan(6).rounds.join(', '), '| final', C.dailyPlan(6).final.id);

@@ -999,3 +999,10 @@
       deep: 'Brunelleschi engineered the dome of Florence Cathedral. Work on it began in 1420 and was finished in 1436. He used a double shell of brick, and the shells were raised without the wooden centering that would normally hold a dome up from below during construction. It is still the largest masonry dome ever constructed.' },
   );
 })();
+
+/* December 8, 2026: Sky and Stone becomes two games. Night Sky keeps the key "sky"; the rounds about the Earth move to "earth".
+   Ids are unchanged, so days already played still find their rounds. */
+(() => {
+  const B = window.OXBOW_BANK, E = new Set(['s-seasons', 's-ocean', 's-quake', 's-deep', 's-tides', 's-ridge', 's-air', 's-oceans', 's-gulf-stream', 's-pacific', 's-reef', 's-tsunami']);
+  B.earth = [...(B.earth || []), ...B.sky.filter(r => E.has(r.id))]; B.sky = B.sky.filter(r => !E.has(r.id));
+})();

@@ -108,7 +108,7 @@ function yearRound(id, i) {
     mental: `${cap1(E[0])}: ${y}.`, sources: evSrc(i) });
 }
 
-/* ================================================================ Sky and Stone */
+/* ================================================================ Night Sky and Restless Earth */
 const CITIES = window.OXBOW_CITIES || [], RAD = Math.PI / 180;
 export const TILT = 23.44; // Earth's axial tilt in degrees, as read on the cited page
 const SRC_S = { tilt: WP('Axial tilt', 'Axial_tilt'), zen: WP('Solar zenith angle', 'Solar_zenith_angle'), rise: WP('Sunrise equation', 'Sunrise_equation'), nasa: { t: 'NASA Planetary Fact Sheet', u: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/' },
@@ -120,20 +120,20 @@ export const dayHours = (lat, decl) => { const x = -Math.tan(lat * RAD) * Math.t
 const SUN_NOTE = 'The Sun’s center at local solar noon, with no bending of light by the air. Earth’s tilt is taken as 23.44°.';
 function sunRound(id, ci, s) {
   const c = CITIES[ci], S = SEASON[s]; if (!c || !S) return null; const alt = noonAlt(c[3], S[1]); if (alt < 1) return null; const off = Math.abs(c[3] - S[1]);
-  return est(id, 'sky', { title: `Noon over ${c[0]}`, given: [['City', place(c)], ['Its latitude', latT(c[3])], ['Date', S[0]], ['Sun straight overhead at', S[1] ? latT(S[1]) : 'the equator']],
+  return est(id, 'earth', { title: `Noon over ${c[0]}`, given: [['City', place(c)], ['Its latitude', latT(c[3])], ['Date', S[0]], ['Sun straight overhead at', S[1] ? latT(S[1]) : 'the equator']],
     prompt: 'How high above the horizon is the Sun at noon?', unit: '°', answer: () => alt, input: { type: 'slider', min: 0, max: 90, step: 1 }, tol: { abs: [3, 30] }, digits: 1,
     mental: `${c[0]} is ${off.toFixed(1)}° of latitude from the place where the Sun is overhead, so the noon Sun stands ${off.toFixed(1)}° short of straight up: 90 − ${off.toFixed(1)} = ${alt.toFixed(1)}°.`, assumptions: SUN_NOTE, sources: [SRC_S.zen, SRC_S.tilt, SRC_S.ne] });
 }
 function sun4Round(id, s, ix) {
   const S = SEASON[s]; if (!S || ix.some(i => !CITIES[i])) return null; const alt = i => noonAlt(CITIES[i][3], S[1]), sorted = ix.slice().sort((a, b) => alt(b) - alt(a)); if (alt(sorted[0]) - alt(sorted[1]) < 4 || alt(sorted[3]) < 1) return null;
   const opts = shuffle(ix, seeded(id)), w = sorted[0];
-  return base(id, 'sky', { title: 'The highest noon Sun', tag: S[0], prompt: `At the ${S[0]}, over which of these cities does the noon Sun stand highest?`, choices: opts.map(i => ({ t: place(CITIES[i]) })), correct: opts.indexOf(w),
+  return base(id, 'earth', { title: 'The highest noon Sun', tag: S[0], prompt: `At the ${S[0]}, over which of these cities does the noon Sun stand highest?`, choices: opts.map(i => ({ t: place(CITIES[i]) })), correct: opts.indexOf(w),
     hints: [`On that date the Sun is straight overhead at ${S[1] ? latT(S[1]) : 'the equator'}.`], partsTitle: 'Noon Sun height', parts: sorted.map(i => ({ n: `${alt(i).toFixed(0)}°`, en: `${CITIES[i][0]}, at ${latT(CITIES[i][3])}` })),
     explain: `${CITIES[w][0]}. The noon Sun is highest for the city nearest in latitude to the place where the Sun is overhead that day, ${S[1] ? latT(S[1]) : 'the equator'}.`, assumptions: SUN_NOTE, sources: [SRC_S.zen, SRC_S.tilt, SRC_S.ne] });
 }
 function daylRound(id, ci, s) {
   const c = CITIES[ci], S = SEASON[s]; if (!c || s > 1 || Math.abs(c[3]) > 60 || Math.abs(c[3]) < 5) return null; const h = dayHours(c[3], S[1]), summer = (c[3] > 0) === (S[1] > 0);
-  return est(id, 'sky', { title: `Daylight in ${c[0]}`, given: [['City', place(c)], ['Its latitude', latT(c[3])], ['Date', S[0]]], prompt: 'About how many hours pass between sunrise and sunset?', unit: 'hours', answer: () => h,
+  return est(id, 'earth', { title: `Daylight in ${c[0]}`, given: [['City', place(c)], ['Its latitude', latT(c[3])], ['Date', S[0]]], prompt: 'About how many hours pass between sunrise and sunset?', unit: 'hours', answer: () => h,
     input: { type: 'slider', min: 0, max: 24, step: 0.5 }, tol: { abs: [0.6, 5] }, digits: 1,
     mental: `At the equator the day stays near 12 hours all year. Away from it the swing grows with latitude: at ${latT(c[3])} this is the ${summer ? 'longest' : 'shortest'} day of the year, about ${h.toFixed(1)} hours.`,
     assumptions: 'Sunrise and sunset are taken as the Sun’s center crossing a flat horizon, with no bending of light by the air. Printed sunrise tables add a few minutes at each end.', sources: [SRC_S.rise, SRC_S.tilt, SRC_S.ne] });
@@ -142,7 +142,7 @@ export const lonGap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 18
 export const solarOK = (a, b) => lonGap(a[2], b[2]) >= 30;
 function solarRound(id, i, j) {
   const A = CITIES[i], B = CITIES[j], d = lonGap(A[2], B[2]), h = d / 15;
-  return est(id, 'sky', { title: `${A[0]} and ${B[0]} by the Sun`, given: [[A[0], `longitude ${lonT(A[2])}`], [B[0], `longitude ${lonT(B[2])}`]], prompt: 'By the Sun, not by the clock: how many hours apart do the two cities reach noon?', unit: 'hours', answer: () => h,
+  return est(id, 'earth', { title: `${A[0]} and ${B[0]} by the Sun`, given: [[A[0], `longitude ${lonT(A[2])}`], [B[0], `longitude ${lonT(B[2])}`]], prompt: 'By the Sun, not by the clock: how many hours apart do the two cities reach noon?', unit: 'hours', answer: () => h,
     input: { type: 'slider', min: 0, max: 12, step: 0.5 }, tol: { abs: [0.5, 4] }, digits: 1, mental: `The Earth turns 15° every hour. The cities are ${d.toFixed(1)}° of longitude apart the short way round: ${d.toFixed(1)} ÷ 15 = ${h.toFixed(1)} hours.`,
     assumptions: 'Solar noon, when the Sun is highest. Clock time differs because time zones are drawn along borders.', sources: [SRC_S.rise, SRC_S.ne] });
 }
@@ -177,18 +177,18 @@ function plxRound(id, kind, i) {
 export const MOHS = ['Talc', 'Gypsum', 'Calcite', 'Fluorite', 'Apatite', 'Orthoclase feldspar', 'Quartz', 'Topaz', 'Corundum', 'Diamond']; // hardness 1 to 10, in order
 function mohsRound(id, i, j) {
   const hard = Math.max(i, j), soft = Math.min(i, j), flip = (i * 7 + j) % 2 === 1, a = flip ? hard : soft, b = flip ? soft : hard;
-  return base(id, 'sky', { title: `${MOHS[soft]} and ${MOHS[hard]}`, tag: 'Mohs hardness', prompt: `Rub ${MOHS[a].toLowerCase()} against ${MOHS[b].toLowerCase()}. Which one scratches the other?`, ...two(MOHS[a], MOHS[b], a === hard),
+  return base(id, 'earth', { title: `${MOHS[soft]} and ${MOHS[hard]}`, tag: 'Mohs hardness', prompt: `Rub ${MOHS[a].toLowerCase()} against ${MOHS[b].toLowerCase()}. Which one scratches the other?`, ...two(MOHS[a], MOHS[b], a === hard),
     hints: [`${MOHS[soft]} is number ${soft + 1} on the ten-step Mohs scale.`], partsTitle: 'On the Mohs scale', parts: [{ n: String(a + 1), en: MOHS[a] }, { n: String(b + 1), en: MOHS[b] }], explain: `${MOHS[hard]}. It is ${hard + 1} on the Mohs scale and ${MOHS[soft].toLowerCase()} is ${soft + 1}: the harder mineral scratches the softer one.`, sources: [SRC_S.mohs] });
 }
 function mohs4Round(id, ix) {
   const soft = ix.reduce((s, v) => s + v, 0) % 2 === 1, w = soft ? Math.min(...ix) : Math.max(...ix), opts = shuffle(ix, seeded(id));
-  return base(id, 'sky', { title: soft ? 'The softest of four' : 'The hardest of four', tag: 'Mohs hardness', prompt: `Which of these four minerals is the ${soft ? 'softest' : 'hardest'}?`, choices: opts.map(i => ({ t: MOHS[i] })), correct: opts.indexOf(w),
+  return base(id, 'earth', { title: soft ? 'The softest of four' : 'The hardest of four', tag: 'Mohs hardness', prompt: `Which of these four minerals is the ${soft ? 'softest' : 'hardest'}?`, choices: opts.map(i => ({ t: MOHS[i] })), correct: opts.indexOf(w),
     partsTitle: 'On the Mohs scale', parts: ix.slice().sort((a, b) => a - b).map(i => ({ n: String(i + 1), en: MOHS[i] })), explain: `${MOHS[w]}, number ${w + 1} of 10 on the Mohs scale.`, sources: [SRC_S.mohs] });
 }
 function quakeRound(id, a, b, k) {
   const d = b - a; if (!(a >= 4 && b <= 9 && d >= 1 && d <= 3 && (k === 'a' || k === 'e'))) return null;
   const amp = { 1: '10 times', 2: '100 times', 3: '1,000 times' }, en = { 1: 'about 32 times', 2: 'about 1,000 times', 3: 'about 32,000 times' }, right = k === 'a' ? amp[d] : en[d];
-  return base(id, 'sky', { title: `Magnitude ${a} and magnitude ${b}`, tag: 'Earthquakes', prompt: k === 'a' ? `A magnitude ${b} earthquake is recorded beside a magnitude ${a}. How much larger is its measured wave height?` : `How much more energy does a magnitude ${b} earthquake release than a magnitude ${a}?`,
+  return base(id, 'earth', { title: `Magnitude ${a} and magnitude ${b}`, tag: 'Earthquakes', prompt: k === 'a' ? `A magnitude ${b} earthquake is recorded beside a magnitude ${a}. How much larger is its measured wave height?` : `How much more energy does a magnitude ${b} earthquake release than a magnitude ${a}?`,
     ...four(id, right, k === 'a' ? [`${d + 1} times`, `${d * 10 + 10} times`, en[d], amp[d === 3 ? 2 : d + 1]] : [amp[d], `${d * 10 + 10} times`, `${d + 1} times`, en[d === 1 ? 2 : 1]]),
     explain: k === 'a' ? `${cap1(right)}. Each whole step on the scale is ten times the measured wave height, so ${d} step${d === 1 ? '' : 's'} is ${amp[d]}.` : `${cap1(right)}. Each whole step is about 32 times the energy (10 to the power 1.5), and two steps is exactly 1,000 times.`, sources: k === 'a' ? [SRC_S.ml] : [SRC_S.mw] });
 }
@@ -412,7 +412,7 @@ function expRound(id, tpl, n) {
 }
 
 /* ================================================================ the register: ids, lists and counts */
-export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', sun: 'sky', sun4: 'sky', dayl: 'sky', solar: 'sky', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'sky', mohs4: 'sky', quake: 'sky',
+export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', sun: 'earth', sun4: 'earth', dayl: 'earth', solar: 'earth', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'earth', mohs4: 'earth', quake: 'earth',
   codon: 'life', aa: 'life', dna: 'life', charg: 'life', abo: 'life', don: 'life', rec: 'life', punn: 'life', vent: 'life', card: 'life', mag: 'life', grow: 'life', hw: 'life',
   key: 'arts', deg: 'arts', degm: 'arts', iv: 'arts', semi: 'arts', triad: 'arts', beat: 'arts', bar: 'arts', metre: 'arts', foot: 'arts', hex: 'arts', mixl: 'arts', paper: 'arts', exp: 'exp', ...Object.fromEntries(LOGIC.map(k => [k, 'logic'])) };
 const range = n => Array.from({ length: n }, (_, i) => i), pairs = n => range(n).flatMap(i => range(n).filter(j => j > i).map(j => [i, j])), quads = n => { const out = []; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) out.push([a, b, c, d]); return out; };

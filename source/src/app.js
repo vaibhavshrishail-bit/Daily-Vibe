@@ -457,7 +457,7 @@ function pinUI(r, ctx) {
    None of the written rounds is dealt, so the run never overlaps the daily. Each device keeps a record of what it has been asked,
    and nothing on that record is asked again. Nothing is lost by stopping: the run waits where you left it. */
 const SOLID = 60; // a round at or above this keeps the streak going
-const ROTA = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts', 'logic']; // the endless run takes the nine games strictly in turn, so each gets an equal share
+const ROTA = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts', 'logic', 'earth']; // the endless run takes the games strictly in turn, so each gets an equal share
 const ASKED = new Set(S.asked);
 function runDeal() {
   const R = S.run; let got = null;
@@ -485,7 +485,7 @@ function runUI() {
 const bankSize = () => QUICK.count ? `More than ${fmt(Math.floor(QUICK.count.total / 1e5) * 1e5)}` : 'Thousands of';
 function runCard() {
   const R = S.run, going = R && R.n > 0;
-  const card = el(`<div class="today run"><p class="n">Endless run</p><p>${going ? `${fmt(R.n)} round${R.n === 1 ? '' : 's'} so far, averaging ${fmt(R.pts / R.n)} points. Streak ${R.streak}, best ${S.best.streak}.` : `${bankSize()} computed questions across all eight games. None repeats, and none comes from the daily.`}</p></div>`);
+  const card = el(`<div class="today run"><p class="n">Endless run</p><p>${going ? `${fmt(R.n)} round${R.n === 1 ? '' : 's'} so far, averaging ${fmt(R.pts / R.n)} points. Streak ${R.streak}, best ${S.best.streak}.` : `${bankSize()} computed questions across every game. None repeats, and none comes from the daily.`}</p></div>`);
   card.append(button(going ? 'Keep going' : 'Start the endless run', () => go('run')));
   return card;
 }
@@ -650,11 +650,35 @@ function shareCard(D, place) {
 }
 
 // After a first finished run, in a browser tab: how to keep the game one tap away. Shown until dismissed, never when already installed.
+/* Add to Home Screen. A web page cannot open that sheet itself on an iPhone, so the card leads to the exact steps for the browser in
+   use. Where the browser offers its own install prompt (Chrome on Android and on a computer), a button uses it. */
+let INSTALL = null; window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL = e; });
+const isInstalled = () => !!((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone);
+const SHAREGLYPH = '<svg class="glyph" viewBox="0 0 24 24" role="img" aria-label="a square with an arrow pointing up"><path d="M12 15V3.5M7.5 7.5 12 3l4.5 4.5M8 10.5H5.5v10h13v-10H16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function a2hsSteps() {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const add = 'Scroll down the list and tap <b>Add to Home Screen</b>.', done = 'Tap <b>Add</b>. The gold DV icon appears on your Home Screen.';
+  if (ios && /CriOS/.test(ua)) return ['In Chrome on your iPhone', [`Tap the share icon ${SHAREGLYPH} at the end of the address bar.`, add, done]];
+  if (ios && /FxiOS|EdgiOS|OPiOS/.test(ua)) return ['In this browser on your iPhone', [`Open the browser’s menu and tap <b>Share</b> ${SHAREGLYPH}.`, add, done]];
+  if (ios) return ['In Safari on your iPhone', [`Tap the share icon ${SHAREGLYPH} in the toolbar. If it is not showing, tap <b>•••</b> first.`, add, done]];
+  if (/Android/.test(ua)) return ['On your Android phone', ['Open the browser’s menu: the three dots at the top right.', 'Tap <b>Add to Home screen</b> or <b>Install app</b>.', 'Confirm. The gold DV icon appears on your Home screen.']];
+  return ['On a computer', ['Open the browser’s menu.', 'Choose <b>Install Daily Vibe</b>, <b>Add to Dock</b> or <b>Create shortcut</b>, whichever your browser offers.']];
+}
+function a2hsUI() {
+  const [where, steps] = a2hsSteps(), ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const parts = [tabs('home'), el('<h1 class="h1">Add to Home Screen</h1>'),
+    el('<div class="a2hs"><img src="apple-touch-icon.png" alt="The Daily Vibe icon: the letters DV in gold" width="76" height="76"><p class="explain">Daily Vibe gets its own icon and opens full screen, like an app. A website cannot add itself, so it takes three taps in your browser.</p></div>'),
+    el(`<section class="card"><h3>${esc(where)}</h3><ol class="steps">${steps.map(s => `<li><div>${s}</div></li>`).join('')}</ol>${ios ? '<p class="fine">No “Add to Home Screen” in the list? Scroll to the bottom of it, tap Edit Actions, and switch it on.</p>' : ''}</section>`)];
+  if (isInstalled()) parts.splice(2, 0, P('fine', 'You are using the Home Screen app right now.'));
+  mount(parts);
+  const btns = [button('Done', () => { S.a2hs = 1; save(); render(); })];
+  if (INSTALL) btns.unshift(button('Install now', () => { const p = INSTALL; INSTALL = null; p.prompt(); S.a2hs = 1; save(); }, 'ghost'));
+  dock(...btns);
+}
 function installNudge() {
-  const installed = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
-  if (installed || S.a2hs || !Object.values(S.daily).some(d => d.done)) return null;
-  const box = el('<section class="card nudge"><h3>Keep it one tap away</h3><p class="explain">Add Daily Vibe to your Home Screen: open your browser’s share menu and choose “Add to Home Screen”. It then opens like an app.</p></section>');
-  const b = button('Got it', () => { S.a2hs = 1; save(); box.remove(); }, 'ghost small'); b.style.alignSelf = 'flex-start'; box.append(b);
+  if (isInstalled() || S.a2hs || !Object.values(S.daily).some(d => d.done)) return null;
+  const box = el('<section class="card nudge"><div class="a2hs"><img src="apple-touch-icon.png" alt="" width="56" height="56"><div><h3>Put Daily Vibe on your Home Screen</h3><p class="explain">Its own icon, one tap to open, full screen.</p></div></div></section>');
+  const row = el('<div class="row"></div>'); row.append(button('Show me how', () => { a2hsUI(); header(); }, 'small'), button('Not now', () => { S.a2hs = 1; save(); box.remove(); }, 'ghost small')); box.append(row);
   return box;
 }
 
@@ -812,7 +836,7 @@ function nameUI(to) {
     S.name = v; save(); queueToday(); render();
   };
   input.addEventListener('input', () => { err.hidden = true; }); input.addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
-  mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">Welcome to Daily Vibe</h1>'), P('explain', 'A five-round run each day with a wagered final clue, the same for everyone. Then an endless run and nine single games: maps, languages, science, history, music, logic and mental math.'),
+  mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">Welcome to Daily Vibe</h1>'), P('explain', 'A five-round run each day with a wagered final clue, the same for everyone. Then an endless run and ten single games: maps, languages, space, the Earth, science, history, music, logic and mental math.'),
     box, P('fine', `Your scores in ${going} go on the leaderboard under this name, and anyone who opens the leaderboard can see it. No account and no email. You can change the name later.`)]);
   if (boardOn()) { const have = el('<button type="button" class="linkb">Played on another phone? Bring your progress here</button>'); have.addEventListener('click', () => { moveUI(true); header(); }); view.append(have); }
   dock(button(to === 'run' ? 'Start the endless run' : to.startsWith('free:') ? 'Start playing' : 'Start today’s run', start));
@@ -934,7 +958,7 @@ function shareText(D, place) {
 const rankText = p => `${ord(p.rank)} of ${fmt(p.total)} on today’s board${p.ahead != null ? `, ahead of ${p.ahead}% of players` : ''}.`;
 const depth = m => { const c = gameCount(m); return c === Infinity ? 'Fresh numbers every time' : c >= 1e6 ? `${(Math.floor(c / 1e5) / 10).toFixed(1)} million questions` : `${fmt(c)} questions`; };
 const ICON = { geo: '<path d="M17 4c-5 0-9 4-9 9 0 7 9 17 9 17s9-10 9-17c0-5-4-9-9-9z"/><circle cx="17" cy="13" r="3"/>', lang: '<path d="M5 7h24v16H17l-6 6v-6H5z"/><path d="M11 13h12M11 18h7"/>', est: '<path d="M5 13c4-5 8 4 12 0s8-5 12 0M5 22c4-5 8 4 12 0s8-5 12 0"/>', exp: '<path d="M13 4h8M14.5 4v9L6 27c-1 2 0 3 2 3h18c2 0 3-1 2-3l-8.5-14V4"/><path d="M10 21h14"/>' };
-Object.assign(ICON, { hist: '<circle cx="17" cy="17" r="11"/><path d="M17 10v7l5 3"/>', sky: '<circle cx="15" cy="18" r="8"/><path d="M4 24c8 2 20-6 26-14"/><circle cx="27" cy="8" r="2"/>', life: '<path d="M17 29s-11-7-11-15a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 8-11 15-11 15z"/><path d="M8 17h5l2-4 3 8 2-4h6"/>', arts: '<path d="M12 25V8l14-3v17"/><circle cx="9" cy="25" r="3.5"/><circle cx="23" cy="22" r="3.5"/>' });
+Object.assign(ICON, { earth: '<path d="M3 28l9-13 4 5 4-8 11 16z"/><path d="M18 8c-2-1-1-3 1-3s2-3 5-2"/>', hist: '<circle cx="17" cy="17" r="11"/><path d="M17 10v7l5 3"/>', sky: '<circle cx="15" cy="18" r="8"/><path d="M4 24c8 2 20-6 26-14"/><circle cx="27" cy="8" r="2"/>', life: '<path d="M17 29s-11-7-11-15a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 8-11 15-11 15z"/><path d="M8 17h5l2-4 3 8 2-4h6"/>', arts: '<path d="M12 25V8l14-3v17"/><circle cx="9" cy="25" r="3.5"/><circle cx="23" cy="22" r="3.5"/>' });
 ICON.logic = '<circle cx="15" cy="15" r="9"/><path d="M22 22l8 8M11 15l3 3 5-6"/>';
 function modeList() {
   const D = S.daily[today()], held = D && !D.done ? D.rounds : [];
@@ -1006,7 +1030,7 @@ function homeUI() {
   parts.push(...recordBlock(), ...badgeBlock(), ...pastBlock());
   const tog = el('<div class="toggles"></div>');
   const t1 = button(S.mute ? 'Sound: off' : 'Sound: on', () => { S.mute = !S.mute; save(); render(); if (!S.mute) sfx.pin(); }, 'ghost small'), t2 = button(S.calm ? 'Motion: reduced' : 'Motion: on', () => { S.calm = !S.calm; save(); render(); }, 'ghost small');
-  t1.setAttribute('aria-pressed', String(!S.mute)); t2.setAttribute('aria-pressed', String(!S.calm)); tog.append(t1, t2, button('How to play', () => { howUI(null); header(); }, 'ghost small')); if (boardOn()) tog.append(button('Move to another phone', () => { moveUI(); header(); }, 'ghost small'));
+  t1.setAttribute('aria-pressed', String(!S.mute)); t2.setAttribute('aria-pressed', String(!S.calm)); tog.append(t1, t2, button('How to play', () => { howUI(null); header(); }, 'ghost small'), button('Add to Home Screen', () => { a2hsUI(); header(); }, 'ghost small')); if (boardOn()) tog.append(button('Move to another phone', () => { moveUI(); header(); }, 'ghost small'));
   const counts = Object.keys(MODES).map(m => `${BANK[m].length} ${MODES[m].short.toLowerCase()}`).join(', ') + ` and ${BANK.finals.length + BANK.themes.length} final clues`;
   parts.push(el('<h2 class="h1" style="font-size:22px">Settings</h2>'), tog, P('fine', 'Scoring: every round is worth 100. A hint costs 20. Pins lose points with distance, estimates with how far off they land, and a second guess after a benchmark scores at 80%. In the endless run, a round of 60 or more keeps your streak going.'), P('fine', `Speed bonus, in the daily run from Daily № ${SPEED_FROM}: a round answered solidly (60 or more) earns ${speedRules()}, counted from the end of the reading time, a quarter of a second per word, which is shown counting down before the clock starts. Neither runs while the game is off screen.`), P('fine', `The daily and the single games draw on these written rounds: ${counts}.`), P('fine', QUICK.count ? `The endless run uses none of them. It draws on ${fmt(QUICK.count.total)} computed questions: ${fmt(QUICK.count.pin)} cities to pin, ${fmt(QUICK.count.ns)} north-or-south pairs, ${fmt(QUICK.count.km)} distances, ${fmt(QUICK.count.near)} which-is-closer questions, ${fmt(QUICK.count.area)} country-size pairs, ${fmt(QUICK.count.shape)} outlines, ${fmt(QUICK.count.cap)} capitals and ${fmt(QUICK.count.bd)} borders, plus four-option versions, ${QUICK.templates.length} kinds of calculation with fresh numbers each time, and the computed questions of the six other games. It starts with well-known cities and wide margins, and tightens after 5 and 15 solid rounds in a row. This device has been asked ${fmt(S.asked.length)} so far, and none is asked twice.` : 'The endless run uses computed questions only.'), P('fine', 'What is kept, and where. On this device: your progress, your name and a random id for this device. On the leaderboard, only if you play with a name: that name, your scores, each daily run’s round pattern, the device id (never shown to anyone) and a one-day fingerprint of your network, used only to stop one network flooding a board. No account, no email, no tracking, no advertising.'), P('fine', 'How the computed questions are kept accurate: city positions come from Natural Earth and were each matched to the GeoNames gazetteer; a country is used only if its listed area agrees with the area of its mapped outline; a capital or a border is used only where two datasets agree, and countries whose capital is moving or whose borders are disputed are left out; a comparison is asked only when the gap is far wider than any error in the data; and every answer is recalculated a second way before the game is published.'), P('fine', `Each written round was checked against the source linked on its reveal. Satellite views are NASA Blue Marble and NOAA relief imagery; maps are drawn from Natural Earth data. Progress is saved in this browser only.`));
   mount(parts); dock();
@@ -1131,7 +1155,7 @@ function howUI(to) {
   const sq = c => `<span class="sq"><i class="${c}"></i></span>`;
   mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">How to play</h1>'), notesList(steps),
     el(`<div class="card legend"><h3>Reading the squares</h3><ul><li>${sq('b2')} <span>85 points or more</span></li><li>${sq('b1')} <span>40 to 84 points</span></li><li>${sq('b0')} <span>Under 40</span></li><li>${sq('fin b2')} <span>The final clue, filled when you get it right</span></li></ul></div>`),
-    P('fine', 'Everyone gets the same run each day, and a new one unlocks at midnight, your time. Miss a day and nothing is lost. The endless run and the nine single games are open any time.')]);
+    P('fine', 'Everyone gets the same run each day, and a new one unlocks at midnight, your time. Miss a day and nothing is lost. The endless run and the single games are open any time.')]);
   dock(button(label, () => { S.how = 1; save(); if (to) render(); else go('home'); }));
 }
 
@@ -1149,7 +1173,7 @@ const TRACKS = [
 const FEATS = [
   { id: 'sweep', name: 'Clean sweep', how: 'Five full squares in one daily run', val: L => L.sweep },
   { id: 'allin', name: 'All in', how: 'Wager every point on the final clue and win', val: L => L.allin },
-  { id: 'eight', name: 'Nine for nine', how: 'Answer a question in all nine games', val: L => Object.keys(MODES).every(m => L.games[m] > 0) },
+  { id: 'eight', name: 'Every game', how: 'Answer a question in every one of the games', val: L => Object.keys(MODES).every(m => L.games[m] > 0) },
   { id: 'board', name: 'Good company', how: 'Join or start a friends board', val: () => S.groups.length > 0 },
 ];
 const BADGE_TOTAL = TRACKS.reduce((a, t) => a + t.steps.length, 0) + FEATS.length;

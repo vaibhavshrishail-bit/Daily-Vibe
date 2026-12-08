@@ -113,14 +113,14 @@ const MATH = {
   },
   thunder(r) {
     const t = 2 + Math.floor(r() * 29), ans = 343 * t / 1000;
-    return { mode: 'sky', title: `Thunder after ${t} seconds`, given: [['Flash to thunder', `${t} seconds`], ['Speed of sound in air', '343 m/s']], prompt: 'How far away was the lightning strike?', unit: 'km', answer: () => ans,
+    return { mode: 'earth', title: `Thunder after ${t} seconds`, given: [['Flash to thunder', `${t} seconds`], ['Speed of sound in air', '343 m/s']], prompt: 'How far away was the lightning strike?', unit: 'km', answer: () => ans,
       input: { type: 'slider', min: 0, max: 12, step: 0.1 }, tol: { rel: [0.06, 0.5] }, digits: 1,
       mental: `Sound covers about a kilometer every three seconds, so ${t} ÷ 3 is about ${fmt(t / 3, 1)} km. Exactly: 343 × ${t} = ${fmt(343 * t)} m.`,
       assumptions: 'The flash arrives at once. Sound travels at 343 m/s, its speed in air at 20 °C.', sources: [SRC.sound] };
   },
   fall(r) {
     const t = (10 + Math.floor(r() * 51)) / 10, ans = 4.9 * t * t;
-    return { mode: 'sky', title: `A ${fmt(t, 1)}-second drop`, given: [['Time to fall', `${fmt(t, 1)} seconds, starting from rest`], ['Gravity', '9.8 m/s²']], prompt: 'How far did the stone fall?', unit: 'm', answer: () => ans,
+    return { mode: 'earth', title: `A ${fmt(t, 1)}-second drop`, given: [['Time to fall', `${fmt(t, 1)} seconds, starting from rest`], ['Gravity', '9.8 m/s²']], prompt: 'How far did the stone fall?', unit: 'm', answer: () => ans,
       input: { type: 'number', unit: 'm', units: ['m'], alt: { metres: 1, meters: 1 } }, tol: { rel: [0.06, 0.5] }, digits: 1,
       mental: `Distance is half of gravity times the time squared: 4.9 × ${fmt(t, 1)} × ${fmt(t, 1)} = ${fmt(ans, 1)} m. For a quick figure, use 5 × ${fmt(t * t, 1)}.`,
       assumptions: 'No air resistance. Gravity rounded to 9.8 m/s²; the standard value is 9.80665.', sources: [SRC.gravity] };
@@ -148,7 +148,7 @@ const MATH = {
   },
   halflife(r) {
     const h = pick(r, [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30]), k = pick(r, [0.5, 1.5, 2, 2.5, 3, 4, 5]), unit = pick(r, ['hours', 'days', 'years']), t = h * k, ans = 100 * Math.pow(0.5, k), n = Math.floor(k);
-    return { mode: 'sky', title: `Half gone every ${h} ${unit}`, given: [['Half-life', `${h} ${unit}`], ['Time passed', `${whole(t)} ${unit}`]], prompt: 'What percentage of the original amount is left?', unit: '%', answer: () => ans,
+    return { mode: 'earth', title: `Half gone every ${h} ${unit}`, given: [['Half-life', `${h} ${unit}`], ['Time passed', `${whole(t)} ${unit}`]], prompt: 'What percentage of the original amount is left?', unit: '%', answer: () => ans,
       input: { type: 'slider', min: 0, max: 100, step: 0.5 }, tol: { abs: [1.5, 20] }, digits: 1,
       mental: Number.isInteger(k) ? `${whole(t)} ${unit} is ${k} half-lives. Halve 100% ${k} times: ${Array.from({ length: k }, (_, i) => whole(100 / 2 ** (i + 1)) + '%').join(', ')}.`
         : `${whole(t)} ${unit} is ${k} half-lives. ${n ? `${n} whole halving${n > 1 ? 's leave' : ' leaves'} ${whole(100 / 2 ** n)}%. ` : ''}Half of a half-life multiplies by the square root of a half, about 0.71: ${fmt(ans, 1)}%.`,
@@ -373,7 +373,8 @@ export function fillFinal(id) {
 
 /* One game at a time. Each game has its own families of computed questions; a single game works through them in turn, so the
    kinds of question keep changing, and a family that runs dry is passed over. */
-export const GAMEFAM = { geo: ['pin', 'ns', 'shape', 'near', 'km', 'cap', 'area', 'bd'], est: ['math'], ...MODEFAM };
+// Night Sky and Restless Earth also take the calculation rounds that carry their name: the radio signal's delay; thunder, a fall and a half-life
+export const GAMEFAM = { geo: ['pin', 'ns', 'shape', 'near', 'km', 'cap', 'area', 'bd'], est: ['math'], ...MODEFAM, sky: [...MODEFAM.sky, 'math'], earth: [...MODEFAM.earth, 'math'] };
 export function nextFor(mode, asked, turn = 0, recentMath = [], level = 1) {
   const fams = GAMEFAM[mode] || [];
   for (let k = 0; k < fams.length; k++) {

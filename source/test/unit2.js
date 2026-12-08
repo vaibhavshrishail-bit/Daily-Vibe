@@ -138,9 +138,9 @@ ok(Q.quickRound('q:exo:fi:99999') === null && Q.quickRound('q:first:5:4') === nu
   console.log('experiments:', JSON.stringify(per));
 }
 // ---- dealing: a single game never repeats a question and keeps changing kind
-for (const mode of ['geo', 'lang', 'est', 'exp', 'hist', 'sky', 'life', 'arts']) { const asked = new Set(), kinds = new Set(); let n = 0; for (let t = 0; t < 300; t++) { const got = Q.nextFor(mode, asked, t, [], 1); if (!got) break; const r = Q.quickRound(got.id); ok(r && !asked.has(got.sig) && (r.mode === mode || (mode === 'geo' && r.mode === 'pin')), `${mode}: ${got.id} is new and belongs to the game`); asked.add(got.sig); kinds.add(got.id.split(':')[1] + (got.id.startsWith('q:math') || got.id.startsWith('q:exp') ? ':' + got.id.split(':')[2] : '')); n++; }
-  ok(n === 300 && kinds.size >= (mode === 'geo' ? 6 : mode === 'hist' ? 4 : 5), `${mode}: 300 questions in a row without a repeat, ${kinds.size} kinds`); }
+for (const mode of ['geo', 'lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'arts']) { const asked = new Set(), kinds = new Set(); let n = 0; for (let t = 0; t < 300; t++) { const got = Q.nextFor(mode, asked, t, [], 1); if (!got) break; const r = Q.quickRound(got.id); ok(r && !asked.has(got.sig) && (r.mode === mode || (mode === 'geo' && r.mode === 'pin')), `${mode}: ${got.id} is new and belongs to the game`); asked.add(got.sig); kinds.add(got.id.split(':')[1] + (got.id.startsWith('q:math') || got.id.startsWith('q:exp') ? ':' + got.id.split(':')[2] : '')); n++; }
+  ok(n === 300 && kinds.size >= (mode === 'geo' ? 6 : mode === 'hist' || mode === 'sky' ? 4 : 5), `${mode}: 300 questions in a row without a repeat, ${kinds.size} kinds`); }
 const total = m => Q.gameCount(m);
-console.log('questions per game:', JSON.stringify({ lang: total('lang'), exp: total('exp'), hist: total('hist'), sky: total('sky'), life: total('life'), arts: total('arts') }), '| by family:', JSON.stringify(counts));
-ok(['lang', 'exp', 'hist', 'sky', 'life', 'arts'].every(m => total(m) >= 400), 'every game has at least 400 computed questions');
+console.log('questions per game:', JSON.stringify({ lang: total('lang'), exp: total('exp'), hist: total('hist'), sky: total('sky'), earth: total('earth'), life: total('life'), arts: total('arts') }), '| by family:', JSON.stringify(counts));
+ok(['lang', 'exp', 'hist', 'sky', 'earth', 'life', 'arts'].every(m => total(m) >= 400), 'every game has at least 400 computed questions');
 console.log(fails ? `${fails} FAILED` : 'ALL CHECKS OF THE NEW QUESTION FAMILIES PASSED'); process.exit(fails ? 1 : 0);

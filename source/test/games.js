@@ -5,11 +5,11 @@ const state = { v: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: []
   let fails = 0; const T = await open({ state, wait: 600 }), { page } = T;
   const tiles = await page.locator('.mode').evaluateAll(ns => ns.map(n => [n.querySelector('b').textContent, n.querySelector('em').textContent]));
   console.log(tiles.map(t => t.join(': ')).join(' | '));
-  T.ok(tiles.length === 9 && tiles.every(t => /questions|Fresh numbers/.test(t[1])) && tiles.filter(t => /^[\d,.]+ (million )?questions$/.test(t[1])).length === 8, 'every game tile says how many questions it has');
+  T.ok(tiles.length === 10 && tiles.every(t => /questions|Fresh numbers/.test(t[1])) && tiles.filter(t => /^[\d,.]+ (million )?questions$/.test(t[1])).length === 9, 'every game tile says how many questions it has');
   await T.shot('g-tiles');
   const setRange = v => page.$eval('input[type=range]', (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
   const kinds = {};
-  for (const [mode, name] of [['lang', 'Language'], ['exp', 'Experiment'], ['hist', 'History'], ['sky', 'Space & Earth'], ['life', 'Life'], ['arts', 'Arts'], ['logic', 'Logic'], ['est', 'Close Enough'], ['geo', 'Geography']]) {
+  for (const [mode, name] of [['lang', 'Language'], ['exp', 'Experiment'], ['hist', 'History'], ['sky', 'Space'], ['earth', 'Earth'], ['life', 'Life'], ['arts', 'Arts'], ['logic', 'Logic'], ['est', 'Close Enough'], ['geo', 'Geography']]) {
     await page.evaluate(m => { const s = JSON.parse(localStorage.getItem('dailyvibe.v1')); s.view = 'free:' + m; s.free = null; localStorage.setItem('dailyvibe.v1', JSON.stringify(s)); }, mode); await T.reload();
     const seen = new Set(); kinds[mode] = new Set();
     for (let n = 1; n <= (mode === 'geo' || mode === 'est' ? 8 : 14); n++) {
@@ -27,7 +27,7 @@ const state = { v: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: []
       if (n === 1 || (n === 2 && mode !== 'geo')) await T.shot(`g-${mode}-${n}b`);
       await T.dock(); await page.waitForTimeout(250);
     }
-    T.ok(kinds[mode].size >= (mode === 'hist' ? 4 : 5), `${mode}: the kinds of question keep changing (${[...kinds[mode]].join(', ')})`);
+    T.ok(kinds[mode].size >= (mode === 'hist' || mode === 'sky' ? 4 : 5), `${mode}: the kinds of question keep changing (${[...kinds[mode]].join(', ')})`);
   }
   // a refresh keeps the question in hand
   const before = (await T.state()).free; await T.reload(); const after = (await T.state()).free; T.ok(before && after && before.id === after.id && before.no === after.no, 'a refresh keeps the same question');

@@ -23,7 +23,7 @@ export const store = {
   save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* ignore */ } },
 };
 
-export const SIDE = ['lang', 'est', 'exp', 'hist', 'sky', 'life', 'arts', 'logic']; // every category except geography
+export const SIDE = ['lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'arts', 'logic']; // every category except geography
 /* ---------------------------------------------------------------- bank access */
 // Rounds on the shelf stay in the bank files but are not dealt: the ones tied closely to one player's home ground.
 // Delete an id from shelf.json to bring its round back.
@@ -53,7 +53,8 @@ export const MODES = {
   est: { name: 'Close Enough', short: 'Close Enough', blurb: 'Estimate first, then see the quickest route to the neighborhood.' },
   exp: { name: 'Call the Experiment', short: 'Experiment', blurb: 'Predict the result of an experiment. Some then change one thing and ask again.' },
   hist: { name: 'Time Detective', short: 'History', blurb: 'History and timelines. Place the moment, or work out which came first.' },
-  sky: { name: 'Sky and Stone', short: 'Space & Earth', blurb: 'Stars, planets and the Moon above; oceans, seasons and earthquakes below.' },
+  sky: { name: 'Night Sky', short: 'Space', blurb: 'Stars, planets, the Moon and the spacecraft sent out to meet them.' },
+  earth: { name: 'Restless Earth', short: 'Earth', blurb: 'Oceans, seasons, weather, rocks and earthquakes.' },
   life: { name: 'Body of Evidence', short: 'Life', blurb: 'Life science and the human body: blood, genes, cells and breath.' },
   arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry, color and great buildings.' },
   logic: { name: 'Process of Elimination', short: 'Logic', blurb: 'A few clues and one answer that can be proved. No outside facts needed.' },
@@ -87,11 +88,15 @@ const deckOf = r => r.mode === 'geo' ? (r.opener ? 'opener' : 'geo') : r.mode;
    (an id beginning "fill:", built by src/quick.js from the day number, the same for everyone). No written round is ever dealt twice:
    when a game's deck runs out its slot goes to another game's deck, and when every deck is empty, to a computed round.
    Final clues work the same way, falling back to a computed capital-city clue ("fillfinal:"). */
-// From Daily № 4 a run takes five different games. The eight games sit on a ring that is read five at a time, so any eight runs in a
+// From Daily № 4 a run takes five different games. The games sit on a ring that is read five at a time, so any full cycle of runs in a
 // row give every game exactly five rounds: no game, geography included, gets more than its share. One slot a day, moving along the
 // run, holds a computed question of that slot's game; the other four are written rounds, and a game with none left is computed too.
-export const GAMES = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts', 'logic']; // logic joined on December 8, 2026; days already in the ledger keep the games they had
-export const ringGames = k => [0, 1, 2, 3, 4].map(j => GAMES[(5 * k + j) % GAMES.length]);
+// Logic joined on December 8, 2026, and on the same day Sky and Stone became two games: Night Sky (still "sky") and Restless Earth.
+// Days already in the ledger keep the games they had. The ring is read five at a time, moving on by a step that shares no factor
+// with the number of games, so the mix of five changes from day to day and any full cycle gives every game five rounds.
+export const GAMES = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts', 'logic', 'earth'];
+const gcd = (a, b) => b ? gcd(b, a % b) : a, STEP = [5, 3, 7, 11].find(s => gcd(s, GAMES.length) === 1);
+export const ringGames = k => [0, 1, 2, 3, 4].map(j => GAMES[(STEP * k + j) % GAMES.length]);
 export function makeSchedule(seed, ledger = SERVED) {
   const themed = new Set(B.themes.flatMap(t => t.rounds)), served = ledger.flatMap(d => d.rounds).filter(id => ROUND[id]);
   const deck = (list, sd, head) => [...head.filter(id => list.some(r => r.id === id)), ...shuffled(ids(list.filter(r => !themed.has(r.id) && !head.includes(r.id))), sd)];

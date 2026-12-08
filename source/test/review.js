@@ -6,7 +6,7 @@ global.window = global; require(path.join(__dirname, '../dist/bank-geo.js')); re
 global.localStorage = { getItem: () => null, setItem() {} }; global.matchMedia = () => ({ matches: false }); require('esbuild').buildSync({ entryPoints: [path.join(__dirname, '../src/core.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(__dirname, '.core.cjs'), logLevel: 'error' }); require('./.core.cjs');
 const SHELF = require('../src/shelf.json'), on = a => a.filter(r => !SHELF.includes(r.id));
 const B0 = window.OXBOW_BANK, quick = process.argv.includes('--quick');
-const ALL = [...on(window.OXBOW_GEO).map(r => [r, 'geo']), ...['lang', 'est', 'exp', 'hist', 'sky', 'life', 'arts'].flatMap(m => on(B0[m]).map(r => [r, m]))];
+const ALL = [...on(window.OXBOW_GEO).map(r => [r, 'geo']), ...['lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'arts'].flatMap(m => on(B0[m]).map(r => [r, m]))];
 const at = d => new Date(2026, 11, d, 10, 0, 0);
 const base = () => ({ v: 1, name: 'Tester', how: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: [], exp: [] }, daily: {}, free: null, view: 'daily', day: '2026-12-08' });
 // an answer of the right shape for each kind of round, deliberately not the right one where that is easy
