@@ -39,6 +39,10 @@ A mobile-first educational arcade. Open it on a phone:
   nearest first, softest first). Credit is for pairs the right way round, scaled so a random order earns nothing: all right 100,
   one neighboring pair swapped 67, two swaps 33. Three computed families reuse tables already in the game (four events in order,
   four planets by one measure, four minerals by hardness), and four written rounds reuse figures checked for other rounds.
+- **Look.** Gold leads (every main action and every choice you make), phthalo green seconds (the ground, outlines, tabs, counters),
+  and neon cyan and magenta mark moments (hints, the clock, focus, summits, the final clue, a miss). The lines behind the page, the
+  hero card, the icon, the link preview and the share picture are contour lines of a generated landscape (`source/src/topo.mjs`:
+  a height field traced by marching squares, every fifth line heavier), not ornament.
 - **App icon and Home Screen.** The icon is the initials DV in gold on the night-teal ground (`source/build/brand.js` draws every
   size). Settings has an Add to Home Screen walkthrough worded for the browser in use; a web page cannot open that sheet itself on an iPhone.
 - **Process of Elimination** joined on December 8, 2026: logic puzzles with one provable answer (who did it, the order of

@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="dv-build" content="2026-12-08.9172518">
+<meta name="dv-build" content="2026-12-08.0b6c81a">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Vibe</title>
 <meta name="description" content="A daily five-round game of maps, languages, science and mental math, with a wagered final clue and a leaderboard.">
-<meta name="theme-color" content="#0a1317">
+<meta name="theme-color" content="#07120e">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Daily Vibe">
 <meta property="og:title" content="Daily Vibe">
@@ -600,6 +600,35 @@ input[type=range]::-moz-range-thumb{background:var(--mag);border-color:var(--pap
 .feats li.on>i{background:var(--gold);border-color:var(--gold);box-shadow:var(--glow) -6px var(--gold)}
 .feats b{display:block;font:400 16px/1.2 var(--display);margin-bottom:3px}.feats li:not(.on) b{color:var(--ink2)}
 .feats div>span{display:block;font:500 13px/1.35 var(--ui);color:var(--ink2)}
+
+/* ---- skin v4, December 8, 2026. Gold leads: every main action and every choice you make. Phthalo green seconds: the ground, the
+   outlines, the tabs and counters. Neon cyan and magenta mark moments: hints, the clock, focus, summits, the final clue, a miss.
+   The lines behind the page are contour lines of a generated landscape (src/topo.mjs), not ornament. */
+:root{--paper:#edf3ee;--sheet:#fbfdfa;--ink:#0c2b21;--ink2:#47695b;--rule:#c9dcd1;--edge:#86ad9c;--sky:#d3eadf;--pri:#c9a23c;--pri2:#e3c36c;--on-pri:#1c1503;--sec:#0f6a4f;--on-sec:#fff;--sec-tint:rgba(15,106,79,.09);--topo:url(topo-l.svg)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#07120e;--sheet:#0c1f18;--ink:#e8f0ea;--ink2:#9db8ab;--rule:#17382c;--edge:#2f6f59;--sky:#123c2e;--pri:#e6c36a;--pri2:#f6dc93;--on-pri:#1a1303;--sec:#2fb389;--on-sec:#03130d;--sec-tint:rgba(47,179,137,.1);--topo:url(topo-d.svg)}}
+:root[data-theme="dark"]{--paper:#07120e;--sheet:#0c1f18;--ink:#e8f0ea;--ink2:#9db8ab;--rule:#17382c;--edge:#2f6f59;--sky:#123c2e;--pri:#e6c36a;--pri2:#f6dc93;--on-pri:#1a1303;--sec:#2fb389;--on-sec:#03130d;--sec-tint:rgba(47,179,137,.1);--topo:url(topo-d.svg)}
+body{background-image:radial-gradient(120% 60% at 50% -12%,var(--sky),transparent 62%),radial-gradient(90% 45% at 100% 100%,var(--ember),transparent 60%),var(--topo);background-repeat:no-repeat,no-repeat,repeat;background-size:auto,auto,560px 560px;background-attachment:fixed,fixed,scroll}
+.bar::after{background:linear-gradient(90deg,transparent,var(--gold) 12%,var(--gold) 50%,var(--cy) 74%,var(--mag) 91%,transparent)}
+.btn{background:linear-gradient(180deg,var(--pri2),var(--pri));color:var(--on-pri);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(0,0,0,.1),var(--glow) -6px var(--pri)}
+.btn[disabled]{box-shadow:none}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--sec)}
+.btn.nb{background:var(--sheet);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge)}
+.update{background:var(--pri);color:var(--on-pri)}
+.opt[aria-pressed="true"]{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri),var(--glow) -10px var(--pri)}
+.opt[aria-pressed="true"]::before{background:var(--pri);color:var(--on-pri)}
+.orditem.placed{border-color:var(--pri)}.orditem.placed .k{background:var(--pri);color:var(--on-pri)}
+.entry input:focus{border-color:var(--pri)}
+input[type=range]::-webkit-slider-thumb{background:var(--pri);box-shadow:0 0 0 1px var(--pri),var(--glow) -4px var(--pri)}
+input[type=range]::-moz-range-thumb{background:var(--pri)}
+.tabs button[aria-current],.seg button[aria-pressed=true]{background:var(--sec-tint);box-shadow:inset 0 0 0 1px var(--sec),var(--glow) -8px var(--sec)}
+.notes li span,.steps li::before{background:var(--sec);color:var(--on-sec)}
+.goal{border-left-color:var(--pri)}.goal b,.speedtiers b,.place .big,.rankline{color:var(--gold)}
+.today{background:#07160f;background-image:linear-gradient(90deg,#07160f 30%,rgba(7,22,15,.86) 52%,rgba(7,22,15,0) 86%),url(hero.svg),radial-gradient(120% 90% at 100% 0%,#12503d,transparent 62%);background-repeat:no-repeat;background-position:0 0,right -96px top -52px,0 0;background-size:auto,340px auto,auto;border:1px solid rgba(230,195,106,.5)}
+.today .btn{background:linear-gradient(180deg,#f6dc93,#e6c36a);color:#1a1303;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 22px -6px #e6c36a}
+.today.run .btn{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--sec),var(--glow) -8px var(--sec)}
+.clue{background:#07160f}
+.cardbtns .btn:first-child{background:linear-gradient(180deg,#f6dc93,#e6c36a);color:#1a1303}.cardbtns .btn.ghost{background:#0b1a14;color:#e8f0ea;box-shadow:inset 0 0 0 1px #2f6f59}
+.rg-bg{fill:#07140f}.rg-ax{stroke:#1d4a3a}.rg-axt{fill:#7fa795}.rg-land{fill:#12402f}.rg-shade path{fill:#0b2d21}
 </style>
 </head>
 <body>
@@ -617,13 +646,13 @@ input[type=range]::-moz-range-thumb{background:var(--mag);border-color:var(--pap
   <main id="view"><p class="sub">Loading…</p></main>
   <footer class="dock" id="dock"></footer>
 </div>
-<script src="bank-geo.js?v=2026-12-08.9172518"></script>
-<script src="bank.js?v=2026-12-08.9172518"></script>
-<script src="bank-more.js?v=2026-12-08.9172518"></script>
-<script src="deep.js?v=2026-12-08.9172518"></script>
-<script src="cities.js?v=2026-12-08.9172518"></script>
-<script src="words.js?v=2026-12-08.9172518"></script>
-<script src="config.js?v=2026-12-08.9172518"></script>
-<script src="app.js?v=2026-12-08.9172518"></script>
+<script src="bank-geo.js?v=2026-12-08.0b6c81a"></script>
+<script src="bank.js?v=2026-12-08.0b6c81a"></script>
+<script src="bank-more.js?v=2026-12-08.0b6c81a"></script>
+<script src="deep.js?v=2026-12-08.0b6c81a"></script>
+<script src="cities.js?v=2026-12-08.0b6c81a"></script>
+<script src="words.js?v=2026-12-08.0b6c81a"></script>
+<script src="config.js?v=2026-12-08.0b6c81a"></script>
+<script src="app.js?v=2026-12-08.0b6c81a"></script>
 </body>
 </html>

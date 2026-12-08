@@ -1,5 +1,6 @@
 import { geoDistance, geoContains } from 'd3-geo';
 import { $, $$, el, esc, clamp, KM, fmt, store, BANK, ROUND, MODES, dayKey, dayNo, dayLabel, dailyPlan, findFinal, HINT_COST, cap, pinPct, linePct, estPct, score, band, parseNumber, matches, offText, kmToLine, orderPct, speedTier, SPEED, SPEED_FROM, readSecs, pastRounds } from './core.js';
+import { land, isolines, pathsOf } from './topo.mjs';
 import { Globe } from './globe.js';
 import { EXP } from './exp.js';
 import { quickRound, nextQuick, QUICK, fillRound, fillFinal, levelFor, nextFor, gameCount } from './quick.js';
@@ -611,12 +612,12 @@ function ridge(top, meIdx, mode) {
 /* A picture to share: drawn on a canvas so it can go straight to the phone's share sheet. */
 function drawCard(o) {
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const INK = '#0b161b', SHEET = '#e8f0ea', GOLD = '#e6c36a', CY = '#4de8ff', LAND = '#173a43', SHADE = '#0f2a31', MAG = '#ff4fa3', DIM = '#9db4ad', RULE = '#15303a';
+  const INK = '#07120e', SHEET = '#e8f0ea', GOLD = '#e6c36a', CY = '#4de8ff', LAND = '#12402f', SHADE = '#0b2d21', MAG = '#ff4fa3', DIM = '#9db8ab', RULE = '#123226';
   const DISP = '"Marcellus", Georgia, serif', UI = '"Exo 2", system-ui, sans-serif';
   const T = (t, px, py, font, fill, align = 'left') => { x.font = font; x.fillStyle = fill; x.textAlign = align; x.fillText(t, px, py); };
   x.fillStyle = INK; x.fillRect(0, 0, W, H);
-  x.strokeStyle = RULE; x.lineWidth = 2.5; // contour lines
-  for (let k = 0; k < 10; k++) { x.beginPath(); for (let i = 0; i <= 54; i++) { const px = i * 20, py = 250 + k * 96 + Math.sin(i / 6 + k * 1.3) * 28 + Math.sin(i / 2.3 + k) * 9; if (i) x.lineTo(px, py); else x.moveTo(px, py); } x.stroke(); }
+  { const O = { w: W, h: H, seed: 11, hills: 9, step: 18, levels: 14 }, P = pathsOf(isolines(land(O), O)); // contour lines: the same generator as the page background
+    x.strokeStyle = RULE; x.lineWidth = 2.5; x.stroke(new Path2D(P.reg)); x.strokeStyle = 'rgba(230,195,106,.17)'; x.lineWidth = 3; x.stroke(new Path2D(P.idx)); }
   T('Daily Vibe', 84, 152, `400 70px ${DISP}`, GOLD); T(o.tag, W - 84, 152, `600 40px ${UI}`, DIM, 'right');
   x.fillStyle = GOLD; x.fillRect(84, 186, 96, 3); x.fillStyle = CY; x.fillRect(190, 186, 44, 3);
   if (o.list) {
