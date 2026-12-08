@@ -536,6 +536,16 @@ input[type=range]::-moz-range-thumb{background:var(--mag);border-color:var(--pap
 .steps{margin:6px 0 0;padding:0;list-style:none;counter-reset:st;display:flex;flex-direction:column;gap:12px}
 .steps li{counter-increment:st;display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;font:500 16.5px/1.4 var(--ui)}
 .steps li::before{content:counter(st);width:28px;height:28px;border-radius:50%;background:var(--mag);color:var(--on-mag);display:grid;place-items:center;font:700 14px/1 var(--ui)}
+.ord{display:flex;flex-direction:column;gap:9px}
+.orditem{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;min-height:58px;padding:10px 14px;text-align:left;border:1.5px dashed var(--edge);border-radius:14px;background:var(--sheet);font:600 17px/1.25 var(--ui);color:var(--ink)}
+.orditem .k{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1.5px dashed var(--edge);font:700 15px/1 var(--ui)}
+.orditem.placed{border-style:solid;border-color:var(--mag);box-shadow:var(--lift)}.orditem.placed .k{border:0;background:var(--mag);color:var(--on-mag)}.orditem .x{font-size:22px;line-height:1;color:var(--ink2)}
+.ordend,.ordnext{margin:2px 2px 0;font:600 13.5px/1.2 var(--ui);color:var(--ink2)}.ordnext{margin-top:8px}
+.ordkey{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ordkey li{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:10px 14px;border:1.5px solid var(--edge);border-radius:14px;background:var(--sheet)}
+.ordkey .k{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--sheet);font:700 15px/1 var(--ui)}
+.ordkey .t{font:600 17px/1.25 var(--ui)}.ordkey small{display:block;margin-top:3px;font:500 14px/1.2 var(--ui);color:var(--ink2)}
+.ordkey li.ok{border-color:var(--ok)}.ordkey li.ok .k{background:var(--ok)}.ordkey li.off{border-color:var(--mag)}.ordkey em{font:600 13.5px/1 var(--ui);font-style:normal;color:var(--mag)}
 .steps b{font-weight:700}.glyph{width:22px;height:22px;vertical-align:-5px;margin:0 2px;padding:2px;border:1px solid var(--edge);border-radius:6px;color:var(--cy)}
 /* how hard was it: a row of ten for each question */
 .rate{display:flex;flex-direction:column;gap:0}.rate h3{margin-bottom:4px}.rate>.fine{margin:0 0 6px}

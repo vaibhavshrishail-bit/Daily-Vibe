@@ -14,6 +14,7 @@ function saidFor(r, mode) {
   const e = r.engine || mode;
   if (e === 'geo') { const A = r.answer; return r.kind === 'choice' ? { g: (A.correct + 1) % A.choices.length } : r.kind === 'parallel' ? { g: A.lat + 2 } : { g: [+(A.lon + 0.8).toFixed(3), +(A.lat - 0.6).toFixed(3)] }; }
   if (e === 'lang') return { g: (r.correct + 1) % r.choices.length };
+  if (e === 'order') return { o: r.items.map((_, i) => i).reverse() };
   if (e === 'est') { const i = r.input; return i.type === 'range' ? { g1: 0 } : i.type === 'slider' ? { g1: i.min, g2: i.max } : { g1: +(r.answer() * 1.3).toPrecision(3) }; }
   return { a1: (r.q1.correct + 1) % r.q1.choices.length, a2: r.q2.correct };
 }

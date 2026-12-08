@@ -16,8 +16,9 @@ const state = { v: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: []
       const st = await T.state(), id = st.free.id; kinds[mode].add(id.split(':').slice(1, id.startsWith('q:exp') || id.startsWith('q:math') ? 3 : 2).join(':'));
       T.ok(!seen.has(id) && st.asked.includes(id.startsWith('q:math') ? st.asked[st.asked.length - 1] : id), `${mode} ${n}: ${id} is new and recorded as asked`); seen.add(id);
       T.ok(new RegExp(`${name.replace('&', '&')}, question ${n}`).test(await page.locator('.meta').innerText()), `${mode} ${n}: the header counts the question`);
-      const kind = await page.evaluate(() => document.querySelector('.globe') ? 'globe' : document.querySelector('.opt') ? 'choice' : document.querySelector('.entry input') ? 'number' : document.querySelector('input[type=range]') ? 'slider' : 'other');
+      const kind = await page.evaluate(() => document.querySelector('.globe') ? 'globe' : document.querySelector('.orditem') ? 'order' : document.querySelector('.opt') ? 'choice' : document.querySelector('.entry input') ? 'number' : document.querySelector('input[type=range]') ? 'slider' : 'other');
       if (kind === 'globe') { const b = await page.locator('.globe canvas').boundingBox(); await page.touchscreen.tap(b.x + b.width * 0.6, b.y + b.height * 0.4); await page.waitForTimeout(800); }
+      else if (kind === 'order') { while (await page.locator('.orditem:not(.placed)').count()) await page.locator('.orditem:not(.placed)').first().click(); }
       else if (kind === 'choice') await page.locator('.opt').nth(n % 2).click();
       else if (kind === 'number') { await page.locator('.entry input').fill('100'); T.ok(/^Your answer: /.test(await page.locator('.reads').innerText()), `${mode} ${n}: the typed answer is read back`); }
       else if (kind === 'slider') { const mid = await page.$eval('input[type=range]', e => (+e.min + +e.max) / 2); await setRange(mid); }

@@ -1,5 +1,5 @@
 import { geoDistance, geoContains } from 'd3-geo';
-import { $, $$, el, esc, clamp, KM, fmt, store, BANK, ROUND, MODES, dayKey, dayNo, dayLabel, dailyPlan, findFinal, HINT_COST, cap, pinPct, linePct, estPct, score, band, parseNumber, matches, offText, kmToLine, speedTier, SPEED, SPEED_FROM, readSecs, pastRounds } from './core.js';
+import { $, $$, el, esc, clamp, KM, fmt, store, BANK, ROUND, MODES, dayKey, dayNo, dayLabel, dailyPlan, findFinal, HINT_COST, cap, pinPct, linePct, estPct, score, band, parseNumber, matches, offText, kmToLine, orderPct, speedTier, SPEED, SPEED_FROM, readSecs, pastRounds } from './core.js';
 import { Globe } from './globe.js';
 import { EXP } from './exp.js';
 import { quickRound, nextQuick, QUICK, fillRound, fillFinal, levelFor, nextFor, gameCount } from './quick.js';
@@ -300,6 +300,50 @@ function langUI(r, ctx) {
     parts.push(signHTML(true), figHTML(), givenHTML(), cluesHTML(), choiceList(r.choices, sv, null, { done: sv.g, correct: r.correct }));
     if (r.parts) parts.push(el(`<div class="card"><h3>${esc(r.partsTitle || 'Piece by piece')}</h3><div class="parts">${r.parts.map(p => `<span class="n">${esc(p.n)}</span> <span class="tr">${esc(p.tr || '')}</span> <span class="en">${esc(p.en || '')}</span>`).join('')}</div></div>`));
     parts.push(P('explain', esc(r.explain)), ...(r.assumptions ? [P('fine', `<b>Assumes:</b> ${esc(r.assumptions)}`)] : []), ...deepBlock(r), sourcesBlock(r));
+    mount(parts); dock(button(ctx.nextLabel, ctx.next));
+  }
+  draw();
+}
+
+/* ---------------------------------------------------------------- put in order
+   Tap the items in the order asked for. Each one tapped moves up into a numbered list; tapping it there takes it back out.
+   Credit is for pairs the right way round, scaled so a random order earns nothing: all right 100, one neighboring pair swapped 67,
+   two swaps 33. A round lists its items in the right order; the order they are first shown in is fixed by the round's id. */
+function ordShown(r) {
+  const n = r.items.length, idx = r.items.map((_, i) => i); let s = 2166136261; for (const ch of String(r.id)) s = Math.imul(s ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  if (idx.every((v, i) => v === i)) idx.push(idx.shift()); // never handed over already solved
+  return idx;
+}
+const ordWords = p => p === 1 ? 'All in order' : p > 0.6 ? 'One pair the wrong way round' : p > 0.3 ? 'Two pairs the wrong way round' : 'Out of order';
+function orderKey(r, o) { // the right order, each item with its figure and, where the player put it elsewhere, their place for it
+  return el(`<ol class="ordkey">${r.items.map((it, i) => { const at = o ? o.indexOf(i) : -1, ok = at === i; return `<li class="${at < 0 ? '' : ok ? 'ok' : 'off'}"><span class="k">${i + 1}</span><span class="t">${esc(it.t)}${it.v ? `<small>${esc(it.v)}</small>` : ''}</span>${at < 0 || ok ? '' : `<em>you: ${at + 1}</em>`}</li>`; }).join('')}</ol>`);
+}
+function orderUI(r, ctx) {
+  const sv = ctx.sv; sv.h ??= 0; sv.o ??= [];
+  const n = r.items.length, shown = ordShown(r), ends = r.ends || ['First', 'Last'], { figHTML, givenHTML, evHTML } = roundBits(r);
+  function commit() { const pct = orderPct(sv.o); sv.r = { id: r.id, mode: r.mode, score: Math.round(cap(sv.h) * pct), max: 100, hints: sv.h, detail: ordWords(pct).toLowerCase(), pct }; ctx.commit(sv.r); chime(pct); draw(); }
+  function draw() {
+    const parts = [metaRow(ctx.left, MODES[r.mode].name + (r.subject ? ': ' + r.subject : ''), r.mode)];
+    if (!sv.r) {
+      const lock = button('Lock in order', commit), box = el('<div class="ord"></div>');
+      const paint = () => {
+        box.innerHTML = '';
+        if (sv.o.length) box.append(el(`<p class="ordend">${esc(ends[0])}</p>`));
+        sv.o.forEach((i, k) => { const b = el(`<button type="button" class="orditem placed" data-i="${i}" aria-label="Number ${k + 1}: ${esc(r.items[i].t)}. Tap to take it back out."><span class="k">${k + 1}</span><span class="t">${esc(r.items[i].t)}</span><span class="x" aria-hidden="true">×</span></button>`); b.addEventListener('click', () => { sv.o.splice(k, 1); ctx.save(); paint(); }); box.append(b); });
+        if (sv.o.length === n) box.append(el(`<p class="ordend">${esc(ends[1])}</p>`));
+        const rest = shown.filter(i => !sv.o.includes(i));
+        if (rest.length) box.append(el(`<p class="ordnext">${sv.o.length ? `Tap the next one: ${sv.o.length + 1} of ${n}` : `Tap them in order. ${esc(ends[0])} first.`}</p>`));
+        rest.forEach(i => { const b = el(`<button type="button" class="orditem" data-i="${i}"><span class="k"></span><span class="t">${esc(r.items[i].t)}</span></button>`); b.addEventListener('click', () => { sv.o.push(i); ctx.save(); paint(); }); box.append(b); });
+        lock.disabled = sv.o.length < n;
+      };
+      paint();
+      parts.push(figHTML(), evHTML(), givenHTML(), el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), hintsBlock(r, sv, ctx, draw), box);
+      mount(parts); dock(lock); return;
+    }
+    parts.push(stamp(sv.r.score, cap(sv.r.hints), sv.r.hints ? `${sv.r.hints} hint${sv.r.hints > 1 ? 's' : ''}` : ''), el(`<h1 class="verdict">${esc(ordWords(sv.r.pct))}${sv.r.pct === 1 ? '.' : '. The right order:'}</h1>`), orderKey(r, sv.o),
+      P('explain', esc(r.explain)), ...deepBlock(r), sourcesBlock(r));
     mount(parts); dock(button(ctx.nextLabel, ctx.next));
   }
   draw();
@@ -799,7 +843,7 @@ function boardUI() {
 }
 
 /* ---------------------------------------------------------------- sessions */
-const UI = { geo: geoUI, lang: langUI, est: estUI, exp: expUI };
+const UI = { geo: geoUI, lang: langUI, est: estUI, exp: expUI, order: orderUI };
 // the newer categories reuse two of these screens: each of their rounds names its engine
 const play = (r, ctx) => { CUR = { r, ctx }; return (r.mode === 'pin' ? pinUI : UI[r.engine || r.mode])(r, ctx); };
 const today = () => dayKey();
@@ -1039,7 +1083,7 @@ function homeUI() {
 /* ---------------------------------------------------------------- a finished daily run, question by question.
    Each page shows what was asked, the answer, what the player said where that was kept, the explanation and the source.
    Runs finished before December 8, 2026 kept only the score and a short note, so those pages show the result without the player's own answer. */
-const saidOf = sv => { const o = {}; for (const k of ['g', 'g1', 'g2', 'a1', 'a2']) if (sv[k] != null) o[k] = sv[k]; return o; };
+const saidOf = sv => { const o = {}; for (const k of ['g', 'g1', 'g2', 'a1', 'a2', 'o']) if (sv[k] != null) o[k] = sv[k]; return o; };
 const estWords = r => { // the estimate screen's own wording for a value, for use outside it
   const f = (v, d) => r.year ? String(Math.round(v)) : FMT(v, d), minus = t => String(t).replace('-', '−'), unit = t => r.unit === '%' || r.unit === '°' ? t + r.unit : r.unit ? `${t} ${r.unit}` : t, inp = r.input, ans = r.answer();
   return { ans, exact: inp.type === 'range' ? `${f(ans, 0)}%` : unit(minus(f(ans, r.digits ?? 0))), show: v => inp.type === 'range' ? inp.buckets[v].label : unit(minus(f(v, Number.isInteger(v) ? 0 : 1))) };
@@ -1070,6 +1114,9 @@ function reviewUI(D, i, fromGames) {
         el(`<h1 class="verdict">Answer: <span style="font-family:var(--scripts)">${esc(label(c))}</span></h1>`), ...picked(r.choices, said.g, r.correct));
       if (r.parts) parts.push(el(`<div class="card"><h3>${esc(r.partsTitle || 'Piece by piece')}</h3><div class="parts">${r.parts.map(p => `<span class="n">${esc(p.n)}</span> <span class="tr">${esc(p.tr || '')}</span> <span class="en">${esc(p.en || '')}</span>`).join('')}</div></div>`));
       parts.push(P('explain', esc(r.explain)));
+    } else if (e === 'order') {
+      const B = roundBits(r);
+      parts.push(B.figHTML(), B.evHTML(), B.givenHTML(), asked(r.prompt), mark(), el('<h1 class="verdict">The right order</h1>'), orderKey(r, said.o), P('explain', esc(r.explain)));
     } else if (e === 'est') {
       const W = estWords(r), inp = r.input, used = said.g2 != null && said.g2 !== said.g1;
       parts.push(el(`<dl class="given">${r.given.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`), asked(r.prompt));

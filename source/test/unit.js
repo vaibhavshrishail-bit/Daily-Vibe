@@ -62,14 +62,17 @@ ok(C.dailyPlan(0) === C.dailyPlan(1) && C.dailyPlan(-5) === C.dailyPlan(1), 'day
   for (let n = 1; n <= 120; n++) for (const id of S2.plan(n).rounds) { if (!C.ROUND[id]) continue; ok(!seen2.has(id), 'no repeat after a longer ledger: ' + id); seen2.add(id); } }
 ok(C.pastRounds(1).length === 0 && C.pastRounds(4).length === 15 && C.pastRounds(4).every(id => SERVED3.flat().includes(id)), 'single games may deal only rounds from days already past');
 for (const r of Object.values(C.ROUND)) { const t = C.readSecs(r); ok(t >= 2 && t <= 15 && Number.isInteger(t), 'reading time ' + r.id + ' ' + t); }
+ok(C.orderPct([0, 1, 2, 3]) === 1 && Math.abs(C.orderPct([1, 0, 2, 3]) - 2 / 3) < 1e-9 && Math.abs(C.orderPct([1, 0, 3, 2]) - 1 / 3) < 1e-9 && C.orderPct([2, 0, 3, 1]) === 0 && C.orderPct([3, 2, 1, 0]) === 0 && C.orderPct([0, 1, 2, 3, 4]) === 1 && Math.abs(C.orderPct([0, 2, 1, 3, 4]) - 0.8) < 1e-9, 'put-in-order credit: all right 1, one swap 2/3, two swaps 1/3, half the pairs or fewer 0');
+{ let sum = 0, n = 0; const perm = (a, k = []) => a.length ? a.forEach((x, i) => perm(a.filter((_, j) => j !== i), [...k, x])) : (sum += C.orderPct(k), n++); perm([0, 1, 2, 3]); ok(n === 24 && sum / n < 0.2, `a random order of four averages ${(sum / n).toFixed(3)} of full credit`); }
 ok(C.readSecs({ prompt: 'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen' }) === 4 && C.readSecs({ prompt: 'Short' }) === 2, 'reading time is a quarter of a second a word');
 // every written round and most finals carry a longer story; new-category rounds are complete
 for (const r of Object.values(C.ROUND)) { ok(typeof r.deep === 'string' && r.deep.split(' ').length >= 25, 'longer story ' + r.id); ok(r.deep !== r.explain, 'longer story adds to the explanation ' + r.id); ok(!/undefined|NaN/.test(r.deep), 'clean text ' + r.id); }
 { const DIFF = require('../src/difficulty.json'), ids = Object.keys(C.ROUND); ok(ids.every(id => Number.isInteger(DIFF[id]) && DIFF[id] >= 3 && DIFF[id] <= 9), 'every written round has a difficulty estimate from 3 to 9; missing: ' + ids.filter(id => !Number.isInteger(DIFF[id])).slice(0, 6)); }
 ok(B.finals.filter(f => !f.deep).length <= 2, 'finals without a longer story: ' + B.finals.filter(f => !f.deep).map(f => f.id));
 for (const m of ['hist', 'sky', 'earth', 'life', 'arts']) { ok(B[m].length >= 6, m + ' has at least six rounds'); for (const r of B[m]) {
-  ok(r.mode === m && ['est', 'lang'].includes(r.engine) && r.title && r.prompt && r.sources.length >= 1 && r.sources.every(x => /^https:\/\/en\.wikipedia\.org\/wiki\//.test(x.u)), 'fields ' + r.id);
+  ok(r.mode === m && ['est', 'lang', 'order'].includes(r.engine) && r.title && r.prompt && r.sources.length >= 1 && r.sources.every(x => /^https:\/\/en\.wikipedia\.org\/wiki\//.test(x.u)), 'fields ' + r.id);
   if (r.engine === 'lang') ok(r.ev.length >= 2 && r.choices.length >= 3 && r.correct < r.choices.length && r.hints.length >= 1 && r.hints.length <= 2 && r.parts.length >= 1 && r.explain && r.tag, 'evidence round ' + r.id);
+  else if (r.engine === 'order') ok(r.items.length >= 4 && r.items.length <= 5 && r.items.every(x => x.t && x.v) && new Set(r.items.map(x => x.t)).size === r.items.length && r.ends.length === 2 && r.hints.length === 2 && r.explain && r.tag, 'put-in-order round ' + r.id);
   else { const a = r.answer(); ok(isFinite(a) && r.mental && C.estPct(r, a) === 1, 'estimate round ' + r.id);
     if (r.input.type === 'slider') { ok(a > r.input.min && a < r.input.max, 'slider holds answer ' + r.id); ok(C.estPct(r, Math.round(a / r.input.step) * r.input.step) === 1, 'slider stop earns full credit ' + r.id); }
     else ok(C.estPct(r, C.parseNumber(String(Math.round(a)), r.input)) === 1, 'typed answer ' + r.id); } } }
@@ -283,9 +286,10 @@ const CAPS = window.OXBOW_CAPS, BORD = window.OXBOW_BORD;
 
 // ---- the daily run's computed round and computed final: fixed by the day, and always playable
 for (let n = 4; n <= 400; n++) { for (const slot of [0, 1, 2, 3, 4]) { const id = `fill:${n}:${slot}`, r = Q.fillRound(id), again = Q.fillRound(id);
-    ok(r && r.id === id && r.fill && C.MODES[r.mode] && ['lang', 'est'].includes(r.engine) && r.prompt && JSON.stringify(r.choices || r.given) === JSON.stringify(again.choices || again.given), 'computed daily round ' + id);
+    ok(r && r.id === id && r.fill && C.MODES[r.mode] && ['lang', 'est', 'order'].includes(r.engine) && r.prompt && JSON.stringify(r.choices || r.given || r.items) === JSON.stringify(again.choices || again.given || again.items), 'computed daily round ' + id);
     ok(C.readSecs(r) >= 2, 'reading time for ' + id);
-    if (r.engine === 'lang') ok(r.correct >= 0 && r.correct < r.choices.length && Array.isArray(r.hints) && r.explain, 'computed choice round is complete ' + id); else ok(isFinite(r.answer()) && C.estPct(r, r.answer()) === 1, 'computed estimate round is complete ' + id); }
+    if (r.engine === 'order') ok(r.items.length === 4 && r.items.every(x => x.t && x.v) && r.hints.length === 2 && r.explain && r.ends.length === 2, 'computed put-in-order round is complete ' + id);
+    else if (r.engine === 'lang') ok(r.correct >= 0 && r.correct < r.choices.length && Array.isArray(r.hints) && r.explain, 'computed choice round is complete ' + id); else ok(isFinite(r.answer()) && C.estPct(r, r.answer()) === 1, 'computed estimate round is complete ' + id); }
   const f = Q.fillFinal('fillfinal:' + n); ok(f && f.clue && f.answer && f.accept.includes(f.answer) && C.matches(f.answer, f.accept) && C.matches(f.answer.toLowerCase(), f.accept) && CAPS.some(c => c[1] === f.answer && f.clue.includes(c[0])), 'computed final clue ' + n); }
 ok(Q.fillRound('fill:x:1') === null && Q.fillRound('q:pin:1') === null && Q.fillFinal('f-kailash') === null, 'other ids are not computed rounds');
 { const kinds = {}; for (let n = 4; n <= 200; n++) { const p = C.dailyPlan(n); if (!p.modes) continue; p.rounds.forEach(id => { if (!C.ROUND[id]) { const r = Q.fillRound(id); kinds[r.mode] = (kinds[r.mode] || 0) + 1; } }); } console.log('computed daily rounds by game over days 4 to 200:', JSON.stringify(kinds)); }

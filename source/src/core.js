@@ -135,7 +135,10 @@ export const SPEED = [[3, 50, 'Lightning Solve'], [10, 30, 'Sprint Solve'], [30,
 export const SPEED_FROM = 3;
 const wordsIn = v => v == null ? 0 : typeof v === 'string' ? (v.trim() ? v.trim().split(/\s+/).length : 0) : Array.isArray(v) ? v.reduce((a, x) => a + wordsIn(x), 0) : typeof v === 'object' ? ['prompt', 'choices', 't', 'n', 'en', 'tr', 'lines', 'cap'].reduce((a, k) => a + wordsIn(v[k]), 0) : 0;
 // seconds allowed for reading before the speed clock counts: a quarter of a second a word, between 2 and 15
-export const readSecs = r => Math.max(2, Math.min(15, Math.ceil((wordsIn(r.prompt) + wordsIn(r.setup) + wordsIn(r.given) + wordsIn(r.ev) + wordsIn(r.sign) + wordsIn(r.choices) + wordsIn(r.q1) + wordsIn(r.q2) + wordsIn(r.vary) + wordsIn(r.answer && r.answer.choices)) / 4)));
+export const readSecs = r => Math.max(2, Math.min(15, Math.ceil((wordsIn(r.prompt) + wordsIn(r.setup) + wordsIn(r.given) + wordsIn(r.ev) + wordsIn(r.sign) + wordsIn(r.choices) + wordsIn(r.items) + wordsIn(r.q1) + wordsIn(r.q2) + wordsIn(r.vary) + wordsIn(r.answer && r.answer.choices)) / 4)));
+// Put-in-order rounds: the share of pairs placed the right way round, rescaled so that a random order averages nothing.
+// With four items: all right 1, one neighboring pair swapped 2/3, two swaps 1/3, anything worse 0.
+export const orderPct = o => { let good = 0, all = 0; for (let i = 0; i < o.length; i++) for (let j = i + 1; j < o.length; j++) { all++; if (o[i] < o[j]) good++; } return all ? Math.max(0, 2 * good / all - 1) : 0; };
 export const speedTier = ms => SPEED.find(t => ms <= t[0] * 1000) || [Infinity, 0, 'Slowww Solve'];
 export const HINT_COST = 20;
 export const cap = hints => 100 - HINT_COST * hints;

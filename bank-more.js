@@ -1006,3 +1006,40 @@
   const B = window.OXBOW_BANK, E = new Set(['s-seasons', 's-ocean', 's-quake', 's-deep', 's-tides', 's-ridge', 's-air', 's-oceans', 's-gulf-stream', 's-pacific', 's-reef', 's-tsunami']);
   B.earth = [...(B.earth || []), ...B.sky.filter(r => E.has(r.id))]; B.sky = B.sky.filter(r => !E.has(r.id));
 })();
+
+/* December 8, 2026: the first written put-in-order rounds. Each is built only from figures already checked for other rounds, on the
+   pages linked. Items are listed in the right order; the game shows them shuffled. */
+(() => {
+  const wp = (t, slug) => ({ t: 'Wikipedia: ' + t, u: 'https://en.wikipedia.org/wiki/' + slug });
+  const B = window.OXBOW_BANK, I = (...p) => p.map(([t, v]) => ({ t, v }));
+  B.sky.push(
+    { id: 's-order-missions', engine: 'order', title: 'Half a century in space', tag: 'Spacecraft', prompt: 'Put these five moments in order, earliest first.', ends: ['Earliest', 'Latest'],
+      items: I(['The first astronauts land on the Moon', 'July 1969'], ['The last astronauts leave the Moon', 'December 1972'], ['Voyager 1 is launched', 'September 1977'], ['Pluto is reclassified as a dwarf planet', 'August 2006'], ['Voyager 1 enters interstellar space', 'August 2012']),
+      hints: ['All the Moon landings were over before Voyager 1 left the Earth.', 'Voyager 1 had been flying for 35 years when it crossed into interstellar space. Pluto’s reclassification came six years before that.'],
+      explain: 'Apollo 11 landed in July 1969 and Apollo 17 left in December 1972. Voyager 1 was launched in September 1977. Pluto became a dwarf planet in August 2006, and Voyager 1 crossed into interstellar space in August 2012.',
+      sources: [wp('List of Apollo astronauts', 'List_of_Apollo_astronauts'), wp('Voyager 1', 'Voyager_1'), wp('IAU definition of planet', 'IAU_definition_of_planet')],
+      deep: 'The crewed Moon landings fit inside three and a half years, from Apollo 11 in July 1969 to Apollo 17 in December 1972. Voyager 1 set off on September 5, 1977, and was still on its way out when astronomers meeting in Prague on August 24, 2006, agreed the definition that made Pluto a dwarf planet. Six years later, on August 25, 2012, Voyager 1 crossed the heliopause into interstellar space.' },
+    { id: 's-order-far', engine: 'order', title: 'How far is far?', tag: 'Distances', prompt: 'Put these four in order of distance from the Earth, nearest first.', ends: ['Nearest', 'Farthest'],
+      items: I(['The Moon', 'about 380,000 km'], ['The spacecraft Voyager 1', 'about 171 times the distance from the Earth to the Sun (August 2026)'], ['Proxima Centauri, the nearest star after the Sun', 'about 4.25 light-years'], ['The center of the Milky Way', 'about 27,000 light-years']),
+      hints: ['Nothing people have built has come anywhere near another star.', 'Proxima Centauri is the nearest star after the Sun, so it is far closer than the middle of the galaxy.'],
+      explain: 'The Moon is about 380,000 km away. Voyager 1, the most distant thing people have made, is about 171 times as far away as the Sun. Proxima Centauri is about 4.25 light-years off, and the center of the Milky Way about 27,000 light-years.',
+      sources: [wp('Moon', 'Moon'), wp('Voyager 1', 'Voyager_1'), wp('Proxima Centauri', 'Proxima_Centauri'), wp('Milky Way', 'Milky_Way')],
+      deep: 'Each step on this list is a leap. Voyager 1 has been traveling since 1977 and is the most distant human-made object, yet it has covered only a sliver of the 4.25 light-years to Proxima Centauri, the nearest star after the Sun. The center of the Milky Way lies about 27,000 light-years from the Sun, thousands of times farther again.' },
+  );
+  B.earth.push(
+    { id: 'e-order-heights', engine: 'order', title: 'Up, down and off the planet', tag: 'Records', prompt: 'Put these four measurements in order, greatest first.', ends: ['Greatest', 'Smallest'],
+      items: I(['The height of Olympus Mons, a volcano on Mars', '21,287 m'], ['The depth of the Challenger Deep, the deepest part of the ocean', '10,935 m'], ['The height of Mount Everest', '8,849 m'], ['The height of the Eiffel Tower', '330 m']),
+      hints: ['The ocean’s deepest point is deeper than the highest mountain on Earth is tall.', 'The volcano on Mars is about two and a half times the height of Everest.'],
+      explain: 'Olympus Mons rises 21,287 m. The Challenger Deep is 10,935 m down, which is more than the 8,849 m of Mount Everest. The Eiffel Tower stands 330 m.',
+      sources: [wp('Olympus Mons', 'Olympus_Mons'), wp('Challenger Deep', 'Challenger_Deep'), wp('Mount Everest', 'Mount_Everest'), wp('Eiffel Tower', 'Eiffel_Tower')],
+      deep: 'If Mount Everest were set down in the Challenger Deep, its summit would still be about two kilometers under water. Olympus Mons, a shield volcano on Mars, is about two and a half times as high as Everest. Beside any of them the Eiffel Tower, at 330 m, is small: it would take about 27 of them, end to end, to match Everest.' },
+  );
+  B.arts.push(
+    { id: 'a-order-builds', engine: 'order', title: 'Four thousand years of building', tag: 'Architecture', prompt: 'Put these four in order, oldest first.', ends: ['Oldest', 'Newest'],
+      items: I(['The Great Pyramid of Giza', 'around 2600 BC'], ['The Pantheon in Rome', 'around AD 126'], ['The dome of Florence Cathedral', 'finished in 1436'], ['The Eiffel Tower', '1889']),
+      hints: ['One was built for a pharaoh and one under a Roman emperor.', 'The newest is made of iron. The dome in Florence belongs to the Renaissance.'],
+      explain: 'The Great Pyramid dates from around 2600 BC and the Pantheon from around AD 126. Brunelleschi’s dome in Florence was finished in 1436, and the Eiffel Tower went up for the world’s fair of 1889.',
+      sources: [wp('Great Pyramid of Giza', 'Great_Pyramid_of_Giza'), wp('Pantheon, Rome', 'Pantheon,_Rome'), wp('Florence Cathedral', 'Florence_Cathedral'), wp('Eiffel Tower', 'Eiffel_Tower')],
+      deep: 'The gaps are the surprise. About 2,700 years separate the Great Pyramid from the Pantheon, more time than separates the Pantheon from today. The dome in Florence followed some 1,300 years after the Pantheon’s, and the Eiffel Tower came about 450 years after that. For most of this whole span the Great Pyramid remained the tallest thing people had ever built.' },
+  );
+})();

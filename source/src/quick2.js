@@ -165,6 +165,23 @@ function pl4Round(id, p, ix) {
   return base(id, 'sky', { title: `Four planets: ${P.name.toLowerCase()}`, tag: P.name, prompt: `Which of these four planets has ${low ? P.lo : P.hi}?`, choices: opts.map(i => ({ t: PLANETS[i][0] })), correct: opts.indexOf(w),
     partsTitle: P.name, parts: sorted.map(i => ({ n: P.u(PLANETS[i][P.k]), en: PLANETS[i][0] })), explain: `${PLANETS[w][0]}, at ${P.u(PLANETS[w][P.k])}.`, sources: [SRC_S.nasa] });
 }
+/* Put four in order: three families on tables the other families already draw on, so they add a new way to play and no new facts. */
+const ordered = (id, mode, o) => ({ id, mode, engine: 'order', quick: true, ...o });
+function ord4Round(id, ix) { // four events, earliest first; neighbors in time are at least HGAP years apart
+  const s = ix.slice().sort((a, b) => EV[a][1] - EV[b][1]); for (let k = 1; k < s.length; k++) if (EV[s[k]][1] - EV[s[k - 1]][1] < HGAP) return null;
+  return ordered(id, 'hist', { title: 'Four in order', tag: 'Timeline', prompt: 'Put these four in order, earliest first.', ends: ['Earliest', 'Latest'], items: s.map(k => ({ t: cap1(EV[k][0]), v: String(EV[k][1]) })),
+    hints: [`They run from ${EV[s[0]][1]} to ${EV[s[3]][1]}.`, `The earliest: ${EV[s[0]][0]}.`], explain: `In order: ${s.map(k => `${EV[k][0]} (${EV[k][1]})`).join('; ')}.`, sources: evSrc(...ix) });
+}
+function ploRound(id, p, ix) { // four planets by one measure, smallest figure first; neighbors differ by the same margin the two-planet rounds ask for
+  const P = PROPS[p]; if (!P) return null; const s = ix.slice().sort((a, b) => PLANETS[a][P.k] - PLANETS[b][P.k]); for (let k = 1; k < s.length; k++) if (!plOK(p, s[k - 1], s[k])) return null;
+  return ordered(id, 'sky', { title: `Four planets in order: ${P.name.toLowerCase()}`, tag: P.name, prompt: `Put these four planets in order, starting with ${P.lo}.`, ends: [cap1(P.lo), cap1(P.hi)], items: s.map(i => ({ t: PLANETS[i][0], v: P.u(PLANETS[i][P.k]) })),
+    hints: [`For ${PLANETS[s[1]][0]} the figure is ${P.u(PLANETS[s[1]][P.k])}.`, `${PLANETS[s[0]][0]} comes first.`], explain: `In order: ${s.map(i => `${PLANETS[i][0]} (${P.u(PLANETS[i][P.k])})`).join(', ')}.`, sources: [SRC_S.nasa] });
+}
+function mohsoRound(id, ix) { // four minerals, softest first
+  const s = ix.slice().sort((a, b) => a - b);
+  return ordered(id, 'earth', { title: 'Four minerals, softest first', tag: 'Mohs hardness', prompt: 'Put these four minerals in order, softest first. A harder mineral scratches a softer one.', ends: ['Softest', 'Hardest'], items: s.map(i => ({ t: MOHS[i], v: `${i + 1} on the Mohs scale` })),
+    hints: [`${MOHS[s[2]]} is number ${s[2] + 1} on the ten-step Mohs scale.`, `${MOHS[s[0]]} is the softest of the four.`], explain: `On the ten-step Mohs scale: ${s.map(i => `${MOHS[i].toLowerCase()} ${i + 1}`).join(', ')}.`, sources: [SRC_S.mohs] });
+}
 const C_KMS = 299792.458;
 function plxRound(id, kind, i) {
   const P = PLANETS[i], E = PLANETS[2]; if (!P) return null;
@@ -412,7 +429,7 @@ function expRound(id, tpl, n) {
 }
 
 /* ================================================================ the register: ids, lists and counts */
-export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', sun: 'earth', sun4: 'earth', dayl: 'earth', solar: 'earth', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'earth', mohs4: 'earth', quake: 'earth',
+export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', ord4: 'hist', plo: 'sky', mohso: 'earth', sun: 'earth', sun4: 'earth', dayl: 'earth', solar: 'earth', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'earth', mohs4: 'earth', quake: 'earth',
   codon: 'life', aa: 'life', dna: 'life', charg: 'life', abo: 'life', don: 'life', rec: 'life', punn: 'life', vent: 'life', card: 'life', mag: 'life', grow: 'life', hw: 'life',
   key: 'arts', deg: 'arts', degm: 'arts', iv: 'arts', semi: 'arts', triad: 'arts', beat: 'arts', bar: 'arts', metre: 'arts', foot: 'arts', hex: 'arts', mixl: 'arts', paper: 'arts', exp: 'exp', ...Object.fromEntries(LOGIC.map(k => [k, 'logic'])) };
 const range = n => Array.from({ length: n }, (_, i) => i), pairs = n => range(n).flatMap(i => range(n).filter(j => j > i).map(j => [i, j])), quads = n => { const out = []; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) out.push([a, b, c, d]); return out; };
@@ -423,7 +440,7 @@ const LISTS = {
   day: () => Object.keys(WORDS.days).flatMap(l => range(7).map(k => `q:day:${l}:${k}`)), mon: () => Object.keys(WORDS.months).flatMap(l => range(12).map(k => `q:mon:${l}:${k}`)), script: () => WORDS.own.map((o, i) => `q:script:${i}`),
   first: () => pairs(EV.length).filter(([i, j]) => firstOK(i, j)).map(p => `q:first:${p.join(':')}`), gap: () => pairs(EV.length).filter(([i, j]) => gapOK(i, j)).map(p => `q:gap:${p.join(':')}`), year: () => EV.map((e, i) => `q:year:${i}`),
   sun: () => CITIES.flatMap((c, i) => [0, 1, 2].map(s => `q:sun:${i}:${s}`)), dayl: () => CITIES.flatMap((c, i) => [0, 1].map(s => `q:dayl:${i}:${s}`)), solar: () => pairs(CITIES.length).filter(([i, j]) => solarOK(CITIES[i], CITIES[j])).map(p => `q:solar:${p.join(':')}`),
-  pl: () => PROPS.flatMap((P, p) => pairs(8).filter(([i, j]) => plOK(p, i, j)).map(x => `q:pl:${p}:${x.join(':')}`)), pl4: () => PROPS.flatMap((P, p) => quads(8).map(x => `q:pl4:${p}:${x.join(':')}`)),
+  pl: () => PROPS.flatMap((P, p) => pairs(8).filter(([i, j]) => plOK(p, i, j)).map(x => `q:pl:${p}:${x.join(':')}`)), plo: () => PROPS.flatMap((P, p) => quads(8).map(x => `q:plo:${p}:${x.join(':')}`)), mohso: () => quads(10).map(x => `q:mohso:${x.join(':')}`), pl4: () => PROPS.flatMap((P, p) => quads(8).map(x => `q:pl4:${p}:${x.join(':')}`)),
   plx: () => [...range(8).filter(i => i !== 2).flatMap(i => [`q:plx:w:${i}`, `q:plx:y:${i}`]), ...range(8).map(i => `q:plx:l:${i}`)], mohs: () => pairs(10).map(p => `q:mohs:${p.join(':')}`), mohs4: () => quads(10).map(x => `q:mohs4:${x.join(':')}`),
   quake: () => [4, 5, 6, 7, 8].flatMap(a => [1, 2, 3].filter(d => a + d <= 9).flatMap(d => ['a', 'e'].map(k => `q:quake:${a}:${a + d}:${k}`))),
   codon: () => range(64).map(i => `q:codon:${i}`), aa: () => AAK.map((x, k) => `q:aa:${k}`), dna: () => range(4096).filter(dnaOK).map(n => `q:dna:${n}`), charg: () => range(31).map(k => `q:charg:${k + 10}`),
@@ -448,6 +465,9 @@ export function moreRound(id) {
     case 'script': return v.length === 1 && int(a) ? scriptRound(id, +a) : null;
     case 'first': return v.length === 2 && sortedIdx(v, E) && firstOK(N[0], N[1]) ? firstRound(id, N[0], N[1]) : null;
     case 'era4': return v.length === 4 && sortedIdx(v, E) ? era4Round(id, N) : null;
+    case 'ord4': return v.length === 4 && sortedIdx(v, E) ? ord4Round(id, N) : null;
+    case 'plo': return v.length === 5 && int(a) && sortedIdx(v.slice(1), 8) ? ploRound(id, +a, N.slice(1)) : null;
+    case 'mohso': return v.length === 4 && sortedIdx(v, 10) ? mohsoRound(id, N) : null;
     case 'gap': return v.length === 2 && sortedIdx(v, E) && gapOK(N[0], N[1]) ? gapRound(id, N[0], N[1]) : null;
     case 'year': return v.length === 1 && int(a) && +a < E ? yearRound(id, +a) : null;
     case 'sun': return v.length === 2 && int(a) && int(b) ? sunRound(id, +a, +b) : null;
@@ -491,8 +511,8 @@ export function moreRound(id) {
 // one question of a family that has not been asked on this device; rnd(k) gives a whole number below k
 export function moreNext(fam, asked, rnd) {
   if (!FAMILY[fam]) return null;
-  if (fam === 'era4' || fam === 'sun4') {
-    for (let t = 0; t < 120; t++) { const pool = fam === 'era4' ? EV.length : CITIES.length, s = new Set(); while (s.size < 4 && pool >= 4) s.add(rnd(pool)); const id = fam === 'era4' ? `q:era4:${[...s].sort((x, y) => x - y).join(':')}` : `q:sun4:${rnd(3)}:${[...s].sort((x, y) => x - y).join(':')}`; if (pool >= 4 && !asked.has(id) && moreRound(id)) return { id, sig: id }; }
+  if (fam === 'era4' || fam === 'sun4' || fam === 'ord4') {
+    for (let t = 0; t < 120; t++) { const pool = fam !== 'sun4' ? EV.length : CITIES.length, s = new Set(); while (s.size < 4 && pool >= 4) s.add(rnd(pool)); const id = fam !== 'sun4' ? `q:${fam}:${[...s].sort((x, y) => x - y).join(':')}` : `q:sun4:${rnd(3)}:${[...s].sort((x, y) => x - y).join(':')}`; if (pool >= 4 && !asked.has(id) && moreRound(id)) return { id, sig: id }; }
     return null;
   }
   const list = moreList(fam); if (!list || !list.length) return null;

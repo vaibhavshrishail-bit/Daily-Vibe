@@ -9,7 +9,7 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
   const ids = [], fam = {}, shot = {}; let refreshed = false, widened = false;
   const setRange = async v => page.$eval('input[type=range]', (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
   for (let n = 1; n <= 24; n++) {
-    let st = await T.state(); const id = st.run.cur.id, f = id.split(':')[1]; ids.push(id); fam[f] = (fam[f] || 0) + 1;
+    let st = await T.state(); const id = st.run.cur.id, t = id.split(':')[2], f = id.startsWith('q:math:') && t === 'signal' ? 'math-sky' : id.startsWith('q:math:') && ['thunder', 'fall', 'halflife'].includes(t) ? 'math-earth' : id.split(':')[1]; ids.push(id); fam[f] = (fam[f] || 0) + 1;
     T.ok(id.startsWith('q:') && st.run.cur.no === n && st.asked.length === n, `round ${n} is a computed question and is recorded as asked (${id})`);
     T.ok(new RegExp(`Endless run, round ${n}\\b`).test(await T.text()), 'round label ' + n);
     const first = !shot[f]; shot[f] = 1;
@@ -43,8 +43,8 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
       await setRange(5000); if (first) await T.shot('e-km-0'); await T.dock(); if (/Second look/.test(await T.text())) await T.dock(0);
       T.ok(/degree of arc is about 111 km/.test(await T.text()), 'distance reveal explains the mental route'); if (first) await T.shot('e-km-1');
     } else {
-      const kind = await page.evaluate(() => document.querySelector('.opt') ? 'choice' : document.querySelector('.entry input') ? 'number' : 'slider');
-      if (kind === 'choice') await page.locator('.opt').first().click(); else if (kind === 'number') await page.locator('.entry input').fill('100'); else { const mid = await page.$eval('input[type=range]', e => (+e.min + +e.max) / 2); await setRange(mid * 0.9); }
+      const kind = await page.evaluate(() => document.querySelector('.orditem') ? 'order' : document.querySelector('.opt') ? 'choice' : document.querySelector('.entry input') ? 'number' : 'slider');
+      if (kind === 'order') { while (await page.locator('.orditem:not(.placed)').count()) await page.locator('.orditem:not(.placed)').first().click(); } else if (kind === 'choice') await page.locator('.opt').first().click(); else if (kind === 'number') await page.locator('.entry input').fill('100'); else { const mid = await page.$eval('input[type=range]', e => (+e.min + +e.max) / 2); await setRange(mid * 0.9); }
       if (first) await T.shot('e-math-0'); await T.dock(); if (/Second look/.test(await T.text())) await T.dock(0); if (first) await T.shot('e-math-1');
     }
     await page.waitForTimeout(300);
@@ -57,7 +57,7 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
   const st = await T.state();
   T.ok(new Set(ids).size === ids.length && new Set(st.asked).size === st.asked.length && st.asked.length === 25, 'no question repeats, and each is on the record (' + st.asked.length + ')');
   const got = k => k.reduce((a, x) => a + (fam[x] || 0), 0);
-  const GAME = { geo: ['pin', 'ns', 'n4', 'near', 'c4', 'area', 'a4', 'km', 'shape', 'cap', 'capof', 'bd'], est: ['math'], lang: ['exo', 'exol', 'day', 'mon', 'script'], hist: ['first', 'era4', 'gap', 'year'], sky: ['pl', 'pl4', 'plx'], earth: ['sun', 'sun4', 'dayl', 'solar', 'mohs', 'mohs4', 'quake'],
+  const GAME = { geo: ['pin', 'ns', 'n4', 'near', 'c4', 'area', 'a4', 'km', 'shape', 'cap', 'capof', 'bd'], est: ['math'], lang: ['exo', 'exol', 'day', 'mon', 'script'], hist: ['first', 'era4', 'gap', 'year', 'ord4'], sky: ['pl', 'pl4', 'plx', 'plo', 'math-sky'], earth: ['sun', 'sun4', 'dayl', 'solar', 'mohs', 'mohs4', 'quake', 'mohso', 'math-earth'],
     life: ['codon', 'aa', 'dna', 'charg', 'abo', 'don', 'rec', 'punn', 'vent', 'card', 'mag', 'grow', 'hw'], arts: ['key', 'deg', 'degm', 'iv', 'semi', 'triad', 'beat', 'bar', 'metre', 'foot', 'hex', 'mixl', 'paper'], exp: ['exp'], logic: ['liar', 'order', 'scale', 'grid', 'digits', 'days'] };
   const perGame = Object.fromEntries(Object.keys(GAME).map(g => [g, got(GAME[g])]));
   T.ok(Object.keys(perGame).length === 10 && Object.values(perGame).every(n => n === 2 || n === 3) && Object.values(perGame).reduce((a, b) => a + b, 0) === 24 && Object.keys(fam).length >= 16, 'in 24 rounds the ten games are dealt strictly in turn, two or three times each: ' + JSON.stringify(perGame) + ' ' + JSON.stringify(fam));

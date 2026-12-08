@@ -22,7 +22,7 @@ A mobile-first educational arcade. Open it on a phone:
   on well-known cities with wide margins and two options, and tightens after 5 and 15 solid rounds in a row.
   Each device keeps a record of what it has been asked and is never asked the same question twice.
 - **Single games.** Ten games playable on their own. Each first offers written rounds that have already run in
-  a daily, then its own computed questions, all outside the daily: Geography 3.9 million, Restless Earth 27,927, Night Sky 611,
+  a daily, then its own computed questions, all outside the daily: Geography 3.9 million, Restless Earth 28,137, Night Sky 904,
   Body of Evidence 4,621, Time Detective 4,531, Language Detective 3,023, Art of the Matter 752, Call the
   Experiment 479, and Close Enough with fresh numbers every time. The endless run rotates through all eight.
 - **Leaderboard.** A daily board and an endless-streak board.
@@ -35,6 +35,10 @@ A mobile-first educational arcade. Open it on a phone:
 - **Ten games.** On December 8, 2026, Sky and Stone became two games: Night Sky (stars, planets, the Moon, spacecraft) and
   Restless Earth (oceans, seasons, weather, rocks, earthquakes). Round ids are unchanged, so days already played still find
   their rounds. The daily reads five games at a time from a ring of ten, stepping by three, so every ten runs give each game five rounds.
+- **Put in order.** A hands-on round type added on December 8, 2026: tap four or five items in the order asked for (earliest first,
+  nearest first, softest first). Credit is for pairs the right way round, scaled so a random order earns nothing: all right 100,
+  one neighboring pair swapped 67, two swaps 33. Three computed families reuse tables already in the game (four events in order,
+  four planets by one measure, four minerals by hardness), and four written rounds reuse figures checked for other rounds.
 - **App icon and Home Screen.** The icon is the initials DV in gold on the night-teal ground (`source/build/brand.js` draws every
   size). Settings has an Add to Home Screen walkthrough worded for the browser in use; a web page cannot open that sheet itself on an iPhone.
 - **Process of Elimination** joined on December 8, 2026: logic puzzles with one provable answer (who did it, the order of
@@ -73,8 +77,8 @@ A mobile-first educational arcade. Open it on a phone:
 
 ## The written bank
 
-193 rounds (40 geography, 18 language, 24 estimation, 21 experiments, 17 history, 21 space, 12 Earth, 18 life,
-22 arts), 45 final clues and 3 themed days. Every round was checked against the source linked on its reveal,
+197 rounds (40 geography, 18 language, 24 estimation, 21 experiments, 17 history, 23 space, 13 Earth, 18 life,
+23 arts), 45 final clues and 3 themed days. Every round was checked against the source linked on its reveal,
 which was read on the day the round was written, and each carries a second, longer explanation. Rounds that could
 not be verified were left out. `source/src/shelf.json` lists rounds kept in the files but not dealt.
 
