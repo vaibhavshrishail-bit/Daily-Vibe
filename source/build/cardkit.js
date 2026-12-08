@@ -15,9 +15,9 @@ const base = TOPO => `<!DOCTYPE html><meta charset="utf-8"><body style="margin:0
 </body>`; // no key to the squares: the line under each score is that round's speed bonus, in italics
 const SETS = { BIG: { font: '400 236px Marcellus', size: 236, chars: '0123456789,?' }, MID: { font: '600 33px "Exo 2"', size: 33, chars: ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz’№−·' }, SMALL: { font: '700 25px "Exo 2"', size: 25, chars: '0123456789+−-,?' }, ITAL: { font: 'italic 600 23px "Exo 2"', size: 23, chars: '0123456789+−-,?' } };
 (async () => {
-  // contour lines behind the card (src/topo.mjs): phthalo green, with every fifth line in dim gold
+  // contour lines behind the card (src/topo.mjs): a faint gold, every fifth line a little firmer
   const T = await import('../src/topo.mjs'), O = { w: W, h: H, seed: 11, hills: 8, step: 14, levels: 14 }, P = T.pathsOf(T.isolines(T.land(O), O));
-  const TOPO = `<path d="${P.reg}" fill="none" stroke="#123226" stroke-width="2.5"/><path d="${P.idx}" fill="none" stroke="#e6c36a" stroke-opacity=".16" stroke-width="3"/>`;
+  const TOPO = `<path d="${P.reg}" fill="none" stroke="#e6c36a" stroke-opacity=".1" stroke-width="2.2"/><path d="${P.idx}" fill="none" stroke="#e6c36a" stroke-opacity=".2" stroke-width="3"/>`;
   const tmp = path.join(ROOT, 'dist/_kit.html'); fs.writeFileSync(tmp, base(TOPO));
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), page = await browser.newPage({ viewport: { width: W, height: H } });
   await page.goto('http://127.0.0.1:8767/dist/_kit.html'); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(400);

@@ -316,7 +316,7 @@ console.log('distinct questions seen per calculation type in 600 draws:', JSON.s
   ok(islets.coordinates.every(([ring]) => d3.geoArea({ type: 'Polygon', coordinates: [ring] }) < 0.01), 'islet outlines wind the right way');
   ok(/ZMAX = 1[0-9]{2}/.test(fs.readFileSync(path.join(ROOT, 'src/globe.js'), 'utf8')), 'the globe zooms far enough to show an islet');
   for (const r of GEO.filter(r => r.kind === 'imgpin' && !r.answer.region)) { const g = r.views[0].geo, px = r.answer.full / (d3.geoDistance([g.lw, r.answer.lat], [g.le, r.answer.lat]) * 6371 / 343); ok(px >= 17.9, `${r.id}: the full-marks zone is at least a fingertip wide (${px.toFixed(1)} px)`); }
-  ok(C.speedTier(0)[1] === 50 && C.speedTier(3000)[1] === 50 && C.speedTier(3001)[1] === 30 && C.speedTier(10000)[1] === 30 && C.speedTier(10001)[1] === 10 && C.speedTier(30000)[1] === 10 && C.speedTier(30001)[1] === 0 && C.speedTier(30001)[2] === 'Slowww Solve', 'speed tiers at their edges'); }
+  ok(C.speedTier(0)[1] === 50 && C.speedTier(3000)[1] === 50 && C.speedTier(3001)[1] === 30 && C.speedTier(10000)[1] === 30 && C.speedTier(10001)[1] === 10 && C.speedTier(30000)[1] === 10 && C.speedTier(30001)[1] === 0 && C.speedTier(30001)[2] === 'Slow Solve', 'speed tiers at their edges'); }
 
 console.log('race times', rA.tA.toFixed(3), rA.tB.toFixed(3), rB.tB.toFixed(3));
 console.log(fails ? `${fails} FAILED` : 'ALL UNIT CHECKS PASSED');

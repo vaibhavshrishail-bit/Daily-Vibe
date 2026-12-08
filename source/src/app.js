@@ -617,7 +617,7 @@ function drawCard(o) {
   const T = (t, px, py, font, fill, align = 'left') => { x.font = font; x.fillStyle = fill; x.textAlign = align; x.fillText(t, px, py); };
   x.fillStyle = INK; x.fillRect(0, 0, W, H);
   { const O = { w: W, h: H, seed: 11, hills: 9, step: 18, levels: 14 }, P = pathsOf(isolines(land(O), O)); // contour lines: the same generator as the page background
-    x.strokeStyle = RULE; x.lineWidth = 2.5; x.stroke(new Path2D(P.reg)); x.strokeStyle = 'rgba(230,195,106,.17)'; x.lineWidth = 3; x.stroke(new Path2D(P.idx)); }
+    x.strokeStyle = 'rgba(230,195,106,.1)'; x.lineWidth = 2.2; x.stroke(new Path2D(P.reg)); x.strokeStyle = 'rgba(230,195,106,.2)'; x.lineWidth = 3; x.stroke(new Path2D(P.idx)); }
   T('Daily Vibe', 84, 152, `400 70px ${DISP}`, GOLD); T(o.tag, W - 84, 152, `600 40px ${UI}`, DIM, 'right');
   x.fillStyle = GOLD; x.fillRect(84, 186, 96, 3); x.fillStyle = CY; x.fillRect(190, 186, 44, 3);
   if (o.list) {
@@ -900,11 +900,12 @@ const speedRules = () => SPEED.map(t => `+${t[1]} within ${t[0]} seconds`).join(
 function startUI(D) {
   const parts = [tabs('daily'), metaRow(`Daily № ${D.n}`, dayLabel()), el('<h1 class="h1">Today’s run</h1>'),
     P('explain', 'Five rounds from five different games, then a final clue with a wager. Everyone gets the same run today.'),
-    el(`<div class="card"><h3>Speed bonus</h3><ul class="speedtiers">${SPEED.map(t => `<li><b>+${t[1]}</b> <span>${esc(t[2])}</span> <span>within ${t[0]} seconds</span></li>`).join('')}<li><b>+0</b> <span>Slowww Solve</span> <span>after 30 seconds</span></li></ul><p class="fine">Every question begins with reading time: a quarter of a second for every word on screen. It counts down beside the answer button, and the clock starts at 0:00 only when it runs out. The bonus needs 60 points or more on the round. The final clue has no clock.</p></div>`)];
+    el(`<div class="card"><h3>Speed bonus</h3><ul class="speedtiers">${SPEED.map(t => `<li><b>+${t[1]}</b> <span>${esc(t[2])}</span> <span>within ${t[0]} seconds</span></li>`).join('')}<li><b>+0</b> <span>Slow Solve</span> <span>after 30 seconds</span></li></ul><p class="fine">Every question begins with reading time: a quarter of a second for every word on screen. It counts down beside the answer button, and the clock starts at 0:00 only when it runs out. The bonus needs 60 points or more on the round. The final clue has no clock.</p></div>`)];
   mount(parts); dock(button('Start the clock', () => { D.go = 1; save(); render(); }));
 }
 function speedNote(D) {
   const r = D.cur && D.cur.r, st = $('.stamp', view); if (!r || r.tier == null || !st || $('.speedline', view)) return;
+  if (r.tier === 'Slowww Solve') r.tier = 'Slow Solve';
   const run = Math.max(0, r.ms - (r.read || 0)), secs = run < 10000 ? (run / 1000).toFixed(1) : String(Math.round(run / 1000)), read = Math.round((r.read || 0) / 1000);
   const took = !read ? `Locked in at ${secs} s.` : run ? `Locked in at ${secs} s on the clock, after ${read} s of reading time.` : `Locked in during the ${read} s of reading time, before the clock started.`;
   const t = r.bonus ? `<b>${esc(r.tier)}: +${r.bonus}</b> ${took}` : speedTier(run)[1] ? `<b>No speed bonus.</b> ${took} That was quick enough, but the bonus needs a solid answer: 60 points or more.` : `<b>${esc(r.tier)}: +0</b> ${took} The bonus runs out when the clock passes 30 seconds.`;
