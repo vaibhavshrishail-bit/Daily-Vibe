@@ -11,6 +11,8 @@ const { open } = require('./lib');
   await page.locator('.today.run .btn').click(); await page.waitForTimeout(300); ok(/Welcome to Daily Vibe/.test(await T.text()) && /Start the endless run/.test(await page.locator('#dock').innerText()) && !(await T.state()).run, 'the endless run asks for the name first too');
   await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(300);
   await page.locator('#player-name').fill('  Vaibhav   S  '); await T.dock(); ok((await T.state()).name === 'Vaibhav S', 'the name is saved, trimmed: ' + (await T.state()).name);
+  ok(/How to play/.test(await T.text()) && await page.locator('.notes li').count() === 4 && await page.locator('.plate, .opt, .globe').count() === 0 && Object.keys((await T.state()).daily).length === 0, 'a new player reads how to play before the first round');
+  await T.shot('d00-how'); await T.dock(); ok((await T.state()).how === 1, 'and sees it once');
   let s = await T.state(); const D0 = Object.values(s.daily)[0];
   console.log('plan:', D0.rounds.join(', '), '| final', D0.fid);
   // ---- round 1: satellite pin, one hint, near miss

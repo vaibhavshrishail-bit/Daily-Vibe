@@ -20,7 +20,7 @@ if (typeof __CSS__ === 'string' && !document.getElementById('dv-css')) { const s
 // A shared result link (…/s/721/) opens the game in place. Pin the base address, then put the game's own address back in the bar.
 try { const root = new URL('./', document.baseURI), b = document.querySelector('base'); if (b && root.origin === location.origin && root.pathname !== location.pathname) { b.href = root.href; history.replaceState(null, '', root.pathname + location.search + location.hash); } } catch (e) { /* stay where we are */ }
 const ISSUES = 'https://github.com/vaibhavshrishail-bit/Daily-Vibe/issues/new';
-S.best ??= { streak: 0 }; S.asked ??= []; S.groups ??= []; S.out ??= []; S.sent ??= {}; S.name ??= ''; S.dev ||= newDevice();
+S.best ??= { streak: 0 }; S.asked ??= []; S.groups ??= []; S.out ??= []; S.sent ??= {}; S.name ??= ''; S.dev ||= newDevice(); S.badges ??= {}; S.how ??= S.name || S.run || Object.keys(S.daily || {}).length ? 1 : 0; // anyone who played before the introduction existed skips it
 Object.keys(MODES).forEach(m => { S.seen[m] ??= []; });
 
 /* ---------------------------------------------------------------- sound: three soft blips, off with one tap */
@@ -50,7 +50,7 @@ const chime = pct => (pct >= 0.85 ? sfx.good : pct >= 0.4 ? sfx.mid : sfx.miss)(
 function mount(nodes) { if (globe) { globe.destroy(); globe = null; } view.className = ''; view.replaceChildren(...nodes.filter(Boolean)); window.scrollTo(0, 0); }
 function dock(...btns) { dockEl.replaceChildren(...btns.filter(Boolean)); }
 function button(label, fn, cls = '') { const b = el(`<button type="button" class="btn ${cls}">${label}</button>`); b.addEventListener('click', fn); return b; }
-function toast(msg) { $$('.toast').forEach(t => t.remove()); const t = el(`<div class="toast" role="status">${esc(msg)}</div>`); document.body.append(t); setTimeout(() => t.remove(), 1800); }
+function toast(msg, ms = 1800, cls = '') { $$('.toast').forEach(t => t.remove()); const t = el(`<div class="toast${cls ? ' ' + cls : ''}" role="status">${esc(msg)}</div>`); document.body.append(t); setTimeout(() => t.remove(), ms); }
 const P = (cls, html) => el(`<p class="${cls}">${html}</p>`);
 const metaRow = (a, b) => el(`<div class="meta"><span>${esc(a)}</span> <span>${esc(b)}</span></div>`);
 // the longer explanation under every reveal
@@ -72,11 +72,18 @@ function sourcesBlock(r) {
 function stamp(got, max, small) { return el(`<div class="stamp" aria-label="${got} of ${max} points">${got} <small>of ${max}${small ? '<br>' + esc(small) : ''}</small></div>`); }
 function notesList(notes) { return el(`<ol class="notes">${notes.map((n, i) => `<li><span>${i + 1}</span><div>${esc(n)}</div></li>`).join('')}</ol>`); }
 function hintsBlock(round, sv, ctx, redraw) {
-  const box = el('<div class="hints"></div>');
+  const box = el('<div class="hints" aria-live="polite"></div>');
   for (let i = 0; i < sv.h; i++) box.append(P('hint', `<b>Hint ${i + 1}.</b> ${esc(round.hints[i])}`));
   if (!sv.r && sv.h < round.hints.length) {
     const b = el(`<button type="button" class="chip">Take hint ${sv.h + 1} of ${round.hints.length} <b>−${HINT_COST}</b></button>`);
-    b.addEventListener('click', () => { sv.h++; ctx.save(); sfx.hint(); redraw(); });
+    b.addEventListener('click', () => {
+      const y = window.scrollY; sv.h++; ctx.save(); sfx.hint(); redraw();
+      // Redrawing sends the page back to the top, and the hints sit below the answers, so the hint used to appear off screen.
+      // Stay where the player was, mark the new hint, and make sure it is clear of the button bar and the header.
+      const h = $$('.hints .hint', view)[sv.h - 1]; if (!h) return; h.classList.add('new'); window.scrollTo(0, y);
+      const floor = (dockEl.getBoundingClientRect().top || innerHeight) - 12, bar = $('.bar', document), roof = (bar ? bar.getBoundingClientRect().bottom : 0) + 10, r = h.getBoundingClientRect();
+      if (r.bottom > floor) window.scrollBy(0, r.bottom - floor); else if (r.top < roof) window.scrollBy(0, r.top - roof);
+    });
     const row = el('<div class="hint-row"></div>'); row.append(b); box.append(row);
   }
   return box;
@@ -262,12 +269,12 @@ function startCentre(r) { const lon = r.answer.lon; return [lon > -30 && lon < 1
 function langUI(r, ctx) {
   const sv = ctx.sv; sv.h ??= 0;
   const figHTML = () => r.figure ? el(`<div class="fig">${r.figure}</div>`) : null;
-  const givenHTML = () => r.given ? el(`<dl class="given">${r.given.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`) : null;
+  const givenHTML = () => r.given ? el(`<dl class="given${r.given.some(([, v]) => String(v).length > 34) ? ' prose' : ''}">${r.given.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`) : null;
   const evHTML = () => r.ev ? el(`<div class="ev${r.ev.length === 1 ? ' one' : ''}">${r.ev.map(e => `<div><span class="n">${esc(e.n)}</span>${e.tr ? `<span class="tr">${esc(e.tr)}</span>` : ''}${e.en ? `<span class="en">${esc(e.en)}</span>` : ''}</div>`).join('')}</div>`) : null;
   const signHTML = showTr => r.sign ? el(`<figure style="margin:0;display:flex;flex-direction:column;gap:6px"><div class="sign">${r.sign.lines.map(l => `<span class="n${l.rtl ? ' rtl' : ''}">${esc(l.n)}</span>`).join('')}</div><figcaption class="fine">${esc(r.sign.cap)}${showTr && r.sign.lines.some(l => l.tr) ? '. Reads: ' + esc([...new Set(r.sign.lines.map(l => l.tr).filter(Boolean))].join(' / ')) : ''}</figcaption></figure>`) : null;
   function commit() { const ok = sv.g === r.correct; sv.r = { id: r.id, mode: r.mode, score: ok ? cap(sv.h) : 0, max: 100, hints: sv.h, detail: ok ? 'right' : 'missed', pct: ok ? 1 : 0 }; ctx.commit(sv.r); chime(sv.r.pct); draw(); }
   function draw() {
-    const parts = [metaRow(ctx.left, MODES[r.mode].name)];
+    const parts = [metaRow(ctx.left, MODES[r.mode].name + (r.subject ? ': ' + r.subject : ''))];
     if (!sv.r) {
       const lock = button('Lock in answer', commit); lock.disabled = sv.g == null;
       parts.push(signHTML(false), figHTML(), evHTML(), givenHTML(), el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), choiceList(r.choices, sv, () => { lock.disabled = false; ctx.save(); }), hintsBlock(r, sv, ctx, draw));
@@ -456,7 +463,7 @@ function runUI() {
       R.n++; R.pts += res.score;
       if (res.score >= SOLID) { R.streak++; if (R.streak > S.best.streak) S.best.streak = R.streak; if (!R.day || R.day.k !== today()) R.day = { k: today(), best: 0 }; if (R.streak > R.day.best) { R.day.best = R.streak; queueScore('endless', today(), R.streak); } if (R.streak >= 3) toast(`Streak: ${R.streak} solid rounds`); }
       else { if (R.streak >= 3) toast(`Streak ends at ${R.streak}`); R.streak = 0; }
-      save(); header();
+      lifeRound(res); checkBadges(); save(); header();
     },
     next: () => { R.cur = null; save(); render(); } });
 }
@@ -619,6 +626,7 @@ function settleJoin() {
     .then(keep => { if (keep !== 'keep') delete S.join; settleJoin.busy = false; save(); if (S.view === 'board') render(); });
 }
 function boardUI() {
+  checkBadges();
   const d = new Date(); d.setDate(d.getDate() - BV.back); const day = dayKey(d), n = dayNo(d), isToday = BV.back === 0;
   const head = el(`<div class="bhead"><h1 class="h1">Leaderboard</h1>${isToday && BV.mode === 'daily' ? `<span>Next run in ${nextRunIn()}</span>` : ''}</div>`);
   const parts = [tabs('board'), head];
@@ -742,6 +750,7 @@ function render() {
   if (S.day !== today()) { S.day = today(); S.view = 'daily'; save(); }
   const v = S.view || 'daily';
   if (!S.name && v !== 'home' && v !== 'board') { nameUI(v); header(); return; }
+  if (!S.how && v !== 'home' && v !== 'board') { howUI(v); header(); return; }
   if (v === 'home') homeUI(); else if (v === 'board') boardUI(); else if (v === 'late' && S.late && S.late < today()) dailyUI(dailyFor(S.late)); else if (v === 'run') runUI(); else if (v.startsWith('free:')) freeUI(v.slice(5)); else { S.view = 'daily'; dailyUI(); }
   header();
 }
@@ -787,7 +796,7 @@ function dailyUI(D = daily()) {
   play(r, { sv: D.cur, left: `Daily № ${D.n}${D.late ? ', played late' : ''}, round ${D.idx + 1} of 5`, save, nextLabel: D.idx === 4 ? 'On to the final clue' : 'Next round',
     commit: res => {
       if (D.speed) { const ms = Math.round(D.cur.t || 0), read = readSecs(r) * 1000, t = speedTier(Math.max(0, ms - read)); res.ms = ms; res.read = read; res.tier = t[2]; res.bonus = res.score >= SOLID ? t[1] : 0; if (res.bonus) toast(`${t[2]}: +${t[1]}`); }
-      D.results[D.idx] = res; save(); header(); queueMicrotask(() => { tick(); speedNote(D); });
+      D.results[D.idx] = res; lifeRound(res, D.late); checkBadges(); save(); header(); queueMicrotask(() => { tick(); speedNote(D); });
     },
     next: () => { D.idx++; D.cur = {}; save(); render(); } });
   if (D.speed) { tickAt = 0; tick(); speedNote(D); }
@@ -806,7 +815,7 @@ function freeUI(mode) {
     S.fn[mode]++; S.free = { mode, id, sv: {}, no: S.fn[mode] }; save();
   }
   const r = getRound(S.free.id);
-  play(r, { sv: S.free.sv, left: `${MODES[mode].short}, question ${fmt(S.free.no || S.fn[mode] || 1)}`, save, nextLabel: 'Next question', commit: () => save(), next: () => { S.free = null; save(); render(); } });
+  play(r, { sv: S.free.sv, left: `${MODES[mode].short}, question ${fmt(S.free.no || S.fn[mode] || 1)}`, save, nextLabel: 'Next question', commit: res => { lifeRound(res); checkBadges(); save(); }, next: () => { S.free = null; save(); render(); } });
 }
 
 /* ---------------------------------------------------------------- final clue with a wager */
@@ -833,7 +842,7 @@ function finalUI(D) {
     const ok = D.fin.ok;
     parts.push(el(`<div class="stamp">${ok ? '+' : '−'}${fmt(D.wager)}<small>${ok ? 'wager won' : 'wager lost'}</small></div>`), el(`<h1 class="verdict">${ok ? 'Correct: ' : 'It was: '}${esc(F.answer)}</h1>`), P('sub', `You wrote: <b>${esc(D.fin.text)}</b>${D.fin.appeal ? ' (counted on appeal)' : ''}`), el(`<p class="clue">${esc(F.clue)}</p>`), P('explain', esc(F.explain)), ...deepBlock(F), sourcesBlock(F));
     if (!ok) { const a = button('My answer was right: count it', () => { D.fin.ok = true; D.fin.appeal = true; D.total = bank + D.wager; save(); render(); }, 'ghost small'); a.style.alignSelf = 'flex-start'; parts.push(a, P('fine', 'For a spelling the checker missed. An appeal is marked in your shared result.')); }
-    mount(parts); dock(button(D.late ? 'See the result' : 'See today’s result', () => { D.done = true; delete D.cur; save(); if (!D.late) queueScore('daily', today(), D.total, pattern(D)); render(); }));
+    mount(parts); dock(button(D.late ? 'See the result' : 'See today’s result', () => { D.done = true; delete D.cur; if (!D.late) { lifeDaily(D, Object.keys(S.daily).find(q => S.daily[q] === D) || today()); checkBadges(); } save(); if (!D.late) queueScore('daily', today(), D.total, pattern(D)); render(); }));
   }
 }
 
@@ -865,6 +874,7 @@ function summaryUI(D) {
   const parts = [tabs(D.late ? 'home' : 'daily'), metaRow(`Daily № ${D.n}`, dayLabel(dateOf(key))), el(`<div class="total">${fmt(D.total)} <small>of a possible ${D.speed ? '1,500' : '1,000'}</small></div>`)];
   const rank = el(`<p class="rankline" aria-live="polite">${place ? esc(rankText(place)) : ''}</p>`); parts.push(rank, el(`<div class="bigsq">${squares(pattern(D))}</div>`));
   if (D.late) parts.push(P('sub', 'Played late, for practice. This run is not on the leaderboard and does not count toward your streak.'));
+  else { const fresh = reachedOn(key); if (fresh.length) parts.push(el(`<p class="earned"><b>${fresh.length === 1 ? 'Milestone reached' : 'Milestones reached'}</b> ${esc(fresh.map(cap1).join('. '))}.</p>`)); }
   if (D.themed) parts.push(P('sub', 'These five rounds shared a thread, named in the final clue.'));
   parts.push(el(`<ol class="rows">${D.results.map((r, i) => `<li><span class="k">${i + 1}</span> <span>${MODES[r.mode].name}<br><span class="d">${esc((getRound(r.id) || {}).title || '')}: ${esc(r.detail)}${r.hints ? `, ${r.hints} hint${r.hints > 1 ? 's' : ''}` : ''}${r.bonus ? `, ${esc(r.tier.toLowerCase())} +${r.bonus}` : ''}</span></span> <span class="v">${r.score + (r.bonus || 0)}</span></li>`).join('')}<li><span class="k">F</span> <span>Final clue<br><span class="d">wagered ${fmt(D.wager)}, ${D.fin.ok ? 'right' : 'wrong'}</span></span> <span class="v">${D.fin.ok ? '+' : '−'}${fmt(D.wager)}</span></li></ol>`));
   const ta = el(`<textarea class="share" id="share-text" readonly aria-label="Result to share">${esc(shareText(D, place))}</textarea>`);
@@ -885,7 +895,7 @@ function recordBlock() {
   const totals = keys.map(k => S.daily[k].total), avg = totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : 0;
   let longest = 0, run = 0, prev = null; for (const k of keys) { const d = dateOf(k); run = prev && Math.round((d - prev) / 864e5) === 1 ? run + 1 : 1; longest = Math.max(longest, run); prev = d; }
   const tile = (v, label) => `<div><b>${v}</b> <span>${label}</span></div>`;
-  const out = [el('<h2 class="h1" style="font-size:22px">Your record</h2>'), el(`<div class="tiles">${tile(fmt(keys.length), keys.length === 1 ? 'daily run' : 'daily runs')}${tile(fmt(dayStreak()), 'day streak')}${tile(fmt(longest), 'longest streak')}${tile(totals.length ? fmt(Math.round(avg)) : '–', 'average score')}${tile(totals.length ? fmt(Math.max(...totals)) : '–', 'best score')}${tile(fmt(S.best.streak || 0), 'best endless streak')}</div>`)];
+  const out = [el('<h2 class="h1" style="font-size:22px">Your record</h2>'), el(`<div class="tiles">${tile(fmt(keys.length), keys.length === 1 ? 'daily run' : 'daily runs')}${tile(fmt(dayStreak()), 'day streak')}${tile(fmt(Math.max(longest, S.life.sm || 0)), 'longest streak')}${tile(totals.length ? fmt(Math.round(avg)) : '–', 'average score')}${tile(totals.length ? fmt(Math.max(...totals)) : '–', 'best score')}${tile(fmt(S.best.streak || 0), 'best endless streak')}</div>`)];
   // the last four weeks, oldest first: a filled square for a run played on its day, a ring for one played late, a dot for a miss
   const cells = []; for (let i = 27; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = dayKey(d), n = dayNo(d), D = S.daily[k], st = n < 1 ? 'pre' : onTime(k) ? 'on' : D && D.done ? 'late' : i === 0 ? 'now' : 'miss'; cells.push(`<i class="${st}" title="${esc(dayLabel(d))}"></i>`); }
   const played = cells.filter(c => c.includes('"on"')).length;
@@ -904,18 +914,103 @@ function pastBlock() {
   return [el('<h2 class="h1" style="font-size:22px">Past dailies</h2>'), list, P('fine', 'A missed day can be played for practice. It does not go on the leaderboard or count toward your streak.')];
 }
 function homeUI() {
+  checkBadges();
   const D = S.daily[today()], n = dayNo();
   const parts = [tabs('home'), el('<h1 class="h1">Games</h1>')];
   const card = el(`<div class="today"><p class="n">Daily № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a final clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily № ${SPEED_FROM}.`}`}</p></div>`);
   card.append(button(D && D.done ? 'See today’s result' : D && D.idx > 0 ? 'Pick up where you left off' : 'Start today’s run', () => go('daily')));
   parts.push(card, runCard(), el('<h2 class="h1" style="font-size:22px">Single games</h2>'), modeList());
-  parts.push(...recordBlock(), ...pastBlock());
+  parts.push(...recordBlock(), ...badgeBlock(), ...pastBlock());
   const tog = el('<div class="toggles"></div>');
   const t1 = button(S.mute ? 'Sound: off' : 'Sound: on', () => { S.mute = !S.mute; save(); render(); if (!S.mute) sfx.pin(); }, 'ghost small'), t2 = button(S.calm ? 'Motion: reduced' : 'Motion: on', () => { S.calm = !S.calm; save(); render(); }, 'ghost small');
-  t1.setAttribute('aria-pressed', String(!S.mute)); t2.setAttribute('aria-pressed', String(!S.calm)); tog.append(t1, t2);
+  t1.setAttribute('aria-pressed', String(!S.mute)); t2.setAttribute('aria-pressed', String(!S.calm)); tog.append(t1, t2, button('How to play', () => { howUI(null); header(); }, 'ghost small'));
   const counts = Object.keys(MODES).map(m => `${BANK[m].length} ${MODES[m].short.toLowerCase()}`).join(', ') + ` and ${BANK.finals.length + BANK.themes.length} final clues`;
   parts.push(el('<h2 class="h1" style="font-size:22px">Settings</h2>'), tog, P('fine', 'Scoring: every round is worth 100. A hint costs 20. Pins lose points with distance, estimates with how far off they land, and a second guess after a benchmark scores at 80%. In the endless run, a round of 60 or more keeps your streak going.'), P('fine', `Speed bonus, in the daily run from Daily № ${SPEED_FROM}: a round answered solidly (60 or more) earns ${speedRules()}, counted after a reading allowance of a quarter of a second per word. The clock counts only the time a round is on screen.`), P('fine', `The daily and the single games draw on these written rounds: ${counts}.`), P('fine', QUICK.count ? `The endless run uses none of them. It draws on ${fmt(QUICK.count.total)} computed questions: ${fmt(QUICK.count.pin)} cities to pin, ${fmt(QUICK.count.ns)} north-or-south pairs, ${fmt(QUICK.count.km)} distances, ${fmt(QUICK.count.near)} which-is-closer questions, ${fmt(QUICK.count.area)} country-size pairs, ${fmt(QUICK.count.shape)} outlines, ${fmt(QUICK.count.cap)} capitals and ${fmt(QUICK.count.bd)} borders, plus four-option versions, ${QUICK.templates.length} kinds of calculation with fresh numbers each time, and the computed questions of the six other games. It starts with well-known cities and wide margins, and tightens after 5 and 15 solid rounds in a row. This device has been asked ${fmt(S.asked.length)} so far, and none is asked twice.` : 'The endless run uses computed questions only.'), P('fine', 'What is kept, and where. On this device: your progress, your name and a random id for this device. On the leaderboard, only if you play with a name: that name, your scores, each daily run’s round pattern, the device id (never shown to anyone) and a one-day fingerprint of your network, used only to stop one network flooding a board. No account, no email, no tracking, no advertising.'), P('fine', 'How the computed questions are kept accurate: city positions come from Natural Earth and were each matched to the GeoNames gazetteer; a country is used only if its listed area agrees with the area of its mapped outline; a capital or a border is used only where two datasets agree, and countries whose capital is moving or whose borders are disputed are left out; a comparison is asked only when the gap is far wider than any error in the data; and every answer is recalculated a second way before the game is published.'), P('fine', `Each written round was checked against the source linked on its reveal. Satellite views are NASA Blue Marble and NOAA relief imagery; maps are drawn from Natural Earth data. Progress is saved in this browser only.`));
   mount(parts); dock();
+}
+
+/* ---------------------------------------------------------------- how to play: shown once, after the name and before the first game */
+function howUI(to) {
+  const label = to === 'run' ? 'Start the endless run' : to && to.startsWith('free:') ? 'Start playing' : to ? 'Start today’s run' : 'Back to the games';
+  const steps = ['Five rounds, each from a different game. A round is worth 100 points, and a hint costs 20.',
+    `A solid answer inside ${SPEED[SPEED.length - 1][0]} seconds earns a speed bonus of up to ${SPEED[0][1]}.`,
+    'Then one final clue. You see its category, wager any part of your score, and answer. Right adds the wager. Wrong takes it away.',
+    'Your result shares as a row of squares. It never gives away an answer.'];
+  const sq = c => `<span class="sq"><i class="${c}"></i></span>`;
+  mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">How to play</h1>'), notesList(steps),
+    el(`<div class="card legend"><h3>Reading the squares</h3><ul><li>${sq('b2')} <span>85 points or more</span></li><li>${sq('b1')} <span>40 to 84 points</span></li><li>${sq('b0')} <span>Under 40</span></li><li>${sq('fin b2')} <span>The final clue, filled when you get it right</span></li></ul></div>`),
+    P('fine', 'Everyone gets the same run each day, and a new one unlocks at midnight, your time. Miss a day and nothing is lost. The endless run and the eight single games are open any time.')]);
+  dock(button(label, () => { S.how = 1; save(); if (to) render(); else go('home'); }));
+}
+
+/* ---------------------------------------------------------------- milestones: ladders to climb and a few one-off feats.
+   A milestone is kept once reached. The counts behind them are kept for good, because the device only stores the last 60 daily runs. */
+const TRACKS = [
+  { id: 'days', name: 'Days in a row', steps: [3, 7, 14, 30, 60, 100], val: L => L.sm, now: L => `Best ${fmt(L.sm)}`, goal: s => `${s} days in a row` },
+  { id: 'runs', name: 'Daily runs', steps: [1, 10, 25, 50, 100], val: L => L.runs, now: L => fmt(L.runs), goal: s => s === 1 ? 'your first daily run' : `${s} daily runs` },
+  { id: 'top', name: 'Best daily score', steps: [600, 800, 1000, 1200, 1400], val: L => L.top, now: L => fmt(L.top), goal: s => `${fmt(s)} points in a daily run` },
+  { id: 'fin', name: 'Final clues right', steps: [1, 5, 25, 50], val: L => L.fin, now: L => fmt(L.fin), goal: s => s === 1 ? 'a final clue answered right' : `${s} final clues right` },
+  { id: 'light', name: 'Lightning Solves', steps: [1, 10, 50, 100], val: L => L.light, now: L => fmt(L.light), goal: s => s === 1 ? 'a Lightning Solve' : `${s} Lightning Solves` },
+  { id: 'chain', name: 'Endless streak', steps: [5, 10, 25, 50, 100], val: () => S.best.streak || 0, now: () => `Best ${fmt(S.best.streak || 0)}`, goal: s => `${s} solid rounds in a row in the endless run` },
+  { id: 'qs', name: 'Questions answered', steps: [50, 250, 1000, 5000], val: L => L.qs, now: L => fmt(L.qs), goal: s => `${fmt(s)} questions answered` },
+];
+const FEATS = [
+  { id: 'sweep', name: 'Clean sweep', how: 'Five full squares in one daily run', val: L => L.sweep },
+  { id: 'allin', name: 'All in', how: 'Wager every point on the final clue and win', val: L => L.allin },
+  { id: 'eight', name: 'Eight for eight', how: 'Answer a question in all eight games', val: L => Object.keys(MODES).every(m => L.games[m] > 0) },
+  { id: 'board', name: 'Good company', how: 'Join or start a friends board', val: () => S.groups.length > 0 },
+];
+const BADGE_TOTAL = TRACKS.reduce((a, t) => a + t.steps.length, 0) + FEATS.length;
+const gameOf = m => MODES[m] ? m : 'geo'; // a city pinned in the endless run is a geography question
+// one question answered, in any part of the game
+function lifeRound(res, late) { const L = S.life, g = gameOf(res.mode); L.qs++; L.games[g] = (L.games[g] || 0) + 1; if (!late && res.bonus && res.tier === SPEED[0][2]) L.light++; }
+// a daily run finished on its own day
+function lifeDaily(D, k) {
+  const L = S.life; if (L.sl === k) return;
+  L.runs++; L.top = Math.max(L.top, D.total || 0); if (D.fin && D.fin.ok) L.fin++;
+  if (D.results.length === 5 && D.results.every(r => band(r.score) === 2)) L.sweep = 1;
+  const bank = sum(D); if (D.fin && D.fin.ok && bank > 0 && D.wager >= bank) L.allin = 1;
+  const y = dateOf(k); y.setDate(y.getDate() - 1);
+  L.sn = L.sl === dayKey(y) ? L.sn + 1 : 1; L.sl = k; L.sm = Math.max(L.sm, L.sn);
+}
+// The first time this runs on a device, the counts are rebuilt from whatever is saved there, and anything already reached is marked quietly.
+function lifeInit() {
+  if (S.life) { S.life.games ??= {}; return; }
+  const L = S.life = { runs: 0, top: 0, fin: 0, light: 0, qs: 0, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, games: {} };
+  const bump = (m, n = 1) => { const g = gameOf(m); L.games[g] = (L.games[g] || 0) + n; };
+  for (const k of Object.keys(S.daily).sort()) {
+    const D = S.daily[k];
+    for (const r of D.results || []) { if (!r) continue; L.qs++; bump(r.mode); if (!D.late && r.bonus && r.tier === SPEED[0][2]) L.light++; }
+    if (onTime(k)) lifeDaily(D, k);
+  }
+  if (S.run) { L.qs += S.run.n || 0; for (const [m, n] of Object.entries(S.run.mc || {})) if (n) bump(m, n); }
+  for (const [m, n] of Object.entries(S.fn || {})) if (n) { L.qs += n; bump(m, n); }
+  checkBadges(true); save();
+}
+// marks anything newly reached; says so unless asked to be quiet
+function checkBadges(quiet) {
+  const L = S.life, when = quiet ? 'before' : today(), got = [];
+  for (const t of TRACKS) { const v = t.val(L); let top = null; for (const s of t.steps) if (v >= s && !S.badges[`${t.id}:${s}`]) { S.badges[`${t.id}:${s}`] = when; top = s; } if (top != null) got.push(t.goal(top)); }
+  for (const f of FEATS) if (f.val(L) && !S.badges[f.id]) { S.badges[f.id] = when; got.push(f.name); }
+  if (!got.length) return; save(); if (quiet) return;
+  const msg = got.length === 1 ? `Milestone: ${got[0]}` : `${got.length} milestones: ${got.slice(0, 2).join(', ')}${got.length > 2 ? ' and more' : ''}`;
+  const show = () => { if ($('.toast', document)) setTimeout(show, 500); else toast(msg, 3200, 'wide'); }; show(); // never talk over another note: wait until the screen is clear
+}
+// what was reached on one day, the highest step of each ladder only
+function reachedOn(day) {
+  const out = [];
+  for (const t of TRACKS) { const top = t.steps.filter(s => S.badges[`${t.id}:${s}`] === day).pop(); if (top != null) out.push(t.goal(top)); }
+  for (const f of FEATS) if (S.badges[f.id] === day) out.push(f.name);
+  return out;
+}
+function badgeBlock() {
+  const L = S.life, have = id => !!S.badges[id], got = Object.keys(S.badges).length;
+  const rows = TRACKS.map(t => {
+    const next = t.steps.find(s => !have(`${t.id}:${s}`)), done = t.steps.filter(s => have(`${t.id}:${s}`)).length, p = t.steps.length > 1 ? Math.max(0, done - 1) / (t.steps.length - 1) : 0;
+    return `<li><div class="mt"><b>${esc(t.name)}</b> <span>${esc(t.now(L))}</span></div><div class="rungs" style="--p:${p.toFixed(3)}" role="img" aria-label="${done} of ${t.steps.length} steps reached">${t.steps.map(s => `<i class="${have(`${t.id}:${s}`) ? 'on' : s === next ? 'next' : ''}"><em>${fmt(s)}</em></i>`).join('')}</div><p class="nx">${next ? `Next: ${esc(t.goal(next))}.` : 'Every step reached.'}</p></li>`;
+  });
+  const feats = FEATS.map(f => `<li class="${have(f.id) ? 'on' : ''}"><i></i><div><b>${esc(f.name)}</b> <span>${esc(f.how)}${have(f.id) ? '' : '<span class="vh"> (not yet reached)</span>'}</span></div></li>`);
+  return [el('<h2 class="h1" style="font-size:22px">Milestones</h2>'), P('sub', `${got} of ${BADGE_TOTAL} reached.`), el(`<ol class="tracks">${rows.join('')}</ol>`), el(`<ul class="feats">${feats.join('')}</ul>`), P('fine', 'A milestone is kept once reached. Missing a day never takes one away.')];
 }
 
 /* ---------------------------------------------------------------- boot */
@@ -966,5 +1061,6 @@ if (OFFLINE && !healing && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => { /* the game works without it */ });
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !updateReady) { updateReady = true; if (['home', 'board'].includes(S.view) || !$('.stamp, .opt, .globe, .plate, .entry', view)) render(); } });
 }
+lifeInit();
 render();
 checkBuild();

@@ -43,7 +43,7 @@ const frac = (g, lon, lat) => g.type === 'lin' ? [(lon - g.lw) / (g.le - g.lw), 
     res.T.ok(await res.T.page.locator('.pl-ring').count() >= 1 || r.id === 'antipode' || r.id === 'lakes3', 'reveal marks ' + r.id);
     fails += await res.T.done();
   }
-  for (const r of [...B.lang, ...MORE.filter(r => r.engine === 'lang')]) {
+  for (const r of [...B.lang, ...MORE.filter(r => r.engine === 'lang'), ...B.exp.filter(r => r.engine === 'lang').map(r => Object.assign(r, { mode: 'exp' }))]) {
     if (only && !only.includes(r.id)) continue;
     const res = await run(r.mode, r, async (T, page) => { await hints(page); await page.locator('.opt').nth(r.correct).click(); await T.dock(); });
     res.T.ok(res.score === 100 - 20 * r.hints.length, 'lang score ' + r.id + ' ' + res.stamp); res.T.ok(await res.T.page.locator('.parts').count() === 1, 'breakdown ' + r.id);
@@ -64,7 +64,7 @@ const frac = (g, lon, lat) => g.type === 'lin' ? [(lon - g.lw) / (g.le - g.lw), 
     res.T.ok(/quick route/i.test(await res.T.text()), 'mental route ' + r.id);
     fails += await res.T.done();
   }
-  for (const r of B.exp) {
+  for (const r of B.exp.filter(r => !r.engine)) {
     if (only && !only.includes(r.id)) continue;
     const res = await run('exp', r, async (T, page) => { await page.locator('.opt').nth(r.q1.correct).click(); await T.dock(); await T.shot(`r-${r.id}-m`); await page.locator('.opts').last().locator('.opt').nth(r.q2.correct).click(); await T.dock(); });
     res.T.ok(res.score === 100, 'exp both right ' + r.id + ' ' + res.stamp); res.T.ok(await res.T.page.locator('.pair figure').count() === 2, 'two outcomes ' + r.id);

@@ -108,7 +108,8 @@ ok(hoop.open(30) < hoop.ball && Math.abs(hoop.open(45) - hoop.ball - 3.34) < 0.0
 ok(Math.abs(boat.dropMm('A') - 0.5) < 1e-9 && boat.dropMm('B') === 0, 'boat level'); ok(mirror.model(1).need === 90 && mirror.model(2).need === 90, 'mirror');
 const tb = bottles.tones('A'), tt = bottles.tones('B'); ok(tb[2] > tb[1] && tb[1] > tb[0] && tt[0] > tt[1] && tt[1] > tt[2], 'bottle order flips');
 for (const id of Object.keys(EXP)) for (const v of ['setup', 'A', 'B']) ok(typeof EXP[id].panel(v) === 'string' && EXP[id].panel(v).length > 40, 'panel ' + id + v);
-ok(B.exp.every(r => EXP[r.id]), 'every experiment has a model');
+ok(B.exp.every(r => r.engine === 'lang' ? r.choices && r.parts && r.hints && r.deep : EXP[r.id]), 'every two-step experiment has a model, and every single prediction has its choices, breakdown, hints and story');
+ok(B.exp.filter(r => !r.engine).length === 10 && B.exp.filter(r => r.engine === 'lang').length === 11, 'ten modeled experiments and eleven classic ones');
 
 // Doppler: end pitches do not depend on how far back you stand; the fall is centered beside you and never rises
 { const d = EXP.doppler, [hi, lo] = d.ends();

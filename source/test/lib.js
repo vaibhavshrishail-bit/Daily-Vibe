@@ -25,7 +25,7 @@ async function open(opts = {}) {
     async state() { return page.evaluate(() => JSON.parse(localStorage.getItem('dailyvibe.v1'))); },
     async text(sel = '#view') { return page.locator(sel).innerText(); },
     async dock(i = 0) { await page.locator('#dock .btn').nth(i).click(); await page.waitForTimeout(350); },
-    async plateTap(fx, fy) { const b = await page.locator('.plate svg').boundingBox(); await page.touchscreen.tap(b.x + b.width * fx, b.y + b.height * fy); await page.waitForTimeout(120); },
+    async plateTap(fx, fy) { await page.locator('.plate svg').scrollIntoViewIfNeeded(); const b = await page.locator('.plate svg').boundingBox(); await page.touchscreen.tap(b.x + b.width * fx, b.y + b.height * fy); await page.waitForTimeout(120); },
     async reload() { await page.reload(); await page.waitForTimeout(600); },
     async done() { if (errs.length) { T.fails++; console.log('  JS errors:\n   ' + errs.join('\n   ')); } await browser.close(); return T.fails; } };
   fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true });

@@ -7,6 +7,8 @@ A mobile-first educational arcade. Open it on a phone:
 ## What is in it
 
 - **Name first.** A new player picks a leaderboard name before anything is played, so every finished run counts.
+- **How to play.** Shown once, after the name and before the first game: four steps and a key to the squares.
+  Settings can show it again. Anyone who played before it existed skips it.
 - **Today.** Five rounds and a final clue with a wager, the same for everyone on the same day. From Daily № 4 the
   five rounds come from five different games, taken from a ring of all eight so that any eight runs in a row give
   every game exactly five rounds; geography gets the same share as the rest. Four are written rounds and one slot,
@@ -30,11 +32,17 @@ A mobile-first educational arcade. Open it on a phone:
   **Friends boards** show the same scores for one group, joined through an invite link.
 - **Your record and past dailies.** Streaks, averages by game and a four-week calendar. A missed day can be
   played once for practice, off the leaderboard and off the streak.
+- **Milestones.** Seven ladders (days in a row, daily runs, best daily score, final clues right, Lightning
+  Solves, endless streak, questions answered) and four one-off feats, 37 in all. A milestone is kept once
+  reached, and a missed day never takes one away. The counts behind them are kept for good in the device's
+  saved state (`life`), because only the last 60 daily runs are stored.
+- **Hints.** A hint costs 20 points. When one is taken the screen stays where it was and the new hint is
+  outlined and kept clear of the button bar.
 - **Works offline** after one visit, installs to the home screen, and shared links carry a preview picture.
 
 ## The written bank
 
-156 rounds (40 geography, 12 language, 24 estimation, 10 experiments, 17 history, 18 space and Earth, 18 life,
+173 rounds (40 geography, 18 language, 24 estimation, 21 experiments, 17 history, 18 space and Earth, 18 life,
 17 arts), 28 final clues and 3 themed days. Every round was checked against the source linked on its reveal,
 which was read on the day the round was written, and each carries a second, longer explanation. Rounds that could
 not be verified were left out. `source/src/shelf.json` lists rounds kept in the files but not dealt.

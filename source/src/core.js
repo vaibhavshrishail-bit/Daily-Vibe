@@ -37,7 +37,7 @@ export const MODES = {
   geo: { name: 'Geography Detective', short: 'Geography', blurb: 'Satellite views, river traces and map fragments. Pin it, pick it or drag the line.' },
   lang: { name: 'Language Detective', short: 'Language', blurb: 'Decode a phrase from a few examples, or find the detail that names a script.' },
   est: { name: 'Close Enough', short: 'Close Enough', blurb: 'Estimate first, then see the quickest route to the neighborhood.' },
-  exp: { name: 'Call the Experiment', short: 'Experiment', blurb: 'Predict the result, change one thing, predict again.' },
+  exp: { name: 'Call the Experiment', short: 'Experiment', blurb: 'Predict the result of an experiment. Some then change one thing and ask again.' },
   hist: { name: 'Time Detective', short: 'History', blurb: 'History and timelines. Place the moment, or work out which came first.' },
   sky: { name: 'Sky and Stone', short: 'Space & Earth', blurb: 'Planets, the Moon, seasons, oceans and earthquakes, by the numbers.' },
   life: { name: 'Body of Evidence', short: 'Life', blurb: 'Life science and the human body: blood, genes, cells and breath.' },

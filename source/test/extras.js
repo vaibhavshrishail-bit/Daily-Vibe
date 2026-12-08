@@ -1,0 +1,99 @@
+// The December 8 additions: a hint that stays in view, the one-time "how to play", and milestones.
+const { open } = require('./lib');
+const DEV = '99999999-aaaa-4bbb-8ccc-dddddddddddd';
+const base = () => ({ v: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: [], exp: [] }, daily: {}, free: null, view: 'daily', day: '2026-12-08' });
+const res = (id, mode, score, extra = {}) => ({ id, mode, score, max: 100, hints: 0, detail: 'right', pct: score / 100, ...extra });
+const DAYS = { '2026-12-06': [2, ['africa-equator', 'doubling', 'tank', 'hangul-block', 'nyc-delhi'], ['geo', 'est', 'exp', 'lang', 'geo'], 'f-eastriver'], '2026-12-07': [3, ['dover', 'mirror', 'polynesian', 'sun-volume', 'thames'], ['geo', 'exp', 'lang', 'est', 'geo'], 'f-greenland'], '2026-12-08': [4, ['fill:4:0', 'h-musa', 'bengali-script', 's-venus-hot', 'pace'], ['geo', 'hist', 'lang', 'sky', 'est'], 'f-hemoglobin'] };
+const dayOf = (k, scores, more = {}) => { const [n, rounds, modes, fid] = DAYS[k]; return { n, rounds, fid, themed: false, speed: n >= 3, idx: 5, go: 1, cur: {}, results: rounds.map((id, i) => res(id, modes[i], scores[i])), done: true, fs: 'done', wager: 100, fin: { text: 'x', ok: true }, total: scores.reduce((a, b) => a + b, 0) + 100, ...more }; };
+const at = d => new Date(2026, 11, d, 10, 0, 0);
+let fails = 0;
+(async () => {
+  // ---- a hint lands where the player can see it
+  { const T = await open({ state: { ...base(), view: 'free:lang', free: { mode: 'lang', id: 'polynesian', sv: {} } }, date: at(8), full: false }); const { page } = T;
+    const chip = page.locator('.hint-row .chip'); await chip.scrollIntoViewIfNeeded(); await chip.click(); await page.waitForTimeout(350);
+    const r = await page.evaluate(() => { const h = document.querySelector('.hints .hint'), b = h.getBoundingClientRect(), d = document.querySelector('#dock').getBoundingClientRect(); return { top: b.top, bottom: b.bottom, dock: d.top, vh: innerHeight, cls: h.className, n: document.querySelectorAll('.hints .hint').length }; });
+    T.ok(r.n === 1 && r.top >= 60 && r.bottom <= Math.min(r.vh, r.dock) && /new/.test(r.cls), `the hint just taken is on screen and marked: ${JSON.stringify(r)}`);
+    await T.shot('x-hint');
+    await page.locator('.hint-row .chip').click(); await page.waitForTimeout(350);
+    const r2 = await page.evaluate(() => { const hs = document.querySelectorAll('.hints .hint'), b = hs[1].getBoundingClientRect(); return { top: b.top, bottom: b.bottom, vh: innerHeight, first: hs[0].className, second: hs[1].className }; });
+    T.ok(r2.top >= 0 && r2.bottom <= r2.vh && /new/.test(r2.second) && !/new/.test(r2.first), 'so is the second hint, and only the newest is marked');
+    T.ok((await T.state()).free.sv.h === 2, 'two hints are counted');
+    fails += await T.done(); }
+  { // the same on a map round, where the hints sit below a tall picture
+    const T = await open({ state: { ...base(), view: 'free:geo', free: { mode: 'geo', id: 'dover', sv: {} } }, date: at(8), full: false }); const { page } = T;
+    const chip = page.locator('.hint-row .chip'); await chip.scrollIntoViewIfNeeded(); await chip.click(); await page.waitForTimeout(350);
+    const r = await page.evaluate(() => { const h = document.querySelector('.hints .hint'), b = h.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, vh: innerHeight }; });
+    T.ok(r.top >= 0 && r.bottom <= r.vh, `a hint on a map round is on screen: ${JSON.stringify(r)}`);
+    fails += await T.done(); }
+
+  // ---- how to play: once, after the name
+  { const T = await open({ state: base(), anon: true, date: at(8) }); const { page } = T;
+    T.ok(/Welcome to Daily Vibe/.test(await T.text()), 'a new visitor starts at the name');
+    await page.locator('#player-name').fill('Mira'); await T.dock();
+    let s = await T.state(), t = await T.text();
+    T.ok(/How to play/.test(t) && /Five rounds/.test(t) && /speed bonus of up to 50/.test(t) && /wager/.test(t) && /squares/.test(t) && /nothing is lost/.test(t), 'then how to play: rounds, speed, the wager, the squares, no penalty for a missed day');
+    T.ok(await page.locator('.notes li').count() === 4 && await page.locator('.legend li').count() === 4 && await page.locator('.legend .sq i').count() === 4, 'four steps and a four-line key to the squares');
+    const words = t.split(/\s+/).filter(w => /[a-z0-9]/i.test(w)).length; T.ok(words < 150, `short enough to read in well under a minute: ${words} words on the screen`);
+    T.ok(s.name === 'Mira' && s.how === 0 && Object.keys(s.daily).length === 0 && /Start today’s run/.test(await page.locator('#dock').innerText()), 'no run has started behind it');
+    await T.shot('x-how'); await T.dock(); s = await T.state();
+    T.ok(s.how === 1 && /Today’s run/.test(await T.text()), 'one tap and the run begins');
+    await T.reload(); T.ok(!/How to play/.test(await T.text()), 'it does not come back');
+    await page.locator('.tabs button', { hasText: 'Games' }).click(); await page.waitForTimeout(300);
+    await page.locator('.toggles .btn', { hasText: 'How to play' }).click(); await page.waitForTimeout(300);
+    T.ok(/How to play/.test(await T.text()) && /Back to the games/.test(await page.locator('#dock').innerText()), 'Settings can show it again');
+    await T.dock(); T.ok(/Single games/.test(await T.text()), 'and it leads back to the games');
+    fails += await T.done(); }
+  { const T = await open({ state: { ...base(), view: 'run' }, anon: true, date: at(8) }); const { page } = T;
+    await page.locator('#player-name').fill('Mira'); await T.dock();
+    T.ok(/How to play/.test(await T.text()) && /Start the endless run/.test(await page.locator('#dock').innerText()) && !(await T.state()).run, 'a visitor headed for the endless run reads it too');
+    await T.dock(); T.ok(!!(await T.state()).run && /Endless run, round 1/.test(await T.text()), 'and then lands in the endless run');
+    fails += await T.done(); }
+  { const T = await open({ state: base(), date: at(8) }); const s = await T.state();
+    T.ok(s.how === 1 && !/How to play/.test(await T.text()) && /Today’s run/.test(await T.text()), 'a player who already had a name is not stopped by it');
+    fails += await T.done(); }
+
+  // ---- milestones
+  { // an existing player: counts are rebuilt from what is saved, quietly
+    const s0 = { ...base(), view: 'home', daily: { '2026-12-06': dayOf('2026-12-06', [100, 80, 50, 100, 60]), '2026-12-07': dayOf('2026-12-07', [100, 100, 100, 40, 20]) }, run: { n: 7, d: 7, pts: 500, streak: 2, q: 7, recent: [], cur: null, mc: { geo: 1, hist: 1, lang: 1, sky: 1, est: 1, life: 1, exp: 1 } }, best: { streak: 6 } };
+    const T = await open({ state: s0, date: at(8) }); const { page } = T; const s = await T.state(), L = s.life;
+    T.ok(L && L.runs === 2 && L.sm === 2 && L.sn === 2 && L.sl === '2026-12-07' && L.qs === 17 && L.fin === 2 && L.top === 490, 'counts rebuilt from saved runs: ' + JSON.stringify(L));
+    T.ok(s.badges['runs:1'] === 'before' && s.badges['fin:1'] === 'before' && s.badges['chain:5'] === 'before' && !s.badges['days:3'] && !s.badges['top:600'] && !s.badges.eight, 'what was already reached is marked; nothing else is');
+    T.ok(await page.locator('.toast').count() === 0, 'and no announcement is made for old achievements');
+    const t = await T.text(); T.ok(/Milestones/.test(t) && /3 of 37 reached/.test(t) && await page.locator('.tracks li').count() === 7 && await page.locator('.feats li').count() === 4, 'the Games tab lists seven ladders and four feats: ' + (t.match(/\d+ of \d+ reached/) || [''])[0]);
+    T.ok(/Next: 3 days in a row/.test(t) && /Next: 10 daily runs/.test(t) && /Next: 600 points in a daily run/.test(t), 'each ladder names its next step');
+    T.ok(await page.locator('.rungs i.on').count() === 3 && await page.locator('.rungs i.next').count() === 7, 'reached steps are lit and the next one on each ladder is marked');
+    await page.locator('h2', { hasText: 'Milestones' }).evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 70)); await T.shot('x-miles');
+    fails += await T.done(); }
+  { // finishing a third day in a row, with five full squares and everything wagered
+    const d4 = dayOf('2026-12-08', [100, 100, 100, 100, 100], { done: false, wager: 550, total: 1100 }); d4.results[1].bonus = 50; d4.results[1].tier = 'Lightning Solve';
+    const s0 = { ...base(), daily: { '2026-12-06': dayOf('2026-12-06', [100, 80, 50, 100, 60]), '2026-12-07': dayOf('2026-12-07', [100, 100, 100, 40, 20]), '2026-12-08': d4 } };
+    const T = await open({ state: s0, date: at(8) }); const { page } = T; let s = await T.state();
+    T.ok(s.life.runs === 2 && s.life.light === 1 && s.life.qs === 15 && s.badges['light:1'] === 'before', 'before the last tap: two runs on record, one Lightning Solve');
+    await T.dock(); s = await T.state(); const L = s.life;
+    T.ok(L.runs === 3 && L.sm === 3 && L.sn === 3 && L.sl === '2026-12-08' && L.top === 1100 && L.fin === 3 && L.sweep === 1 && L.allin === 1, 'the finished run is counted: ' + JSON.stringify(L));
+    T.ok(['days:3', 'top:600', 'top:800', 'top:1000', 'sweep', 'allin'].every(k => s.badges[k] === '2026-12-08') && !s.badges['days:7'] && !s.badges['top:1200'], 'milestones reached today carry today’s date');
+    const toast = await page.locator('.toast.wide').innerText().catch(() => '');
+    T.ok(/4 milestones: 3 days in a row, 1,000 points in a daily run and more/.test(toast), 'one announcement covers them: ' + toast);
+    const e = await page.locator('.earned').innerText().catch(() => '');
+    T.ok(/Milestones reached/.test(e) && /3 days in a row/.test(e) && /1,000 points in a daily run/.test(e) && /Clean sweep/.test(e) && /All in/.test(e) && !/600 points/.test(e), 'the result screen names them, top step of each ladder only: ' + e.replace(/\n/g, ' | '));
+    await T.shot('x-earned');
+    await T.reload(); s = await T.state(); T.ok(s.life.runs === 3 && s.life.qs === 15, 'reloading does not count the run twice');
+    T.ok(await page.locator('.toast').count() === 0, 'or announce it twice');
+    fails += await T.done();
+    // four days later, with days missed: nothing reached is taken away
+    const T2 = await open({ state: { ...s, view: 'home', day: '2026-12-12' }, date: at(12) }); const s2 = await T2.state(), t2 = await T2.text();
+    T2.ok(s2.badges['days:3'] === '2026-12-08' && s2.life.sm === 3 && /Best 3/.test(t2) && /Missing a day never takes one away/.test(t2), 'a missed day costs nothing: the streak milestone stays');
+    fails += await T2.done(); }
+  { // a question in a single game counts toward the totals
+    const T = await open({ state: { ...base(), view: 'free:lang', free: { mode: 'lang', id: 'polynesian', sv: {} } }, date: at(8) }); const { page } = T;
+    const before = (await T.state()).life; await page.locator('.opt').nth(0).click(); await T.dock(); const after = (await T.state()).life;
+    T.ok(before.qs === 0 && after.qs === 1 && after.games.lang === 1, 'one question answered, one counted, under its game');
+    fails += await T.done(); }
+  { // the eighth game completes "Eight for eight"; a pinned city counts as geography
+    const life = { runs: 0, top: 0, fin: 0, light: 0, qs: 7, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, games: { hist: 1, lang: 1, sky: 1, est: 1, life: 1, exp: 1, arts: 1 } };
+    const T = await open({ state: { ...base(), view: 'run', life, badges: {}, run: { n: 7, d: 0, pts: 0, streak: 0, q: 7, recent: [], cur: { id: 'q:n4:3:40:90:150', no: 8, sv: {} } } }, date: at(8) }); const { page } = T;
+    await page.locator('.opt').nth(0).click(); await T.dock(); const s = await T.state();
+    T.ok(s.life.games.geo === 1 && s.badges.eight === '2026-12-08' && /Eight for eight/.test(await page.locator('.toast.wide').innerText().catch(() => '')), 'answering in the eighth game reaches “Eight for eight”: ' + JSON.stringify(s.life.games));
+    fails += await T.done(); }
+  console.log(fails ? `${fails} FAILED` : 'EXTRAS PASSED'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

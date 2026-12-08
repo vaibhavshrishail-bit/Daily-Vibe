@@ -1,5 +1,8 @@
 [
-  { "rounds": ["nile-fan", "tokyo-metro", "free-throws", "hoop", "wakhan"], "final": "f-kailash" },
-  { "rounds": ["africa-equator", "doubling", "tank", "hangul-block", "nyc-delhi"], "final": "f-eastriver" },
-  { "rounds": ["dover", "mirror", "polynesian", "sun-volume", "thames"], "final": "f-greenland" }
+  {"rounds":["nile-fan","tokyo-metro","free-throws","hoop","wakhan"],"final":"f-kailash"},
+  {"rounds":["africa-equator","doubling","tank","hangul-block","nyc-delhi"],"final":"f-eastriver"},
+  {"rounds":["dover","mirror","polynesian","sun-volume","thames"],"final":"f-greenland"},
+  {"rounds":["fill:4:0","h-musa","bengali-script","s-venus-hot","pace"],"final":"f-hemoglobin","modes":["geo","hist","lang","sky","est"]},
+  {"rounds":["l-abo","fill:5:1","a-buttress","ganges-delta","h-flight-moon"],"final":"f-mesopotamia","modes":["life","exp","arts","geo","hist"]},
+  {"rounds":["indus-ribbon","thames-drop","boat","niger","okavango"],"final":"f-thread-water","themed":true}
 ]
