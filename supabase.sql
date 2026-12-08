@@ -289,3 +289,52 @@ end $$;
 revoke all on function public.new_share(uuid, date, int, int, int[], int, int, text, int, int, int, boolean) from public;
 grant execute on function public.new_share(uuid, date, int, int, int[], int, int, text, int, int, int, boolean) to anon, authenticated;
 -- The card function is deployed from source/share-fn/ (index.ts and card.mjs), with JWT verification off so link previews can fetch it.
+
+-- ---------------------------------------------------------------- difficulty ratings (December 8, 2026)
+-- How hard each daily question felt to the people who played it: 1 is no trouble at all, 10 is very hard.
+-- One row per device, day and slot; slots 0 to 4 are the five rounds and slot 5 is the final clue. Rating again replaces the earlier rating.
+create table if not exists public.ratings (
+  device uuid not null,
+  day date not null,
+  slot smallint not null check (slot between 0 and 5),
+  round_id text not null check (length(round_id) between 1 and 60),
+  game text check (game is null or length(game) <= 12),
+  rating smallint not null check (rating between 1 and 10),
+  score smallint check (score is null or score between -1500 and 1500),
+  late boolean not null default false,
+  created timestamptz not null default now(),
+  updated timestamptz not null default now(),
+  primary key (device, day, slot)
+);
+create index if not exists ratings_day_slot on public.ratings (day, slot);
+alter table public.ratings enable row level security; -- no policies: only rate_round() reaches it
+revoke all on public.ratings from anon, authenticated;
+
+create or replace function public.rate_round(p_device uuid, p_day date, p_slot int, p_id text, p_rating int,
+  p_game text default null, p_score int default null, p_late boolean default false)
+returns jsonb language plpgsql security definer set search_path to '' as $$
+declare v_n int;
+begin
+  if p_device is null or p_day is null or p_day < current_date - 60 or p_day > current_date + 1 then raise exception 'out of range'; end if;
+  if p_slot is null or p_slot < 0 or p_slot > 5 or p_rating is null or p_rating < 1 or p_rating > 10 then raise exception 'out of range'; end if;
+  if p_id is null or length(p_id) < 1 or length(p_id) > 60 or (p_game is not null and length(p_game) > 12) then raise exception 'bad round'; end if;
+  if not exists (select 1 from public.ratings r where r.device = p_device and r.day = p_day and r.slot = p_slot) then
+    select count(*) into v_n from public.ratings r where r.created > now() - interval '1 day';
+    if v_n >= 20000 then raise exception 'too many ratings today'; end if;
+  end if;
+  insert into public.ratings (device, day, slot, round_id, game, rating, score, late)
+  values (p_device, p_day, p_slot, p_id, p_game, p_rating, case when p_score between -1500 and 1500 then p_score end, coalesce(p_late, false))
+  on conflict (device, day, slot) do update set round_id = excluded.round_id, game = excluded.game, rating = excluded.rating,
+    score = excluded.score, late = excluded.late, updated = now();
+  -- what everyone has said about this question so far, for the line shown under the scale
+  return (select jsonb_build_object('n', count(*), 'avg', round(avg(r.rating), 1)) from public.ratings r where r.day = p_day and r.slot = p_slot);
+end $$;
+revoke all on function public.rate_round(uuid, date, int, text, int, text, int, boolean) from public;
+grant execute on function public.rate_round(uuid, date, int, text, int, text, int, boolean) to anon, authenticated;
+
+-- For reading the results: one line per question, on-time runs only. Not exposed to players.
+create or replace view public.difficulty with (security_invoker = true) as
+  select r.day, r.slot, r.round_id, r.game, count(*) as ratings, round(avg(r.rating), 1) as avg_rating, min(r.rating) as lowest, max(r.rating) as highest,
+         round(avg(r.score)) as avg_score
+  from public.ratings r where not r.late group by r.day, r.slot, r.round_id, r.game;
+revoke all on public.difficulty from anon, authenticated;

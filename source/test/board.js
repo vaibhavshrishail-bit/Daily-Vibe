@@ -2,7 +2,7 @@
 const http = require('http');
 const { open } = require('./lib');
 const PORT = 8791, KEY = 'test-key', DAY = '2026-12-05';
-const db = { rows: [], posts: [], fail: false, gets: 0, shares: [], noShare: false };
+const db = { rows: [], posts: [], fail: false, gets: 0, shares: [], noShare: false, rates: [], failRate: false };
 const reset = () => { db.rows = [{ day: DAY, mode: 'daily', name: 'Mira', score: 780, t: 1, device: 'a', detail: '221201' }, { day: DAY, mode: 'daily', name: 'Jonas', score: 455, t: 2, device: 'b' }, { day: DAY, mode: 'endless', name: 'Mira', score: 9, t: 3, device: 'a' }, { day: '2026-12-04', mode: 'daily', name: 'Old Timer', score: 300, t: 0, device: 'c' }]; db.posts = []; db.fail = false; db.gets = 0; db.old = false; db.groups = {}; };
 const server = http.createServer((req, res) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, authorization, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
@@ -15,6 +15,7 @@ const server = http.createServer((req, res) => {
     const out = db.rows.filter(r => r.day === day && r.mode === mode).sort((a, b) => b.score - a.score || a.t - b.t).map(r => ({ name: r.name, score: r.score, ...((u.searchParams.get('select') || '').includes('detail') ? { detail: r.detail || null } : {}), updated_at: new Date(r.t).toISOString() }));
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); return res.end(JSON.stringify(out));
   }
+  if (req.method === 'POST' && u.pathname === '/rest/v1/rpc/rate_round') { let body = ''; req.on('data', c => { body += c; }); req.on('end', () => { if (db.failRate) { res.writeHead(500, { ...cors, 'Content-Type': 'application/json' }); return res.end('{"message":"down"}'); } db.rates.push(JSON.parse(body)); res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end('{"n":3,"avg":6.3}'); }); return; }
   if (req.method === 'POST' && u.pathname === '/rest/v1/rpc/new_share') { let body = ''; req.on('data', c => { body += c; }); req.on('end', () => { db.shares.push(JSON.parse(body)); if (db.noShare) { res.writeHead(400, { ...cors, 'Content-Type': 'application/json' }); return res.end('{"message":"does not add up"}'); } res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end('42'); }); return; }
   if (req.method === 'POST' && u.pathname === '/rest/v1/rpc/submit_run' && db.old) { res.writeHead(404, cors); return res.end('{}'); } // an older database without the newer function
   if (req.method === 'POST' && (u.pathname === '/rest/v1/rpc/submit_score' || u.pathname === '/rest/v1/rpc/submit_run')) {
@@ -70,21 +71,19 @@ let fails = 0;
     T.ok(/^2nd/.test((await page.locator('.place').innerText()).trim()) && /of 3 so far today/.test(await page.locator('.place').innerText()) && /640 points/.test(await page.locator('.place').innerText()), 'place card: ' + (await page.locator('.place').innerText()).replace(/\s+/g, ' '));
     T.ok(await page.locator('.rows.reg .sq').count() === 2 && /Round by round: solid, solid, partly, solid, missed; final clue right/.test(await page.locator('.rows.reg li').first().locator('.sq').getAttribute('aria-label')), 'rows show each run as squares, described for screen readers');
     T.ok(/Next run in \d+ h \d+ min/.test(await page.locator('.bhead').innerText()), 'countdown to the next run: ' + (await page.locator('.bhead').innerText()).replace(/\s+/g, ' '));
-    await page.locator('.place .btn', { hasText: 'Share my result' }).click(); await page.waitForTimeout(900);
-    T.ok(await page.locator('.cardview canvas').count() === 1 && await page.locator('.cardview .btn').count() >= 2, 'share card opens with its buttons');
-    // the link that gets shared: the fuller card's link once the database has registered the numbers behind it
-    { const sh = db.shares[db.shares.length - 1]; T.ok(db.shares.length === 1 && sh.p_rounds.length === 5 && sh.p_rounds.reduce((a, b) => a + b, 0) + sh.p_bonus + sh.p_fin === sh.p_total && /^[0-2]{5}[01]$/.test(sh.p_detail) && sh.p_rank >= 1 && sh.p_of >= sh.p_rank && /^\d{4}-\d\d-\d\d$/.test(sh.p_day), 'the numbers behind the card are registered and add up: ' + JSON.stringify(sh));
-      await page.evaluate(() => { window.__shared = null; navigator.share = d => { window.__shared = d; return Promise.resolve(); }; navigator.clipboard.writeText = t => { window.__shared = { url: t }; return Promise.resolve(); }; });
-      await page.locator('.cardview .cardbtns .btn').first().click(); await page.waitForTimeout(300); const got = await page.evaluate(() => window.__shared);
-      T.ok(got && /\/c\/42\/\?k=[a-z0-9]+$/.test(got.url) && !got.text && !got.files, 'Share sends one link, to the card with every round on it: ' + JSON.stringify(got));
-      db.noShare = true; await page.locator('.cardview .btn', { hasText: 'Close' }).click(); await page.locator('.place .btn', { hasText: 'Share my result' }).click(); await page.waitForTimeout(700);
-      await page.evaluate(() => { window.__shared = null; }); await page.locator('.cardview .cardbtns .btn').first().click(); await page.waitForTimeout(300); const fb = await page.evaluate(() => window.__shared);
+    // sharing is one tap: the link to the card is prepared as soon as the place is known, so the share sheet can open at once
+    await page.waitForTimeout(700);
+    { const sh = db.shares[db.shares.length - 1]; T.ok(db.shares.length === 1 && sh.p_rounds.length === 5 && sh.p_rounds.reduce((a, b) => a + b, 0) + sh.p_bonus + sh.p_fin === sh.p_total && /^[0-2]{5}[01]$/.test(sh.p_detail) && sh.p_rank >= 1 && sh.p_of >= sh.p_rank && /^\d{4}-\d\d-\d\d$/.test(sh.p_day), 'the numbers behind the card are registered ahead of the tap, and add up: ' + JSON.stringify(sh));
+      const stub = () => page.evaluate(() => { window.__shared = null; navigator.share = d => { window.__shared = d; return Promise.resolve(); }; navigator.clipboard.writeText = t => { window.__shared = { url: t }; return Promise.resolve(); }; });
+      await stub(); await page.locator('.place .btn', { hasText: 'Share my result' }).click(); await page.waitForTimeout(300); const got = await page.evaluate(() => window.__shared);
+      T.ok(got && /\/c\/42\/\?k=[a-z0-9]+$/.test(got.url) && !got.text && !got.files && await page.locator('.cardview').count() === 0, 'one tap sends one link, to the card with every round on it, with nothing else to choose: ' + JSON.stringify(got));
+      await page.locator('.place .btn', { hasText: 'Share my result' }).click(); await page.waitForTimeout(300); const again = await page.evaluate(() => window.__shared);
+      T.ok(db.shares.length === 1 && again.url === got.url, 'sharing again reuses the same link');
+      db.noShare = true; await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('dailyvibe.v1')); for (const d of Object.values(s.daily)) delete d.sc; localStorage.setItem('dailyvibe.v1', JSON.stringify(s)); });
+      await T.reload(); await page.waitForTimeout(900); await stub();
+      await page.locator('.place .btn', { hasText: 'Share my result' }).click(); await page.waitForTimeout(300); const fb = await page.evaluate(() => window.__shared);
       T.ok(fb && new RegExp(`/s/${sh.p_total}/$`).test(fb.url), 'if the numbers cannot be registered, the plain score card is shared instead: ' + JSON.stringify(fb)); db.noShare = false;
       T.errs.splice(0, T.errs.length, ...T.errs.filter(e => !/new_share|400/.test(e))); }
-    { const c = await page.locator('.cardview canvas').evaluate(el => ({ w: el.width, h: el.height, label: el.getAttribute('aria-label'), ink: (() => { const d = el.getContext('2d').getImageData(0, 0, el.width, el.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4000) if (d[i] > 200) lit++; return lit; })() }));
-      T.ok(c.w === 1080 && c.h === 1350 && c.ink > 40 && /Daily Vibe № 1: 640 pts/.test(c.label) && /2nd of 3/.test(c.label), 'the card is drawn and carries a text description: ' + c.label.slice(0, 90)); }
-    await page.screenshot({ path: require('path').join(__dirname, 'shots', 'b-card.png') });
-    await page.locator('.cardview .btn', { hasText: 'Close' }).click(); await page.waitForTimeout(200); T.ok(await page.locator('.cardview').count() === 0, 'the card closes');
     await page.locator('.board .btn', { hasText: 'Share this board' }).click(); await page.waitForTimeout(900); T.ok(/1\. Mira {2}780/.test(await page.locator('.cardview canvas').getAttribute('aria-label')) && /#board/.test(await page.locator('.cardview canvas').getAttribute('aria-label')), 'the board card lists the leaders and links to the board');
     await page.screenshot({ path: require('path').join(__dirname, 'shots', 'b-card-board.png') }); await page.locator('.cardview .btn', { hasText: 'Close' }).click(); await page.waitForTimeout(200);
     T.ok(await page.locator('.board .rows li.me').count() === 1 && /Vaibhav S/.test(await page.locator('.board .rows li.me').innerText()), 'own row is highlighted'); await T.shot('b-board-1');
@@ -97,6 +96,31 @@ let fails = 0;
     { const t = await page.locator('#share-text').inputValue(); console.log('--- share text ---\n' + t + '\n------------------');
       T.ok(t.split('\n').length === 4 && /^Daily Vibe № 1: 640 pts\n■ ◧ ■ ■ ◧ ◆\n2nd of 3\nhttps:\/\/example\.test\/daily-vibe\/$/.test(t), 'share text is four short lines with the rank'); }
     T.ok(/2nd of 3 on today’s board/.test(await page.locator('.rankline').innerText()), 'the result screen shows the standing'); await T.shot('b-summary');
+    { await page.evaluate(() => { window.__shared = null; navigator.share = d => { window.__shared = d; return Promise.resolve(); }; });
+      T.ok(await page.locator('#dock .btn').count() === 1 && /^Share result$/.test((await page.locator('#dock .btn').innerText()).trim()), 'the one button at the bottom of the result screen is Share result');
+      await T.dock(); const got = await page.evaluate(() => window.__shared); T.ok(got && /\/(c\/42\/\?k=[a-z0-9]+|s\/640\/)$/.test(got.url) && !got.text && await page.locator('.cardview').count() === 0, 'and it sends the link at once: ' + JSON.stringify(got));
+      T.ok(await page.locator('details.more').count() === 1 && !(await page.locator('details.more').evaluate(d => d.open)) && !(await page.locator('#share-text').isVisible()) && await page.locator('#view .btn', { hasText: /^Share result$/ }).count() === 0, 'the picture and the text are folded away under “Other ways to share”');
+      await page.locator('details.more summary').click(); await page.waitForTimeout(200); await page.locator('details.more .btn', { hasText: 'Picture of the result' }).click(); await page.waitForTimeout(900);
+      T.ok(await page.locator('.cardview canvas').count() === 1, 'the picture is still there for anyone who wants it');
+      { const c = await page.locator('.cardview canvas').evaluate(el => ({ w: el.width, h: el.height, label: el.getAttribute('aria-label'), ink: (() => { const d = el.getContext('2d').getImageData(0, 0, el.width, el.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4000) if (d[i] > 200) lit++; return lit; })() }));
+        T.ok(c.w === 1080 && c.h === 1350 && c.ink > 40 && /Daily Vibe № 1: 640 pts/.test(c.label) && /2nd of 3/.test(c.label), 'the card is drawn and carries a text description: ' + c.label.slice(0, 90)); }
+      await page.screenshot({ path: require('path').join(__dirname, 'shots', 'b-card.png') });
+      await page.locator('.cardview .btn', { hasText: 'Close' }).click(); await page.waitForTimeout(200); T.ok(await page.locator('.cardview').count() === 0, 'the card closes'); }
+    // how hard was it: one tap per question, saved on the device and sent to the database
+    { T.ok(await page.locator('.rate .rq').count() === 6 && await page.locator('.rate .scale button').count() === 60 && /How hard was each question\?/.test(await page.locator('.rate').innerText()), 'the result screen asks for a 1 to 10 rating of all six questions');
+      await page.locator('.rate .rq').nth(2).locator('button', { hasText: /^7$/ }).click(); await page.waitForTimeout(500);
+      let st = await T.state(), D = st.daily[DAY], r = db.rates[db.rates.length - 1];
+      T.ok(D.rate['2'] === 7 && D.rsent['2'] === 7 && db.rates.length === 1 && r.p_slot === 2 && r.p_rating === 7 && r.p_day === DAY && r.p_id === D.results[2].id && r.p_device === st.dev && r.p_late === false && typeof r.p_score === 'number', 'a tap is saved and sent with the question it belongs to: ' + JSON.stringify(r));
+      T.ok(/Everyone so far: 6\.3 from 3 ratings/.test(await page.locator('.rate .rq').nth(2).locator('.avg').innerText()) && /1 of 6 rated/.test(await page.locator('.rate .thanks').innerText()), 'and answered with what everyone has said so far');
+      await page.locator('.rate .rq').nth(2).locator('button', { hasText: /^4$/ }).click(); await page.waitForTimeout(400);
+      T.ok(db.rates.length === 2 && db.rates[1].p_rating === 4 && (await T.state()).daily[DAY].rate['2'] === 4 && await page.locator('.rate .rq').nth(2).locator('button[aria-checked="true"]').count() === 1, 'a second tap changes the rating');
+      await page.locator('.rate .rq').nth(5).locator('button', { hasText: /^10$/ }).click(); await page.waitForTimeout(400); r = db.rates[db.rates.length - 1];
+      T.ok(r.p_slot === 5 && r.p_game === 'final' && r.p_id === D.fid && r.p_rating === 10, 'the final clue is rated the same way: ' + JSON.stringify(r));
+      db.failRate = true; await page.locator('.rate .rq').nth(0).locator('button', { hasText: /^5$/ }).click(); await page.waitForTimeout(400); st = await T.state();
+      T.ok(st.daily[DAY].rate['0'] === 5 && st.daily[DAY].rsent['0'] == null, 'a rating that cannot be sent is kept on the device'); db.failRate = false; const before = db.rates.length;
+      await T.reload(); await page.waitForTimeout(700); st = await T.state();
+      T.ok(db.rates.length === before + 1 && st.daily[DAY].rsent['0'] === 5 && await page.locator('.rate button[aria-checked="true"]').count() === 3, 'and is sent on the next visit, with the earlier choices still marked');
+      T.errs.splice(0, T.errs.length, ...T.errs.filter(e => !/rate_round|500/.test(e))); await T.shot('b-rate'); }
     fails += await T.done(); }
 
   // 2. Finishing the daily with a name already set posts on its own; an endless streak posts as it grows

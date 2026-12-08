@@ -28,7 +28,7 @@ const base = { v: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: [],
   T = await open({ state: base, dark, date: new Date(2026, 11, 5, 10, 0, 0), wait: 600 });
   await T.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('dailyvibe.v1')); s.day = '2026-12-05'; s.view = 'daily'; s.daily['2026-12-05'] = { n: 1, rounds: ['nile-fan', 'tokyo-metro', 'free-throws', 'hoop', 'wakhan'], fid: 'f-kailash', idx: 5, go: 1, done: true, total: 721, wager: 150, fs: 'done', fin: { ok: true }, results: [{ id: 'nile-fan', mode: 'geo', score: 100, detail: '12 km off', hints: 0 }, { id: 'tokyo-metro', mode: 'lang', score: 60, detail: 'right, 2 hints', hints: 2 }, { id: 'free-throws', mode: 'est', score: 71, detail: '6.1 points off', hints: 0 }, { id: 'hoop', mode: 'exp', score: 0, detail: 'missed', hints: 0 }, { id: 'wakhan', mode: 'geo', score: 90, detail: '40 km off', hints: 0 }] }; localStorage.setItem('dailyvibe.v1', JSON.stringify(s)); });
   await T.reload(); await snap(T, 'Bsummary'); await T.page.evaluate(() => window.scrollTo(0, 500)); await snap(T, 'Csummary2');
-  const sh = T.page.locator('.btn', { hasText: 'Share result' }); if (await sh.count()) { await sh.first().click(); await T.page.waitForTimeout(900); await snap(T, 'Dshare'); }
+  const sh = T.page.locator('.rate'); if (await sh.count()) { await sh.first().evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 80)); await snap(T, 'Drate'); }
   await T.browser.close();
   // contact sheet
   const W = 312, H = 531, per = 6, rows = Math.ceil(shots.length / per);

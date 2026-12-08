@@ -109,6 +109,13 @@ ok(Math.abs(boat.dropMm('A') - 0.5) < 1e-9 && boat.dropMm('B') === 0, 'boat leve
 const tb = bottles.tones('A'), tt = bottles.tones('B'); ok(tb[2] > tb[1] && tb[1] > tb[0] && tt[0] > tt[1] && tt[1] > tt[2], 'bottle order flips');
 for (const id of Object.keys(EXP)) for (const v of ['setup', 'A', 'B']) ok(typeof EXP[id].panel(v) === 'string' && EXP[id].panel(v).length > 40, 'panel ' + id + v);
 ok(B.exp.every(r => r.engine === 'lang' ? r.choices && r.parts && r.hints && r.deep : EXP[r.id]), 'every two-step experiment has a model, and every single prediction has its choices, breakdown, hints and story');
+{ // the Cyrillic round is a deduction: check that its evidence forces the answer
+  const r = B.lang.find(r => r.id === 'cyrillic-mongolian'), R = r.ev[0].n.split(' '), V = new Set(r.ev[1].n.split(' ')), names = r.choices.map(c => c.n);
+  const odd = w => [...w].filter(c => !R.includes(c)), vowelsLeft = w => [...w].filter(c => V.has(c)).length;
+  ok(R.length === 33 && new Set(R).size === 33 && V.size === 10 && [...V].every(v => R.includes(v)), 'the Cyrillic round shows 33 distinct letters and ten vowels among them');
+  ok(names.filter(w => odd(w).length).length === 2 && names.filter(w => odd(w).length && vowelsLeft(w) === 0).length === 1 && names.findIndex(w => odd(w).length && vowelsLeft(w) === 0) === r.correct, 'two of its names have a letter outside the 33, and only the answer is left with no vowel without it');
+  ok(!r.ev.some(e => /[өүӨҮ]/.test(e.n)) && !/[өүӨҮ]/.test(r.prompt), 'and the two letters themselves are not shown before the answer');
+}
 ok(B.exp.filter(r => !r.engine).length === 10 && B.exp.filter(r => r.engine === 'lang').length === 11, 'ten modeled experiments and eleven classic ones');
 
 // Doppler: end pitches do not depend on how far back you stand; the fall is centered beside you and never rises

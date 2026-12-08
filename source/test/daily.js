@@ -27,7 +27,8 @@ const { open } = require('./lib');
   const g1 = (await T.state()).daily[s.day].cur.g; ok(g1[0] < g0[0] && g1[1] > g0[1] && Math.abs(g1[0] - g0[0]) < 1, `drag from elsewhere nudges the pin: ${g0} -> ${g1}`);
   await T.shot('d02-pin');
   await T.reload(); ok(/Hint 1\./.test(await T.text()) && await page.locator('.ov .pin').count() === 1 && !(await page.locator('#dock .btn').isDisabled()), 'refresh keeps hint and pin');
-  await T.dock(); let st = await page.locator('.stamp').innerText(); let sc = parseInt(st); console.log('  round 1 stamp:', st.replace(/\n/g, ' '), '|', await page.locator('.verdict').innerText());
+  await T.dock(); { const kept = (await T.state()).daily[s.day].results[0].said; ok(kept && Array.isArray(kept.g) && kept.g.length === 2, 'the answer given is kept with the result, for the review: ' + JSON.stringify(kept)); }
+  let st = await page.locator('.stamp').innerText(); let sc = parseInt(st); console.log('  round 1 stamp:', st.replace(/\n/g, ' '), '|', await page.locator('.verdict').innerText());
   ok(sc > 20 && sc < 80 && /of 80/.test(st), 'near miss with a hint scores partial credit under the 80 cap'); ok(/Cairo/.test(await T.text()) && /km \(/.test(await T.text()), 'reveal names the place and distance');
   ok(await page.locator('.ov .pin').count() === 1 && await page.locator('.ov .tgt').count() === 1 && await page.locator('.pl-ring').count() === 2, 'guess, answer and two marked details on the same image');
   ok(await page.locator('.src a').count() >= 1, 'source link shown after the reveal');
@@ -75,7 +76,10 @@ const { open } = require('./lib');
   ok(/of a possible 1,000/.test(await T.text()) && parseInt(await page.locator('.total').innerText()) === 0, 'blown wager leaves zero');
   ok(!/Cairo|Kailash|Everest|Afghan|China|Wakhan|メトロ|katakana|Tokyo|31\.6|narrower|Nile/i.test(share), 'share text carries no answers'); ok(share.split('\n').length <= 4 && /^Daily Vibe № 1: [\d,]+ pts\n[□◧■]( [□◧■]){4} [◆◇]/.test(share), 'share text is short: the day, the score and a square per round');
   await T.shot('d18-summary'); await T.reload(); ok(/of a possible 1,000/.test(await T.text()), 'refresh keeps the finished result');
-  await page.locator('#dock .btn, #view .btn').filter({ hasText: 'Copy as text' }).click(); await page.waitForTimeout(300); ok(await page.locator('.toast').count() === 1, 'copy gives feedback: ' + (await page.locator('.toast').innerText().catch(() => '')));
+  ok(/^Share result$/.test((await page.locator('#dock .btn').innerText()).trim()) && await page.locator('.rate .rq').count() === 6 && !(await page.locator('#share-text').isVisible()), 'the finished run offers one Share button, a difficulty rating for each question, and the text version folded away');
+  await page.locator('.rate .rq').nth(1).locator('button', { hasText: /^8$/ }).click(); await page.waitForTimeout(200); ok((await T.state()).daily[s.day].rate['1'] === 8, 'a rating is kept on the device even with no leaderboard to send it to');
+  await page.locator('details.more summary').click(); await page.waitForTimeout(200);
+  await page.locator('#view .btn').filter({ hasText: 'Copy as text' }).click(); await page.waitForTimeout(300); ok(await page.locator('.toast').count() === 1, 'copy gives feedback: ' + (await page.locator('.toast').innerText().catch(() => '')));
   // ---- map room and free play
   await page.locator('#home').click(); await page.waitForTimeout(300); ok(/Games/.test(await T.text()) && /Finished with 0 points/.test(await T.text()) && /Your record/.test(await T.text()) && /1 daily run/.test((await page.locator('.tiles').innerText()).replace(/\s+/g, ' ')), 'map room shows the finished daily and the record'); await T.shot('d19-home');
   ok((await page.locator('.mode em').allInnerTexts()).every(t => /questions$|^Fresh numbers/.test(t)), 'every single game says how many questions it has');

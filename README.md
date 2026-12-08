@@ -24,9 +24,20 @@ A mobile-first educational arcade. Open it on a phone:
   a daily, then its own computed questions, all outside the daily: Geography 3.9 million, Sky and Stone 28,538,
   Body of Evidence 4,621, Time Detective 4,531, Language Detective 3,023, Art of the Matter 752, Call the
   Experiment 479, and Close Enough with fresh numbers every time. The endless run rotates through all eight.
-- **Leaderboard.** A daily board and an endless-streak board. A shared daily result is one link that previews as a
-  card with the score on it (`s/<score>/`, drawn by `source/build/scorecards.js`); a picture and a text version
-  are also offered.
+- **Leaderboard.** A daily board and an endless-streak board.
+- **Sharing a result is one tap.** The finished run has one button, Share result, fixed at the bottom of the screen.
+  It opens the phone's share sheet with one link, which arrives as a card showing the score, the squares and each
+  round (`c/<code>/`, drawn by the `card` function from numbers registered through `new_share`). The link is
+  prepared as soon as the result is on screen so that the share sheet can open in the same tap; until it is ready,
+  or without a database, the link is the plain score card (`s/<score>/`). A picture and a text version sit folded
+  away under "Other ways to share".
+- **Review.** Each row of a finished run opens that question again: what was asked, the answer, what the player
+  said (kept with the result from December 8, 2026), the explanation and the source. Finished past days offer the
+  same from the Games tab.
+- **How hard was it?** The result screen asks for a 1 to 10 difficulty rating of each of the six questions, one
+  tap each. Ratings are saved on the device and sent through `rate_round` to the `ratings` table (one row per
+  device, day and slot; rating again replaces). The `difficulty` view gives one line per question for reading the
+  results; players cannot read either. After rating, a player sees the average so far once two people have rated.
 - **Staying current.** The stylesheet travels inside the script, the page and script must carry the same build
   stamp, and the game checks `version.json` whenever it returns to the front.
   **Friends boards** show the same scores for one group, joined through an invite link.

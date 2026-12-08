@@ -3,7 +3,7 @@ import { $, $$, el, esc, clamp, KM, fmt, store, BANK, ROUND, MODES, dayKey, dayN
 import { Globe } from './globe.js';
 import { EXP } from './exp.js';
 import { quickRound, nextQuick, QUICK, fillRound, fillFinal, levelFor, nextFor, gameCount } from './quick.js';
-import { SITE, OFFLINE, boardOn, fetchBoard, postScore, newDevice, createGroup, joinGroup, fetchGroup, nameOK, newShare } from './board.js';
+import { SITE, OFFLINE, boardOn, fetchBoard, postScore, newDevice, createGroup, joinGroup, fetchGroup, nameOK, newShare, rateRound } from './board.js';
 
 const FMT = fmt; // the estimation screens shadow fmt so that years print without a thousands comma
 
@@ -232,12 +232,7 @@ function geoUI(r, ctx) {
     }
     // ---- reveal: guess and answer on the same map, then the details worth noticing
     const res = sv.r, ov = $('.ov', svg);
-    let verdict;
-    if (kind === 'choice') verdict = (res.pct ? 'Correct: ' : 'It was: ') + A.choices[A.correct];
-    else if (kind === 'parallel') verdict = res.detail === 'on the line' ? `Right on ${A.name}.` : `You put ${A.name} ${res.detail} of where it runs.`;
-    else if (A.region) verdict = res.pct === 1 ? `Yes: ${A.name}.` : `It was ${A.name}.`;
-    else if (res.along) verdict = `Right ${A.along.what.replace(/^the /, '')}, wrong spot: ${A.name} was ${res.detail.replace(/ off$/, '')} away.`;
-    else verdict = res.km < 1 ? `${cap1(A.name)}: exactly there.` : `${cap1(A.name)}: you were ${res.detail}.`;
+    const verdict = geoVerdict(r, res);
     parts.push(stamp(res.score, cap(res.hints), res.hints ? `${res.hints} hint${res.hints > 1 ? 's' : ''}` : ''), el(`<h1 class="verdict">${esc(verdict)}</h1>`));
     if (kind === 'globe') {
       const host = el('<div></div>'); parts.push(host);
@@ -262,16 +257,29 @@ function geoUI(r, ctx) {
   draw();
 }
 const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+function geoVerdict(r, res) {
+  const A = r.answer, kind = r.kind;
+  if (kind === 'choice') return (res.pct ? 'Correct: ' : 'It was: ') + A.choices[A.correct];
+  if (kind === 'parallel') return res.detail === 'on the line' ? `Right on ${A.name}.` : `You put ${A.name} ${res.detail} of where it runs.`;
+  if (A.region) return res.pct === 1 ? `Yes: ${A.name}.` : `It was ${A.name}.`;
+  if (res.along) return `Right ${A.along.what.replace(/^the /, '')}, wrong spot: ${A.name} was ${res.detail.replace(/ off$/, '')} away.`;
+  return res.km < 1 ? `${cap1(A.name)}: exactly there.` : `${cap1(A.name)}: you were ${res.detail}.`;
+}
 // start the globe facing a neutral hemisphere, never the answer
 function startCentre(r) { const lon = r.answer.lon; return [lon > -30 && lon < 150 ? 60 : -60, 15]; }
 
 /* ---------------------------------------------------------------- Language Detective */
-function langUI(r, ctx) {
-  const sv = ctx.sv; sv.h ??= 0;
+// the evidence a choice round shows: a sign, a figure, example cards, a table of facts
+function roundBits(r) {
   const figHTML = () => r.figure ? el(`<div class="fig">${r.figure}</div>`) : null;
   const givenHTML = () => r.given ? el(`<dl class="given${r.given.some(([, v]) => String(v).length > 34) ? ' prose' : ''}">${r.given.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`) : null;
-  const evHTML = () => r.ev ? el(`<div class="ev${r.ev.length === 1 ? ' one' : ''}">${r.ev.map(e => `<div><span class="n">${esc(e.n)}</span>${e.tr ? `<span class="tr">${esc(e.tr)}</span>` : ''}${e.en ? `<span class="en">${esc(e.en)}</span>` : ''}</div>`).join('')}</div>`) : null;
+  const evHTML = () => r.ev ? el(`<div class="ev${r.ev.length === 1 || r.evWide ? ' one' : ''}">${r.ev.map(e => `<div><span class="n">${esc(e.n)}</span>${e.tr ? `<span class="tr">${esc(e.tr)}</span>` : ''}${e.en ? `<span class="en">${esc(e.en)}</span>` : ''}</div>`).join('')}</div>`) : null;
   const signHTML = showTr => r.sign ? el(`<figure style="margin:0;display:flex;flex-direction:column;gap:6px"><div class="sign">${r.sign.lines.map(l => `<span class="n${l.rtl ? ' rtl' : ''}">${esc(l.n)}</span>`).join('')}</div><figcaption class="fine">${esc(r.sign.cap)}${showTr && r.sign.lines.some(l => l.tr) ? '. Reads: ' + esc([...new Set(r.sign.lines.map(l => l.tr).filter(Boolean))].join(' / ')) : ''}</figcaption></figure>`) : null;
+  return { figHTML, givenHTML, evHTML, signHTML };
+}
+function langUI(r, ctx) {
+  const sv = ctx.sv; sv.h ??= 0;
+  const { figHTML, givenHTML, evHTML, signHTML } = roundBits(r);
   function commit() { const ok = sv.g === r.correct; sv.r = { id: r.id, mode: r.mode, score: ok ? cap(sv.h) : 0, max: 100, hints: sv.h, detail: ok ? 'right' : 'missed', pct: ok ? 1 : 0 }; ctx.commit(sv.r); chime(sv.r.pct); draw(); }
   function draw() {
     const parts = [metaRow(ctx.left, MODES[r.mode].name + (r.subject ? ': ' + r.subject : ''))];
@@ -606,15 +614,59 @@ function showCard(o, text, label, link, better) {
   $('.cardbtns', wrap).append(share, pic, copy, close); close.focus();
 }
 const siteShort = () => (SITE || 'Daily Vibe').replace(/^https?:\/\//, '').replace(/\/$/, '');
+// Sharing a daily result is one tap: it sends one link, which arrives as a card with the score, the squares and each round on it.
+// That card is drawn from numbers registered with the leaderboard database, so the link is prepared as soon as the result is on screen
+// (the share sheet has to open in the same tap, with no waiting). Until it is ready, or with no database, the link is the plain score card.
+const SHARING = new Set();
+function prepShare(D, place) {
+  const k = Object.keys(S.daily).find(q => S.daily[q] === D);
+  if (!k || D.sc || SHARING.has(k) || !(SITE && boardOn()) || D.results.length !== 5 || !D.done) return;
+  const total = clamp(Math.round(D.total), 0, 1500), rounds = D.results.map(r => r.score), bonus = D.results.reduce((a, r) => a + (r.bonus || 0), 0);
+  SHARING.add(k);
+  newShare({ p_device: S.dev, p_day: k, p_n: D.n, p_total: total, p_rounds: rounds, p_bonus: bonus, p_fin: total - rounds.reduce((a, b) => a + b, 0) - bonus, p_detail: pattern(D),
+    p_rank: place ? place.rank : null, p_of: place ? place.total : null, p_streak: D.late ? 0 : dayStreak(), p_late: !!D.late })
+    .then(code => { if (Number.isInteger(code)) { D.sc = `${code}/?k=${Math.random().toString(36).slice(2, 8)}`; save(); } }).catch(() => { /* the plain link still works */ }).finally(() => SHARING.delete(k));
+}
 function shareResult(D, place) {
+  const total = clamp(Math.round(D.total), 0, 1500), url = SITE ? (D.sc ? `${SITE}c/${D.sc}` : `${SITE}s/${total}/`) : '';
+  if (!url) return shareCard(D, place); // a copy with no public address: the picture and the text are what can be shared
+  if (navigator.share) navigator.share({ url }).catch(() => { /* closed without sending */ });
+  else copyText(url, 'Link copied. Paste it into a message.');
+  prepShare(D, place);
+}
+// the other ways: a picture to save or send, and the text
+function shareCard(D, place) {
   const k = Object.keys(S.daily).find(q => S.daily[q] === D), streak = dayStreak(), [yy, mm, dd] = k.split('-').map(Number);
   const lines = [...(D.late ? ['Played late, for practice'] : []), ...(place ? [`${ord(place.rank)} of ${place.total} on the day’s board`] : []), ...(streak >= 2 && !D.late ? [`${streak}-day streak`] : [])];
-  // The shared link previews as a card. The fuller card (round-by-round scores, rank, streak) is drawn from numbers registered with the
-  // leaderboard database; until that answers, or if it cannot be reached, the link is the plain score card.
-  const total = clamp(Math.round(D.total), 0, 1500), rounds = D.results.map(r => r.score), bonus = D.results.reduce((a, r) => a + (r.bonus || 0), 0);
-  const better = SITE && boardOn() && rounds.length === 5 ? newShare({ p_device: S.dev, p_day: k, p_n: D.n, p_total: total, p_rounds: rounds, p_bonus: bonus, p_fin: total - rounds.reduce((a, b) => a + b, 0) - bonus, p_detail: pattern(D),
-    p_rank: place ? place.rank : null, p_of: place ? place.total : null, p_streak: D.late ? 0 : streak, p_late: !!D.late }).then(code => Number.isInteger(code) ? `${SITE}c/${code}/?k=${Math.random().toString(36).slice(2, 8)}` : null) : null;
-  showCard({ tag: `№ ${D.n}`, big: fmt(D.total), bigLabel: `points on ${dayLabel(new Date(yy, mm - 1, dd))}`, pattern: pattern(D), lines, site: siteShort() }, shareText(D, place), `Result card for Daily number ${D.n}`, SITE ? `${SITE}s/${total}/` : '', better);
+  const total = clamp(Math.round(D.total), 0, 1500);
+  showCard({ tag: `№ ${D.n}`, big: fmt(D.total), bigLabel: `points on ${dayLabel(new Date(yy, mm - 1, dd))}`, pattern: pattern(D), lines, site: siteShort() }, shareText(D, place), `Result card for Daily number ${D.n}`, SITE ? (D.sc ? `${SITE}c/${D.sc}` : `${SITE}s/${total}/`) : '', null);
+}
+
+/* ---------------------------------------------------------------- how hard was it? A 1 to 10 rating for each question of a finished daily.
+   Saved on the device at once and sent to the leaderboard database when there is one; anything not yet sent is sent on the next visit. */
+function sendRatings(D, key, onStat) {
+  if (!boardOn() || !D.rate) return; D.rsent ??= {};
+  for (const [slot, v] of Object.entries(D.rate)) {
+    if (D.rsent[slot] === v) continue;
+    const i = +slot, res = D.results[i], isF = i >= D.results.length;
+    rateRound({ p_device: S.dev, p_day: key, p_slot: i, p_id: String(isF ? D.fid : res.id).slice(0, 60), p_rating: v, p_game: isF ? 'final' : gameOf(res.mode), p_score: isF ? (D.fin.ok ? D.wager : -D.wager) : res.score + (res.bonus || 0), p_late: !!D.late })
+      .then(st => { D.rsent[slot] = v; if (st && st.n) (D.rstat ??= {})[slot] = [st.n, st.avg]; save(); if (onStat) onStat(i); }).catch(() => { /* kept on the device; sent next time */ });
+  }
+}
+function rateBlock(D, key) {
+  D.rate ??= {};
+  const items = [...D.results.map((r, i) => ({ slot: i, k: String(i + 1), name: MODES[gameOf(r.mode)].name, title: (getRound(r.id) || {}).title || '' })), { slot: D.results.length, k: 'F', name: 'Final clue', title: (getFinal(D.fid) || {}).category || '' }];
+  const stat = i => { const st = D.rstat && D.rstat[i]; return D.rate[i] && st && st[0] >= 2 ? `Everyone so far: ${st[1]} from ${st[0]} ratings` : ''; };
+  const box = el(`<section class="card rate" aria-label="Rate the difficulty of each question"><h3>How hard was each question?</h3><p class="fine">Tap a number for each: 1 is no trouble at all, 10 is very hard. It helps set the difficulty of future runs.</p>${items.map(it =>
+    `<div class="rq" data-s="${it.slot}"><p><span class="k">${it.k}</span> <b>${esc(it.name)}</b> <span class="d">${esc(it.title)}</span></p><div class="scale" role="radiogroup" aria-label="${esc(it.name)}: difficulty from 1 to 10">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<button type="button" role="radio" aria-checked="${D.rate[it.slot] === v}" data-v="${v}">${v}</button>`).join('')}</div><p class="avg" aria-live="polite">${esc(stat(it.slot))}</p></div>`).join('')}<p class="fine thanks" aria-live="polite"></p></section>`);
+  const thanks = $('.thanks', box), tally = () => { const n = Object.keys(D.rate).length; thanks.textContent = n >= items.length ? 'All six rated. Thank you.' : n ? `${n} of ${items.length} rated.` : ''; };
+  const onStat = i => { const p = $(`.rq[data-s="${i}"] .avg`, box); if (p) p.textContent = stat(i); };
+  $$('.rq', box).forEach(rq => $$('button', rq).forEach(b => b.addEventListener('click', () => {
+    const slot = +rq.dataset.s, v = +b.dataset.v; D.rate[slot] = v; save(); sfx.pin();
+    $$('button', rq).forEach(o => o.setAttribute('aria-checked', String(o === b))); tally(); sendRatings(D, key, onStat);
+  })));
+  tally(); sendRatings(D, key, onStat);
+  return box;
 }
 
 const BV = { mode: 'daily', back: 0, grp: null, making: false }; // which board is showing, how many days back, and whose scores (everyone, or one friends board)
@@ -667,6 +719,7 @@ function boardUI() {
       if (!G) { S.place = { k: day + '|' + BV.mode, score: mine, ...place }; save(); }
       const card = el(`<div class="place"><div class="big">${ord(place.rank)}</div><div class="what"><b>of ${fmt(place.total)} ${isToday ? 'so far today' : 'that day'}</b>${place.ahead != null ? `<span>Ahead of ${place.ahead}% of players</span>` : ''}<span>${fmt(mine)} ${unit}${BV.mode === 'daily' && dayStreak() >= 2 && isToday ? `, ${dayStreak()}-day streak` : ''}</span>${BV.mode === 'daily' && D ? squares(pattern(D)) : ''}</div></div>`);
       const acts = el('<div class="acts"></div>');
+      if (BV.mode === 'daily' && D) prepShare(D, place);
       acts.append(button('Share my result', () => { if (BV.mode === 'daily' && D) shareResult(D, place); else showCard({ tag: dayLabel(d), big: fmt(mine), bigLabel: 'solid rounds in a row', lines: [`${ord(place.rank)} of ${place.total} in the endless run`], site: siteShort() }, [`Daily Vibe endless run, ${dayLabel(d)}`, `${fmt(mine)} solid rounds in a row`, `${ord(place.rank)} of ${place.total}`, ...(SITE ? [SITE] : [])].join('\n'), 'Endless streak card'); }, 'small'));
       card.append(acts); list.append(card);
     } else list.append(el(`<p class="sub">${esc(explain)}</p>`));
@@ -796,7 +849,7 @@ function dailyUI(D = daily()) {
   play(r, { sv: D.cur, left: `Daily № ${D.n}${D.late ? ', played late' : ''}, round ${D.idx + 1} of 5`, save, nextLabel: D.idx === 4 ? 'On to the final clue' : 'Next round',
     commit: res => {
       if (D.speed) { const ms = Math.round(D.cur.t || 0), read = readSecs(r) * 1000, t = speedTier(Math.max(0, ms - read)); res.ms = ms; res.read = read; res.tier = t[2]; res.bonus = res.score >= SOLID ? t[1] : 0; if (res.bonus) toast(`${t[2]}: +${t[1]}`); }
-      D.results[D.idx] = res; lifeRound(res, D.late); checkBadges(); save(); header(); queueMicrotask(() => { tick(); speedNote(D); });
+      res.said = saidOf(D.cur); D.results[D.idx] = res; lifeRound(res, D.late); checkBadges(); save(); header(); queueMicrotask(() => { tick(); speedNote(D); });
     },
     next: () => { D.idx++; D.cur = {}; save(); render(); } });
   if (D.speed) { tickAt = 0; tick(); speedNote(D); }
@@ -876,16 +929,20 @@ function summaryUI(D) {
   if (D.late) parts.push(P('sub', 'Played late, for practice. This run is not on the leaderboard and does not count toward your streak.'));
   else { const fresh = reachedOn(key); if (fresh.length) parts.push(el(`<p class="earned"><b>${fresh.length === 1 ? 'Milestone reached' : 'Milestones reached'}</b> ${esc(fresh.map(cap1).join('. '))}.</p>`)); }
   if (D.themed) parts.push(P('sub', 'These five rounds shared a thread, named in the final clue.'));
-  parts.push(el(`<ol class="rows">${D.results.map((r, i) => `<li><span class="k">${i + 1}</span> <span>${MODES[r.mode].name}<br><span class="d">${esc((getRound(r.id) || {}).title || '')}: ${esc(r.detail)}${r.hints ? `, ${r.hints} hint${r.hints > 1 ? 's' : ''}` : ''}${r.bonus ? `, ${esc(r.tier.toLowerCase())} +${r.bonus}` : ''}</span></span> <span class="v">${r.score + (r.bonus || 0)}</span></li>`).join('')}<li><span class="k">F</span> <span>Final clue<br><span class="d">wagered ${fmt(D.wager)}, ${D.fin.ok ? 'right' : 'wrong'}</span></span> <span class="v">${D.fin.ok ? '+' : '−'}${fmt(D.wager)}</span></li></ol>`));
-  const ta = el(`<textarea class="share" id="share-text" readonly aria-label="Result to share">${esc(shareText(D, place))}</textarea>`);
-  parts.push(button('Share result', () => shareResult(D, place)), ta, button('Copy as text', () => copyText(ta.value, 'Copied. No answers in it.'), 'ghost'),
-    D.late ? button('Back to the games', () => go('home'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily run unlocks at midnight, your time. Missing a day costs nothing.'), el('<h2 class="h1" style="font-size:22px;margin-top:6px">Keep playing</h2>'), runCard(), modeList());
-  mount(parts); dock();
+  const rows = el(`<ol class="rows tap">${D.results.map((r, i) => `<li><button type="button" data-i="${i}" aria-label="Round ${i + 1}: see the question and the answer"><span class="k">${i + 1}</span> <span>${MODES[r.mode].name}<br><span class="d">${esc((getRound(r.id) || {}).title || '')}: ${esc(r.detail)}${r.hints ? `, ${r.hints} hint${r.hints > 1 ? 's' : ''}` : ''}${r.bonus ? `, ${esc(r.tier.toLowerCase())} +${r.bonus}` : ''}</span></span> <span class="v">${r.score + (r.bonus || 0)}</span></button></li>`).join('')}<li><button type="button" data-i="${D.results.length}" aria-label="Final clue: see the clue and the answer"><span class="k">F</span> <span>Final clue<br><span class="d">wagered ${fmt(D.wager)}, ${D.fin.ok ? 'right' : 'wrong'}</span></span> <span class="v">${D.fin.ok ? '+' : '−'}${fmt(D.wager)}</span></button></li></ol>`);
+  $$('button', rows).forEach(b => b.addEventListener('click', () => reviewUI(D, +b.dataset.i)));
+  parts.push(P('sub', 'Tap a round to see its question, the answer and the source.'), rows);
+  const ta = el(`<textarea class="share" id="share-text" readonly aria-label="Result as text">${esc(shareText(D, place))}</textarea>`);
+  const more = el('<details class="more"><summary>Other ways to share</summary><div></div></details>');
+  $('div', more).append(P('fine', 'The button at the bottom of the screen sends your result as one link. These are for when a link will not do.'), button('Picture of the result', () => shareCard(D, place), 'ghost'), ta, button('Copy as text', () => copyText(ta.value, 'Copied. No answers in it.'), 'ghost'));
+  parts.push(rateBlock(D, key), D.late ? button('Back to the games', () => go('home'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily run unlocks at midnight, your time. Missing a day costs nothing.'), more, el('<h2 class="h1" style="font-size:22px;margin-top:6px">Keep playing</h2>'), runCard(), modeList());
+  mount(parts); dock(button('Share result', () => shareResult(D, place)));
+  if (D.late || !(boardOn() && S.name)) prepShare(D, null);
   // where the score stands today, once it has reached the board
   if (boardOn() && S.name && !D.late) flushScores().then(() => fetchBoard(today(), 'daily')).then(data => {
     const p = placeIn(data, D.total); if (!p) return; place = p; S.place = { k: today() + '|daily', score: D.total, ...p }; save();
     if (rank.isConnected) { rank.textContent = rankText(p); ta.value = shareText(D, p); }
-  }).catch(() => { /* the result still shares without a rank */ });
+  }).catch(() => { /* the result still shares without a rank */ }).finally(() => prepShare(D, place));
 }
 
 /* ---------------------------------------------------------------- map room */
@@ -908,9 +965,10 @@ function recordBlock() {
 /* Past dailies: the last two weeks. A day you played shows its result; a day you missed can be played once, for practice. */
 function pastBlock() {
   const rows = []; for (let i = 1; i <= 14; i++) { const d = new Date(); d.setDate(d.getDate() - i); const n = dayNo(d); if (n < 1) break; const k = dayKey(d), D = S.daily[k];
-    rows.push(`<li><span class="k">№${n}</span> <span>${esc(dayLabel(d))}<br><span class="d">${D && D.done ? `${D.results.map(r => SQ[band(r.score)]).join(' ')} ${D.fin.ok ? '◆' : '◇'}${D.late ? ' played late' : ''}` : D ? 'started late, not finished' : 'not played'}</span></span> <span class="v">${D && D.done ? fmt(D.total) : `<button type="button" class="btn ghost small" data-k="${k}">${D ? 'Go on' : 'Play'}</button>`}</span></li>`); }
+    rows.push(`<li><span class="k">№${n}</span> <span>${esc(dayLabel(d))}<br><span class="d">${D && D.done ? `${D.results.map(r => SQ[band(r.score)]).join(' ')} ${D.fin.ok ? '◆' : '◇'}${D.late ? ' played late' : ''}<br><button type="button" class="linkb" data-r="${k}">See the questions</button>` : D ? 'started late, not finished' : 'not played'}</span></span> <span class="v">${D && D.done ? fmt(D.total) : `<button type="button" class="btn ghost small" data-k="${k}">${D ? 'Go on' : 'Play'}</button>`}</span></li>`); }
   if (!rows.length) return [];
-  const list = el(`<ol class="rows past">${rows.join('')}</ol>`); $$('button', list).forEach(b => b.addEventListener('click', () => { S.late = b.dataset.k; go('late'); }));
+  const list = el(`<ol class="rows past">${rows.join('')}</ol>`); $$('button[data-k]', list).forEach(b => b.addEventListener('click', () => { S.late = b.dataset.k; go('late'); }));
+  $$('button[data-r]', list).forEach(b => b.addEventListener('click', () => reviewUI(S.daily[b.dataset.r], 0, true)));
   return [el('<h2 class="h1" style="font-size:22px">Past dailies</h2>'), list, P('fine', 'A missed day can be played for practice. It does not go on the leaderboard or count toward your streak.')];
 }
 function homeUI() {
@@ -927,6 +985,78 @@ function homeUI() {
   const counts = Object.keys(MODES).map(m => `${BANK[m].length} ${MODES[m].short.toLowerCase()}`).join(', ') + ` and ${BANK.finals.length + BANK.themes.length} final clues`;
   parts.push(el('<h2 class="h1" style="font-size:22px">Settings</h2>'), tog, P('fine', 'Scoring: every round is worth 100. A hint costs 20. Pins lose points with distance, estimates with how far off they land, and a second guess after a benchmark scores at 80%. In the endless run, a round of 60 or more keeps your streak going.'), P('fine', `Speed bonus, in the daily run from Daily № ${SPEED_FROM}: a round answered solidly (60 or more) earns ${speedRules()}, counted after a reading allowance of a quarter of a second per word. The clock counts only the time a round is on screen.`), P('fine', `The daily and the single games draw on these written rounds: ${counts}.`), P('fine', QUICK.count ? `The endless run uses none of them. It draws on ${fmt(QUICK.count.total)} computed questions: ${fmt(QUICK.count.pin)} cities to pin, ${fmt(QUICK.count.ns)} north-or-south pairs, ${fmt(QUICK.count.km)} distances, ${fmt(QUICK.count.near)} which-is-closer questions, ${fmt(QUICK.count.area)} country-size pairs, ${fmt(QUICK.count.shape)} outlines, ${fmt(QUICK.count.cap)} capitals and ${fmt(QUICK.count.bd)} borders, plus four-option versions, ${QUICK.templates.length} kinds of calculation with fresh numbers each time, and the computed questions of the six other games. It starts with well-known cities and wide margins, and tightens after 5 and 15 solid rounds in a row. This device has been asked ${fmt(S.asked.length)} so far, and none is asked twice.` : 'The endless run uses computed questions only.'), P('fine', 'What is kept, and where. On this device: your progress, your name and a random id for this device. On the leaderboard, only if you play with a name: that name, your scores, each daily run’s round pattern, the device id (never shown to anyone) and a one-day fingerprint of your network, used only to stop one network flooding a board. No account, no email, no tracking, no advertising.'), P('fine', 'How the computed questions are kept accurate: city positions come from Natural Earth and were each matched to the GeoNames gazetteer; a country is used only if its listed area agrees with the area of its mapped outline; a capital or a border is used only where two datasets agree, and countries whose capital is moving or whose borders are disputed are left out; a comparison is asked only when the gap is far wider than any error in the data; and every answer is recalculated a second way before the game is published.'), P('fine', `Each written round was checked against the source linked on its reveal. Satellite views are NASA Blue Marble and NOAA relief imagery; maps are drawn from Natural Earth data. Progress is saved in this browser only.`));
   mount(parts); dock();
+}
+
+/* ---------------------------------------------------------------- a finished daily run, question by question.
+   Each page shows what was asked, the answer, what the player said where that was kept, the explanation and the source.
+   Runs finished before December 8, 2026 kept only the score and a short note, so those pages show the result without the player's own answer. */
+const saidOf = sv => { const o = {}; for (const k of ['g', 'g1', 'g2', 'a1', 'a2']) if (sv[k] != null) o[k] = sv[k]; return o; };
+const estWords = r => { // the estimate screen's own wording for a value, for use outside it
+  const f = (v, d) => r.year ? String(Math.round(v)) : FMT(v, d), minus = t => String(t).replace('-', '−'), unit = t => r.unit === '%' || r.unit === '°' ? t + r.unit : r.unit ? `${t} ${r.unit}` : t, inp = r.input, ans = r.answer();
+  return { ans, exact: inp.type === 'range' ? `${f(ans, 0)}%` : unit(minus(f(ans, r.digits ?? 0))), show: v => inp.type === 'range' ? inp.buckets[v].label : unit(minus(f(v, Number.isInteger(v) ? 0 : 1))) };
+};
+function reviewUI(D, i, fromGames) {
+  const n = D.results.length, isF = i >= n, where = `Daily № ${D.n}, ${isF ? 'final clue' : `round ${i + 1} of ${n}`}`;
+  const back = fromGames ? () => go('home') : () => render(), backLabel = fromGames ? 'Back to the games' : 'Back to the result';
+  const exit = button(backLabel, back, 'ghost small'); exit.style.alignSelf = 'flex-start';
+  const parts = [tabs(fromGames || D.late ? 'home' : 'daily')], asked = t => el(`<h1 class="prompt">${esc(t)}</h1>`);
+  let after = null;
+  if (isF) {
+    const F = getFinal(D.fid), ok = D.fin.ok;
+    CUR = { r: { id: F.id, mode: 'final', prompt: F.clue }, ctx: { left: where + ', review', sv: {} } };
+    parts.push(metaRow(where, 'Review'), exit, P('sub', `The category was <b>${esc(F.category)}</b>.`), el(`<p class="clue">${esc(F.clue)}</p>`),
+      el(`<div class="stamp">${ok ? '+' : '−'}${fmt(D.wager)}<small>${ok ? 'wager won' : 'wager lost'}</small></div>`), el(`<h1 class="verdict">Answer: ${esc(F.answer)}</h1>`),
+      P('sub', `You wrote: <b>${esc(D.fin.text)}</b>${D.fin.appeal ? ' (counted on appeal)' : ''}`), P('explain', esc(F.explain)), ...deepBlock(F), sourcesBlock(F));
+  } else {
+    const res = D.results[i], r = getRound(res.id), said = res.said || {}, e = r.engine || r.mode;
+    CUR = { r, ctx: { left: where + ', review', sv: { ...said, r: res } } };
+    const note = [res.detail, res.hints ? `${res.hints} hint${res.hints > 1 ? 's' : ''}` : '', res.bonus ? `${res.tier.toLowerCase()} +${res.bonus}` : ''].filter(Boolean).join(', ');
+    const mark = () => stamp(res.score, res.max || 100, note), you = t => P('sub', `You said: <b>${t}</b>`);
+    const label = c => typeof c === 'string' ? c : c.n ? c.n + (c.tr ? ` (${c.tr})` : '') : c.t;
+    const picked = (choices, g, right) => g != null && g !== right && choices[g] != null ? [you(`<span style="font-family:var(--scripts)">${esc(label(choices[g]))}</span>`)] : [];
+    parts.push(metaRow(where, MODES[gameOf(res.mode)].name + (r.subject ? ': ' + r.subject : '')), exit);
+    if (e === 'lang') {
+      const B = roundBits(r), c = r.choices[r.correct];
+      parts.push(B.signHTML(true), B.figHTML(), B.evHTML(), B.givenHTML(), asked(r.prompt), choiceList(r.choices, {}, null, { done: said.g ?? null, correct: r.correct }), mark(),
+        el(`<h1 class="verdict">Answer: <span style="font-family:var(--scripts)">${esc(label(c))}</span></h1>`), ...picked(r.choices, said.g, r.correct));
+      if (r.parts) parts.push(el(`<div class="card"><h3>${esc(r.partsTitle || 'Piece by piece')}</h3><div class="parts">${r.parts.map(p => `<span class="n">${esc(p.n)}</span> <span class="tr">${esc(p.tr || '')}</span> <span class="en">${esc(p.en || '')}</span>`).join('')}</div></div>`));
+      parts.push(P('explain', esc(r.explain)));
+    } else if (e === 'est') {
+      const W = estWords(r), inp = r.input, used = said.g2 != null && said.g2 !== said.g1;
+      parts.push(el(`<dl class="given">${r.given.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`), asked(r.prompt));
+      if (r.bench) parts.push(P('hint', `<b>Second look.</b> ${esc(r.bench())}`));
+      parts.push(mark(), el(`<h1 class="verdict">The answer: ${esc(W.exact)}</h1>`));
+      if (said.g1 != null) parts.push(you(used ? `${esc(W.show(said.g1))}, then revised to ${esc(W.show(said.g2))}` : esc(W.show(said.g1))));
+      if (inp.type === 'range') parts.push(choiceList(inp.buckets.map(b => b.label), {}, null, { two: false, done: (used ? said.g2 : said.g1) ?? null, correct: inp.buckets.findIndex(b => W.ans >= b.lo && W.ans < b.hi) }));
+      else if (said.g1 != null) parts.push(numberLine(r, W.ans, said));
+      parts.push(el(`<div class="card"><h3>The quick route</h3><p class="explain">${esc(r.mental)}</p></div>`));
+    } else if (e === 'geo') {
+      const A = r.answer, kind = r.kind, geo0 = r.views[0].geo, plate = el(`<div class="plate">${plateSVG(r, 'reveal')}</div>`), svg = $('svg', plate), ov = $('.ov', svg);
+      zoomable(plate, svg, false);
+      if (said.g != null && ov) {
+        if (kind === 'imgpin') { const a = G.xy(geo0, A.lon, A.lat), g = G.xy(geo0, said.g[0], said.g[1]); ov.innerHTML = `<path class="link" d="M${g[0].toFixed(1)},${g[1].toFixed(1)}L${a[0].toFixed(1)},${a[1].toFixed(1)}"/>${A.region ? '' : tgtMark(a)}${pinMark(g)}`; }
+        else if (kind === 'parallel') { const y = G.xy(geo0, geo0.lw, said.g)[1].toFixed(1); ov.innerHTML = `<path class="gline halo" d="M0,${y}H${geo0.w}"/><path class="gline" d="M0,${y}H${geo0.w}"/>`; }
+      }
+      const c = (r.sources || []).find(s => /^Image:/.test(s.t)), isImg = r.views[0].svg && r.views[0].svg.includes('<image');
+      parts.push(asked(r.prompt), plate, isImg && c ? P('credit', esc(c.t)) : null);
+      if (kind === 'choice') parts.push(choiceList(A.choices, {}, null, { done: said.g ?? null, correct: A.correct }));
+      parts.push(mark(), el(`<h1 class="verdict">${esc(geoVerdict(r, res))}</h1>`));
+      if (said.g != null && kind === 'parallel') parts.push(P('fine', 'Dashed line: your guess. Solid line: the answer.'));
+      if (said.g != null && kind === 'imgpin' && !A.region) parts.push(P('fine', 'Pin: your guess. Green target: the answer.'));
+      parts.push(notesList(r.reveal.notes), P('explain', esc(r.explain)));
+    } else if (e === 'exp') {
+      const X = EXP[r.id], fig = (v, t) => `<figure><div class="stage">${X.panel(v)}</div><figcaption><b>${esc(t)}</b> ${esc(X.caption(v) || '')}</figcaption></figure>`;
+      parts.push(el(`<div class="stage">${X.panel('setup')}</div>`), P('explain', esc(r.setup)), asked(r.q1.prompt), choiceList(r.q1.choices, {}, null, { two: false, done: said.a1 ?? null, correct: r.q1.correct }), P('explain', esc(r.r1)),
+        el(`<p class="vary">${esc(r.vary)}</p>`), asked(r.q2.prompt), choiceList(r.q2.choices, {}, null, { two: false, done: said.a2 ?? null, correct: r.q2.correct }), stamp(res.score, 100, res.detail + ' called' + (res.bonus ? `, ${res.tier.toLowerCase()} +${res.bonus}` : '')),
+        el(`<div class="pair${X.stack ? ' stack' : ''}">${fig('A', 'Before.')}${fig('B', 'After the change.')}</div>`), P('explain', esc(r.r2)), el(`<ol class="notes"><li><span>→</span><div>${esc(r.friend)}</div></li></ol>`));
+      after = () => { if (X.animate) $$('svg[data-race]', view).forEach(s => X.animate(s, calm())); if (X.wire) X.wire(view); };
+    } else parts.push(asked(r.prompt || r.title || ''), mark(), P('explain', esc(r.explain || '')));
+    if (r.assumptions) parts.push(P('fine', '<b>Assumes:</b> ' + esc(r.assumptions)));
+    parts.push(...deepBlock(r), sourcesBlock(r));
+  }
+  mount(parts); view.classList.add('review');
+  dock(i > 0 ? button('Previous', () => reviewUI(D, i - 1, fromGames), 'ghost nb') : null, isF ? button(backLabel, back) : button(i === n - 1 ? 'The final clue' : 'Next question', () => reviewUI(D, i + 1, fromGames)));
+  if (after) queueMicrotask(after);
 }
 
 /* ---------------------------------------------------------------- how to play: shown once, after the name and before the first game */
