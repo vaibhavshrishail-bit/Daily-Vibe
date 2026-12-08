@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="dv-build" content="2026-12-08.2dd9bbb">
+<meta name="dv-build" content="2026-12-08.784f71d">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Vibe</title>
 <meta name="description" content="A daily five-round game of maps, languages, science and mental math, with a wagered final clue and a leaderboard.">
@@ -443,6 +443,8 @@ body{background:var(--paper);background-image:radial-gradient(120% 60% at 50% -1
 .update{border-radius:var(--leaf-s)}
 .slide button,.g-ctl button,.z-ctl button{border:1px solid var(--edge);border-radius:10px 3px 10px 3px;background:var(--sheet);color:var(--ink)}
 .clock{border:1px solid var(--edge);border-radius:var(--leaf-s);background:var(--sheet)}.clock span{color:var(--mag)}
+.clock[data-t="read"]{border-style:dashed;border-color:var(--cy)}.clock[data-t="read"] b{color:var(--cy)}.clock[data-t="read"] span{color:var(--ink2);font-weight:600;white-space:nowrap}
+.clock.go{animation:clockgo .7s ease-out}@keyframes clockgo{from{box-shadow:0 0 0 0 var(--mag)}to{box-shadow:0 0 0 12px transparent}}
 /* sheets */
 .card,.given,.place,.nobody,.mode,.tiles div{border:1px solid var(--rule);border-radius:var(--leaf);background:linear-gradient(180deg,var(--glass),transparent 70%),var(--sheet);box-shadow:var(--lift)}
 .card h3{font:600 14.5px/1.2 var(--ui);letter-spacing:.06em;color:var(--gold)}
@@ -600,13 +602,13 @@ input[type=range]::-moz-range-thumb{background:var(--mag);border-color:var(--pap
   <main id="view"><p class="sub">Loading…</p></main>
   <footer class="dock" id="dock"></footer>
 </div>
-<script src="bank-geo.js?v=2026-12-08.2dd9bbb"></script>
-<script src="bank.js?v=2026-12-08.2dd9bbb"></script>
-<script src="bank-more.js?v=2026-12-08.2dd9bbb"></script>
-<script src="deep.js?v=2026-12-08.2dd9bbb"></script>
-<script src="cities.js?v=2026-12-08.2dd9bbb"></script>
-<script src="words.js?v=2026-12-08.2dd9bbb"></script>
-<script src="config.js?v=2026-12-08.2dd9bbb"></script>
-<script src="app.js?v=2026-12-08.2dd9bbb"></script>
+<script src="bank-geo.js?v=2026-12-08.784f71d"></script>
+<script src="bank.js?v=2026-12-08.784f71d"></script>
+<script src="bank-more.js?v=2026-12-08.784f71d"></script>
+<script src="deep.js?v=2026-12-08.784f71d"></script>
+<script src="cities.js?v=2026-12-08.784f71d"></script>
+<script src="words.js?v=2026-12-08.784f71d"></script>
+<script src="config.js?v=2026-12-08.784f71d"></script>
+<script src="app.js?v=2026-12-08.784f71d"></script>
 </body>
 </html>

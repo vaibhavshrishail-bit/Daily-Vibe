@@ -15,7 +15,8 @@ A mobile-first educational arcade. Open it on a phone:
   moving along the run, is a computed question of that slot's game. No written round and no final clue is ever
   dealt twice.
 - **Speed bonus** (from Daily № 3). A solid answer, 60 points or more, earns +50 within 3 seconds, +30 within 10
-  and +10 within 30, counted after a reading allowance of a quarter of a second per word on screen.
+  and +10 within 30, counted from the end of the reading time, a quarter of a second per word on screen. The reading time
+  counts down beside the answer button, and the visible clock starts at 0:00 only when it runs out.
 - **Endless run.** The eight games strictly in turn, an equal share each. Computed questions only, so it never overlaps the daily: city pins, farther north or south,
   distances, which is closer, country sizes, outlines, capitals, borders and 21 kinds of calculation. It starts
   on well-known cities with wide margins and two options, and tightens after 5 and 15 solid rounds in a row.

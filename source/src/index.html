@@ -442,6 +442,8 @@ body{background:var(--paper);background-image:radial-gradient(120% 60% at 50% -1
 .update{border-radius:var(--leaf-s)}
 .slide button,.g-ctl button,.z-ctl button{border:1px solid var(--edge);border-radius:10px 3px 10px 3px;background:var(--sheet);color:var(--ink)}
 .clock{border:1px solid var(--edge);border-radius:var(--leaf-s);background:var(--sheet)}.clock span{color:var(--mag)}
+.clock[data-t="read"]{border-style:dashed;border-color:var(--cy)}.clock[data-t="read"] b{color:var(--cy)}.clock[data-t="read"] span{color:var(--ink2);font-weight:600;white-space:nowrap}
+.clock.go{animation:clockgo .7s ease-out}@keyframes clockgo{from{box-shadow:0 0 0 0 var(--mag)}to{box-shadow:0 0 0 12px transparent}}
 /* sheets */
 .card,.given,.place,.nobody,.mode,.tiles div{border:1px solid var(--rule);border-radius:var(--leaf);background:linear-gradient(180deg,var(--glass),transparent 70%),var(--sheet);box-shadow:var(--lift)}
 .card h3{font:600 14.5px/1.2 var(--ui);letter-spacing:.06em;color:var(--gold)}
