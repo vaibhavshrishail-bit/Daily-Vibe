@@ -1,0 +1,21 @@
+{
+  "_note": "How hard each written round is expected to be, 1 (no trouble) to 10 (very hard). First estimates made on December 8, 2026 from the questions themselves; to be corrected from players' ratings (the difficulty view in the database). Used to order each new day from gentler to hardest.",
+  "nile-fan": 5, "indus-ribbon": 6, "everest": 6, "andes-flip": 6, "africa-equator": 4, "atlantic-ridge": 5, "michigan": 6, "aral": 6, "niger": 7, "tsangpo": 8,
+  "godavari": 7, "congo": 6, "okavango": 7, "thames": 7, "bosporus": 5, "lakes3": 7, "east-river": 5, "wakhan": 8, "antipode": 7, "nyc-delhi": 6,
+  "nyc-parallel": 6, "gibraltar": 4, "hormuz": 5, "ganges-delta": 6, "singapore": 5, "panama": 4, "tanganyika": 6, "diomede": 7, "point-nemo": 8, "danube": 7,
+  "hudson-tide": 8, "baikal": 5, "cook-strait": 4, "amazon-mouth": 5, "mississippi-delta": 5, "madagascar-rain": 6, "dover": 4, "hawaii-hotspot": 6, "wallace-line": 8, "balkhash": 7,
+  "kannada-case": 7, "hindustani": 6, "hangul-block": 5, "swahili-verb": 6, "turkish-stack": 7, "tokyo-metro": 6, "cyrillic-mongolian": 7, "greek-exodos": 5, "hanzi-trees": 4, "polynesian": 5,
+  "bengali-script": 3, "arabic-root": 6, "arabic-digits": 5, "chinese-numbers": 5, "esperanto-endings": 4, "swahili-plural": 4, "braille-row": 6, "morse-word": 4,
+  "thames-drop": 6, "pace": 5, "bike": 6, "free-throws": 6, "kicker": 7, "threes": 6, "spin": 7, "thunder": 5, "doubling": 6, "horizon": 8, "heartbeats": 6, "sunlight": 6,
+  "eratosthenes": 7, "sun-volume": 7, "bayes": 9, "caffeine": 7, "heart-liters": 6, "sawe": 6, "e-around": 6, "e-light-laps": 6, "e-seconds": 6, "e-fold": 8, "e-birthday": 8, "e-handshakes": 6,
+  "mirror": 8, "bottles": 6, "tank": 7, "blindspot": 6, "hoop": 7, "race": 8, "lens": 8, "boat": 9, "doppler": 8, "afterimage": 6,
+  "x-feather": 4, "x-foucault": 7, "x-magdeburg": 6, "x-michelson": 6, "x-oersted": 5, "x-faraday": 6, "x-young": 6, "x-rutherford": 5, "x-torricelli": 7, "x-cavendish": 5, "x-millikan": 7,
+  "h-gutenberg": 6, "h-cleopatra": 7, "h-oxford-aztec": 7, "h-east-west": 7, "h-flight-moon": 5, "h-first": 7, "h-hundred": 6, "h-wall": 5, "h-sutra": 8, "h-voyages": 7, "h-mongol": 5,
+  "h-musa": 5, "h-zheng": 6, "h-machu": 4, "h-angkor": 5, "h-fire": 6, "h-cable": 7,
+  "s-moons": 6, "s-echo": 6, "s-venus": 7, "s-seasons": 5, "s-ocean": 7, "s-quake": 7, "s-jupiter": 6, "s-mars-year": 6, "s-deep": 6, "s-tides": 6, "s-ridge": 6, "s-air": 4,
+  "s-iss": 6, "s-ages": 6, "s-month": 5, "s-oceans": 4, "s-venus-hot": 5, "s-saturn": 5,
+  "l-abo": 7, "l-codons": 6, "l-mendel": 6, "l-cell": 7, "l-breath": 6, "l-bones": 5, "l-chromo": 4, "l-pairs": 5, "l-oxygen": 7, "l-mito": 5, "l-redcell": 6, "l-neurons": 6,
+  "l-rods": 8, "l-smallpox": 6, "l-penicillin": 6, "l-insulin": 4, "l-cones": 6, "l-octopus": 4,
+  "a-dynamics": 5, "a-sonnet": 6, "a-additive": 5, "a-iambic": 5, "a-octave": 6, "a-numerals": 6, "a-waltz": 4, "a-sax": 6, "a-piano": 6, "a-haiku": 5, "a-ninth": 6, "a-tempo": 5,
+  "a-frames": 6, "a-wave": 5, "a-buttress": 6, "a-nights": 5, "a-golden": 5
+}

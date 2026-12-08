@@ -1,5 +1,6 @@
 // Shared pieces: storage, the daily schedule, scoring, answer matching.
 import SHELF from './shelf.json';
+import DIFF from './difficulty.json';
 import LEDGER from './served.json';
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -22,7 +23,7 @@ export const store = {
   save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* ignore */ } },
 };
 
-export const SIDE = ['lang', 'est', 'exp', 'hist', 'sky', 'life', 'arts']; // every category except geography
+export const SIDE = ['lang', 'est', 'exp', 'hist', 'sky', 'life', 'arts', 'logic']; // every category except geography
 /* ---------------------------------------------------------------- bank access */
 // Rounds on the shelf stay in the bank files but are not dealt: the ones tied closely to one player's home ground.
 // Delete an id from shelf.json to bring its round back.
@@ -31,6 +32,19 @@ const GEO = on(window.OXBOW_GEO), B0 = window.OXBOW_BANK || {}, B = { finals: on
 SIDE.forEach(m => { B[m] = on(B0[m]); B[m].forEach(r => { r.mode = m; }); });
 export const BANK = { geo: GEO, ...B };
 export const ROUND = Object.fromEntries([GEO, ...SIDE.map(m => B[m])].flat().map(r => [r.id, r]));
+// Where the right answer sits. The written choice rounds were mostly authored with the answer second or third and almost never last,
+// so position alone was a clue. Each round's options are put in a fixed order worked out from its id instead. Rounds already dealt in
+// a daily keep the order players saw, and options that are numbers stay in their order.
+{ const dealt = new Set(LEDGER.flatMap(d => d.rounds)), text = c => typeof c === 'string' ? c : (c.t || '') + (c.n || '');
+  for (const r of SIDE.flatMap(m => B[m])) {
+    if (!Array.isArray(r.choices) || r.choices.length < 3 || r.keep || dealt.has(r.id) || r.choices.every(c => /\d/.test(text(c))) || (r.ev || []).some(e => /^[A-D]$/.test(e.n))) continue; // lettered evidence cards go with options in the same order
+    let h = 2166136261; for (const ch of r.id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); const rnd = rng(h >>> 0), idx = r.choices.map((_, i) => i);
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    r.choices = idx.map(i => r.choices[i]); r.correct = idx.indexOf(r.correct);
+  } }
+// expected difficulty, 1 to 10: the estimate on file for a written round, a middling figure for a computed one
+const FILLD = { geo: 5, logic: 6 };
+export const diffOf = (id, game) => DIFF[id] ?? FILLD[game] ?? 6;
 // the longer story for each reveal: beside the round in the bank, or in deep.js for the older rounds
 { const DEEP = window.OXBOW_DEEP || {}; [...Object.values(ROUND), ...B.finals, ...B.themes.map(t => t.final)].forEach(r => { if (!r.deep && DEEP[r.id]) r.deep = DEEP[r.id]; }); }
 export const MODES = {
@@ -42,6 +56,7 @@ export const MODES = {
   sky: { name: 'Sky and Stone', short: 'Space & Earth', blurb: 'Planets, the Moon, seasons, oceans and earthquakes, by the numbers.' },
   life: { name: 'Body of Evidence', short: 'Life', blurb: 'Life science and the human body: blood, genes, cells and breath.' },
   arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry and color. Read the notation and count the beats.' },
+  logic: { name: 'Process of Elimination', short: 'Logic', blurb: 'A few clues and one answer that can be proved. No outside facts needed.' },
 };
 
 /* ---------------------------------------------------------------- dates and the daily plan */
@@ -75,7 +90,7 @@ const deckOf = r => r.mode === 'geo' ? (r.opener ? 'opener' : 'geo') : r.mode;
 // From Daily № 4 a run takes five different games. The eight games sit on a ring that is read five at a time, so any eight runs in a
 // row give every game exactly five rounds: no game, geography included, gets more than its share. One slot a day, moving along the
 // run, holds a computed question of that slot's game; the other four are written rounds, and a game with none left is computed too.
-export const GAMES = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts'];
+export const GAMES = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts', 'logic']; // logic joined on December 8, 2026; days already in the ledger keep the games they had
 export const ringGames = k => [0, 1, 2, 3, 4].map(j => GAMES[(5 * k + j) % GAMES.length]);
 export function makeSchedule(seed, ledger = SERVED) {
   const themed = new Set(B.themes.flatMap(t => t.rounds)), served = ledger.flatMap(d => d.rounds).filter(id => ROUND[id]);
@@ -84,13 +99,16 @@ export function makeSchedule(seed, ledger = SERVED) {
   ['opener', 'geo', ...SIDE].forEach((k, i) => { POOL[k] = deck(Object.values(ROUND).filter(r => deckOf(r) === k), seed + i * 7919, served); });
   const FINALS = deck(B.finals.filter(f => !RESERVE.includes(f.id)), seed + 99991, ledger.map(d => d.final)).map(id => B.finals.find(f => f.id === id));
   const ptr = Object.fromEntries(Object.keys(POOL).map(k => [k, 0])), plans = [], used = new Set(), usedFinal = new Set(); let turn = 0, themeNo = 0; // turn counts the variety days so far
-  const take = (keys, n, slot) => { for (const k of keys) while (ptr[k] < POOL[k].length) { const id = POOL[k][ptr[k]++]; if (!used.has(id)) { used.add(id); return id; } } return `fill:${n}:${slot}`; };
+  const take = keys => { for (const k of keys) while (ptr[k] < POOL[k].length) { const id = POOL[k][ptr[k]++]; if (!used.has(id)) { used.add(id); return id; } } return null; };
   const build = n => {
     const i = n - 1, d = ledger[i], themeDay = mod(i, THEME_EVERY) === THEME_EVERY - 1;
     if (d) { d.rounds.forEach(id => used.add(id)); usedFinal.add(d.final); if (d.themed) themeNo++; else if (d.modes) turn++; return { rounds: d.rounds.slice(), final: findFinal(d.final) || { id: d.final, fill: true }, themed: !!d.themed, ...(d.modes ? { modes: d.modes.slice() } : {}) }; }
     if (themeDay && themeNo < B.themes.length) { const t = B.themes[themeNo++]; t.rounds.forEach(id => used.add(id)); usedFinal.add(t.final.id); return { rounds: t.rounds.slice(), final: t.final, themed: true }; }
-    const modes = ringGames(turn), computed = turn % 5; turn++;
-    const rounds = modes.map((m, j) => j === computed ? `fill:${n}:${j}` : take(m === 'geo' ? ['opener', 'geo'] : [m], n, j));
+    // Five games from the ring. One slot holds a computed question: the logic game's when it is in the day (all its questions are
+    // computed), otherwise a slot that moves along the run. Then the five are put in order, gentlest first.
+    const ring = ringGames(turn), li = ring.indexOf('logic'), computed = li >= 0 ? li : turn % 5; turn++;
+    const slots = ring.map((m, j) => ({ m, j, id: j === computed ? null : take(m === 'geo' ? ['opener', 'geo'] : [m]) })).map(s => ({ ...s, d: s.id ? diffOf(s.id, s.m) : diffOf('', s.m) })).sort((a, b) => a.d - b.d || a.j - b.j);
+    const modes = slots.map(s => s.m), rounds = slots.map((s, j) => s.id || `fill:${n}:${j}`);
     let final = FINALS.find(f => !usedFinal.has(f.id) && !(f.avoid || []).some(a => rounds.includes(a)));
     if (!final) final = RESERVE.map(id => B.finals.find(f => f.id === id)).find(f => f && !usedFinal.has(f.id) && !(f.avoid || []).some(a => rounds.includes(a)));
     if (!final) final = { id: `fillfinal:${n}`, fill: true };

@@ -2,7 +2,7 @@
 const http = require('http');
 const { open } = require('./lib');
 const PORT = 8791, KEY = 'test-key', DAY = '2026-12-05';
-const db = { rows: [], posts: [], fail: false, gets: 0, shares: [], noShare: false, rates: [], failRate: false };
+const db = { rows: [], posts: [], fail: false, gets: 0, shares: [], noShare: false, rates: [], failRate: false, backups: {}, saved: null };
 const reset = () => { db.rows = [{ day: DAY, mode: 'daily', name: 'Mira', score: 780, t: 1, device: 'a', detail: '221201' }, { day: DAY, mode: 'daily', name: 'Jonas', score: 455, t: 2, device: 'b' }, { day: DAY, mode: 'endless', name: 'Mira', score: 9, t: 3, device: 'a' }, { day: '2026-12-04', mode: 'daily', name: 'Old Timer', score: 300, t: 0, device: 'c' }]; db.posts = []; db.fail = false; db.gets = 0; db.old = false; db.groups = {}; };
 const server = http.createServer((req, res) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, authorization, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
@@ -15,6 +15,9 @@ const server = http.createServer((req, res) => {
     const out = db.rows.filter(r => r.day === day && r.mode === mode).sort((a, b) => b.score - a.score || a.t - b.t).map(r => ({ name: r.name, score: r.score, ...((u.searchParams.get('select') || '').includes('detail') ? { detail: r.detail || null } : {}), updated_at: new Date(r.t).toISOString() }));
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); return res.end(JSON.stringify(out));
   }
+  if (req.method === 'POST' && (u.pathname === '/rest/v1/rpc/save_backup' || u.pathname === '/rest/v1/rpc/load_backup')) { let body = ''; req.on('data', c => { body += c; }); req.on('end', () => { const p = JSON.parse(body); res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
+    if (u.pathname.endsWith('save_backup')) { db.backups.AB12CD34EF = p.p_payload; db.saved = p; return res.end('"AB12CD34EF"'); }
+    const code = String(p.p_code || '').toUpperCase().replace(/[^0-9A-F]/g, ''); res.end(JSON.stringify(db.backups[code] || null)); }); return; }
   if (req.method === 'POST' && u.pathname === '/rest/v1/rpc/rate_round') { let body = ''; req.on('data', c => { body += c; }); req.on('end', () => { if (db.failRate) { res.writeHead(500, { ...cors, 'Content-Type': 'application/json' }); return res.end('{"message":"down"}'); } db.rates.push(JSON.parse(body)); res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end('{"n":3,"avg":6.3}'); }); return; }
   if (req.method === 'POST' && (u.pathname === '/rest/v1/rpc/new_share' || u.pathname === '/rest/v1/rpc/new_share2')) { let body = ''; req.on('data', c => { body += c; }); req.on('end', () => { db.shares.push(JSON.parse(body)); if (db.noShare) { res.writeHead(400, { ...cors, 'Content-Type': 'application/json' }); return res.end('{"message":"does not add up"}'); } res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end('42'); }); return; }
   if (req.method === 'POST' && u.pathname === '/rest/v1/rpc/submit_run' && db.old) { res.writeHead(404, cors); return res.end('{}'); } // an older database without the newer function
@@ -222,6 +225,29 @@ let fails = 0;
     T2.ok(/No scores for this day yet/.test(await T2.text()), 'an empty day says so');
     await T2.page.locator('.step button').first().click(); await T2.page.waitForTimeout(500);
     T2.ok(/Daily № 1/.test(await T2.text()) && /Mira/.test(await T2.text()), 'the previous day’s board loads');
+    fails += await T2.done(); }
+
+  // ---- moving to another phone with a transfer code
+  { const s = { ...base(), name: 'Vaibhav S', how: 1, view: 'home', daily: { [DAY]: finished({ done: true }) }, life: { runs: 1, top: 640, fin: 1, light: 0, qs: 5, sm: 1, sn: 1, sl: DAY, sweep: 0, allin: 0, games: { geo: 2 } }, badges: { 'runs:1': 'before' } };
+    const T = await open({ anon: true, state: s, config }); const { page } = T; const dev = (await T.state()).dev;
+    await page.locator('.toggles .btn', { hasText: 'Move to another phone' }).click(); await page.waitForTimeout(300);
+    T.ok(/Move to another phone/.test(await T.text()) && await page.locator('.move').count() === 2, 'Settings opens the transfer screen, with a way out and a way in');
+    await page.locator('.move .btn', { hasText: 'Get a transfer code' }).click(); await page.waitForTimeout(500);
+    T.ok((await page.locator('.move .code').innerText()).trim() === 'AB12C D34EF' && db.saved && db.saved.p_device === dev && db.saved.p_payload.name === 'Vaibhav S' && db.saved.p_payload.dev === dev && db.saved.p_payload.badges['runs:1'] === 'before' && Object.keys(db.saved.p_payload.daily).length === 1, 'a code is shown, and the copy that went up holds the name, the device id, the runs and the milestones');
+    await T.shot('m-give'); fails += await T.done();
+    // the other phone: nothing saved yet
+    const T2 = await open({ anon: true, state: { ...base(), view: 'daily' }, config }); const p2 = T2.page; const other = (await T2.state()).dev;
+    T2.ok(/Welcome to Daily Vibe/.test(await T2.text()) && other !== dev, 'a new phone starts at the name screen, with a device id of its own');
+    await p2.locator('.linkb', { hasText: 'Bring your progress here' }).click(); await p2.waitForTimeout(300);
+    await p2.locator('#move-code').fill('0000000000'); await p2.locator('.move .btn', { hasText: 'Find my progress' }).click(); await p2.waitForTimeout(500);
+    T2.ok(/No progress was found under that code/.test(await T2.text()), 'a wrong code says so');
+    await p2.locator('#move-code').fill('ab12c-d34ef'); await p2.locator('.move .btn', { hasText: 'Find my progress' }).click(); await p2.waitForTimeout(500);
+    T2.ok(/Found: Vaibhav S, with 1 finished daily run/.test((await T2.text()).replace(/\s+/g, ' ')) && /nothing is lost/.test(await T2.text()), 'the right code, typed in lower case with a dash, finds the player');
+    await T2.shot('m-take');
+    await p2.locator('.move .btn', { hasText: 'Bring it to this phone' }).click(); await p2.waitForTimeout(1200);
+    const st2 = await T2.state();
+    T2.ok(st2.name === 'Vaibhav S' && st2.dev === dev && st2.daily[DAY] && st2.daily[DAY].total === 640 && st2.badges['runs:1'] === 'before' && st2.life.runs === 1, 'after one tap the new phone has the name, the same place on the leaderboard, the run and the milestones');
+    T2.ok(/Games/.test(await T2.text()) && /Your record/.test(await T2.text()) && !/Welcome to Daily Vibe/.test(await T2.text()), 'and opens on the Games tab, with no name to type');
     fails += await T2.done(); }
 
   server.close();

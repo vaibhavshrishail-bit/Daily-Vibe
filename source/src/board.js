@@ -37,6 +37,9 @@ export const createGroup = (name, device) => rpc('create_group', { p_name: name,
 export const newShare = body => rpc('new_share2', body).catch(x => { if (x.status !== 404) throw x; const { p_bonuses, ...old } = body; return rpc('new_share', old); }); // a database without the newer function
 // how hard a daily question felt, 1 to 10; answers with what everyone has said so far
 export const rateRound = body => rpc('rate_round', body);
+// moving saved progress to another phone: a copy goes up and a ten-character code comes back; the code brings the copy down for 14 days
+export const saveBackup = (device, payload) => rpc('save_backup', { p_device: device, p_payload: payload });
+export const loadBackup = code => rpc('load_backup', { p_code: code });
 export const joinGroup = (code, device) => rpc('join_group', { p_code: code, p_device: device });
 export const fetchGroup = (code, day, mode) => rpc('group_board', { p_code: code, p_day: day, p_mode: mode });
 // the database's name rule, repeated here so a refusal shows before anything is sent (supabase.sql: clean_name)

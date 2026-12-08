@@ -31,6 +31,20 @@ A mobile-first educational arcade. Open it on a phone:
   prepared as soon as the result is on screen so that the share sheet can open in the same tap; until it is ready,
   or without a database, the link is the plain score card (`s/<score>/`). A picture and a text version sit folded
   away under "Other ways to share".
+- **Nine games.** Process of Elimination joined on December 8, 2026: logic puzzles with one provable answer (who did it, the order of
+  four runners, four boxes on the scales, whose pet, a number from its clues, days of the week). Each puzzle is built from the number
+  in its id and kept only if trying every possibility leaves exactly one answer; `source/test/unit3.js` solves all 1,623 again with
+  separate code. Every logic question is computed, so in the daily the logic slot is that day's computed slot.
+- **Difficulty.** `source/src/difficulty.json` holds an estimate, 3 to 9, for every written round. They are first estimates, to be
+  corrected from players' ratings. Each new day is dealt gentlest round first. Days already in the ledger are untouched.
+- **Where the answer sits.** The written choice rounds were authored with the answer mostly second or third and almost never last.
+  Options are now put in a fixed order worked out from each round's id (rounds already dealt keep their order; numbers and lettered
+  evidence keep theirs), which spreads the right answer evenly over the four places.
+- **Hints.** Every round with hints has two: the first helps and leaves the question hard, the second helps a great deal without
+  stating the answer. The button to take one sits under the question and in the button bar beside the answer button.
+- **Final clue.** The wager screen shows the two scores the day can end on, updating as the wager moves.
+- **Moving to another phone.** Games, Settings, "Move to another phone" gives a ten-character code good for 14 days
+  (`save_backup`); typing it on another phone brings the saved progress and the leaderboard identity across (`load_backup`).
 - **Review.** Each row of a finished run opens that question again: what was asked, the answer, what the player
   said (kept with the result from December 8, 2026), the explanation and the source. Finished past days offer the
   same from the Games tab.
@@ -54,7 +68,7 @@ A mobile-first educational arcade. Open it on a phone:
 ## The written bank
 
 173 rounds (40 geography, 18 language, 24 estimation, 21 experiments, 17 history, 18 space and Earth, 18 life,
-17 arts), 28 final clues and 3 themed days. Every round was checked against the source linked on its reveal,
+17 arts), 45 final clues and 3 themed days. Every round was checked against the source linked on its reveal,
 which was read on the day the round was written, and each carries a second, longer explanation. Rounds that could
 not be verified were left out. `source/src/shelf.json` lists rounds kept in the files but not dealt.
 

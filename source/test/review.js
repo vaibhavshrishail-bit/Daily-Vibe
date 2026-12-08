@@ -2,6 +2,8 @@
 const { open } = require('./lib');
 const path = require('path');
 global.window = global; require(path.join(__dirname, '../dist/bank-geo.js')); require(path.join(__dirname, '../src/bank.js')); require(path.join(__dirname, '../src/bank-more.js'));
+// the game puts each round's options in an id-seeded order when it loads the bank: load the same code so that the indexes here match
+global.localStorage = { getItem: () => null, setItem() {} }; global.matchMedia = () => ({ matches: false }); require('esbuild').buildSync({ entryPoints: [path.join(__dirname, '../src/core.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(__dirname, '.core.cjs'), logLevel: 'error' }); require('./.core.cjs');
 const SHELF = require('../src/shelf.json'), on = a => a.filter(r => !SHELF.includes(r.id));
 const B0 = window.OXBOW_BANK, quick = process.argv.includes('--quick');
 const ALL = [...on(window.OXBOW_GEO).map(r => [r, 'geo']), ...['lang', 'est', 'exp', 'hist', 'sky', 'life', 'arts'].flatMap(m => on(B0[m]).map(r => [r, m]))];

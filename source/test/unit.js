@@ -27,7 +27,7 @@ const idsAll = Object.keys(C.ROUND); ok(idsAll.length === [B.geo, ...C.SIDE.map(
 console.log('decks:', Object.entries(C._POOL).map(([k, v]) => k + ' ' + v.length).join(', '));
 const SERVED3 = [['nile-fan', 'tokyo-metro', 'free-throws', 'hoop', 'wakhan', 'f-kailash'], ['africa-equator', 'doubling', 'tank', 'hangul-block', 'nyc-delhi', 'f-eastriver'], ['dover', 'mirror', 'polynesian', 'sun-volume', 'thames', 'f-greenland']];
 SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...p.rounds, p.final.id]) === JSON.stringify(d), 'day ' + (i + 1) + ' stays as it was served'); });
-{ const usedR = new Set(), usedF = new Set(), share = {}; let themed = 0, lastWritten = 0, firstGap = 0, firstFillFinal = 0, variety = 0;
+{ const usedR = new Set(), usedF = new Set(), share = {}, since = {}, LEDGER_DAYS = require('../src/served.json').length; let themed = 0, lastWritten = 0, firstGap = 0, firstFillFinal = 0, variety = 0, sinceDays = 0;
   for (let n = 1; n <= 400; n++) {
     const p = C.dailyPlan(n); ok(p.rounds.length === 5 && new Set(p.rounds).size === 5, 'five distinct rounds day ' + n);
     for (const id of p.rounds) { if (C.ROUND[id]) { ok(!usedR.has(id), `written round dealt twice: ${id} day ${n}`); usedR.add(id); lastWritten = n; } else ok(new RegExp(`^fill:${n}:[0-4]$`).test(id), 'a slot without a written round holds that day’s computed round ' + id); }
@@ -35,12 +35,19 @@ SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...
     if (p.final.fill) { ok(p.final.id === 'fillfinal:' + n, 'computed final ' + n); firstFillFinal = firstFillFinal || n; } else { ok(p.final.clue && p.final.accept.length, 'plan final day ' + n); ok(!(p.final.avoid || []).some(a => p.rounds.includes(a)), 'final spoiled day ' + n + ' ' + p.final.id); }
     if (p.themed) { themed++; ok(p.rounds.every(id => C.ROUND[id]), 'a themed day is all written ' + n); continue; }
     if (n <= 3) continue;
-    // a variety day: five different games, the same share for all eight over any eight such days, and every round belongs to its slot's game
-    ok(p.modes && p.modes.length === 5 && new Set(p.modes).size === 5 && JSON.stringify(p.modes) === JSON.stringify(C.ringGames(variety)), 'five different games on day ' + n + ': ' + (p.modes || []).join(' '));
+    // a variety day: five different games taken from the ring, and every round belongs to its slot's game
+    ok(p.modes && p.modes.length === 5 && new Set(p.modes).size === 5 && (n <= LEDGER_DAYS || JSON.stringify([...p.modes].sort()) === JSON.stringify([...C.ringGames(variety)].sort())), 'five different games on day ' + n + ': ' + (p.modes || []).join(' '));
     p.rounds.forEach((id, j) => { if (C.ROUND[id]) ok(C.ROUND[id].mode === p.modes[j], `day ${n} slot ${j}: ${id} is a ${p.modes[j]} round`); else { const f = Q0.fillRound(id); ok(f && f.mode === p.modes[j], `day ${n} slot ${j}: the computed round is a ${p.modes[j]} question (${f && f.mode})`); } });
-    ok(!C.ROUND[p.rounds[variety % 5]], 'one slot a day is computed, moving along the run: day ' + n);
+    const frozen = n <= LEDGER_DAYS, fills = p.rounds.filter(id => !C.ROUND[id]).length;
+    if (frozen) ok(!C.ROUND[p.rounds[variety % 5]], 'a day in the ledger keeps its computed slot: day ' + n);
+    else {
+      // days dealt since the logic game joined: gentlest round first, and the logic slot is the computed one
+      const d = p.rounds.map((id, j) => C.diffOf(id, p.modes[j])); ok(d.every((v, j) => j === 0 || d[j - 1] <= v), `day ${n} runs from gentler to harder: ${d.join(' ')}`);
+      ok(fills >= 1, 'at least one slot a day is computed: day ' + n); if (p.modes.includes('logic')) ok(!C.ROUND[p.rounds[p.modes.indexOf('logic')]], 'the logic slot is computed: day ' + n);
+      p.modes.forEach(m => { since[m] = (since[m] || 0) + 1; }); sinceDays++;
+      if (sinceDays % 9 === 0) ok(C.GAMES.length === 9 && C.GAMES.every(m => since[m] === sinceDays / 9 * 5), `after ${sinceDays} days of the nine-game ring every game has had the same number of rounds: ${JSON.stringify(since)}`);
+    }
     p.modes.forEach(m => { share[m] = (share[m] || 0) + 1; }); variety++;
-    if (variety % 8 === 0) ok(C.GAMES.every(m => share[m] === variety / 8 * 5), `after ${variety} variety days every game has had the same number of rounds: ${JSON.stringify(share)}`);
     const written = p.rounds.filter(id => C.ROUND[id]); if (written.length < 4 && !firstGap) firstGap = n;
   }
   console.log('share of daily rounds by game over', variety, 'variety days:', JSON.stringify(share));
@@ -58,6 +65,7 @@ for (const r of Object.values(C.ROUND)) { const t = C.readSecs(r); ok(t >= 2 && 
 ok(C.readSecs({ prompt: 'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen' }) === 4 && C.readSecs({ prompt: 'Short' }) === 2, 'reading time is a quarter of a second a word');
 // every written round and most finals carry a longer story; new-category rounds are complete
 for (const r of Object.values(C.ROUND)) { ok(typeof r.deep === 'string' && r.deep.split(' ').length >= 25, 'longer story ' + r.id); ok(r.deep !== r.explain, 'longer story adds to the explanation ' + r.id); ok(!/undefined|NaN/.test(r.deep), 'clean text ' + r.id); }
+{ const DIFF = require('../src/difficulty.json'), ids = Object.keys(C.ROUND); ok(ids.every(id => Number.isInteger(DIFF[id]) && DIFF[id] >= 3 && DIFF[id] <= 9), 'every written round has a difficulty estimate from 3 to 9; missing: ' + ids.filter(id => !Number.isInteger(DIFF[id])).slice(0, 6)); }
 ok(B.finals.filter(f => !f.deep).length <= 2, 'finals without a longer story: ' + B.finals.filter(f => !f.deep).map(f => f.id));
 for (const m of ['hist', 'sky', 'life', 'arts']) { ok(B[m].length >= 6, m + ' has at least six rounds'); for (const r of B[m]) {
   ok(r.mode === m && ['est', 'lang'].includes(r.engine) && r.title && r.prompt && r.sources.length >= 1 && r.sources.every(x => /^https:\/\/en\.wikipedia\.org\/wiki\//.test(x.u)), 'fields ' + r.id);

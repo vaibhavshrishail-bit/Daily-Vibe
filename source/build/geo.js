@@ -725,7 +725,7 @@ module.exports = async function buildGeo() {
     const fr = await sat('madagascar', [38, -27, 56, -11]);
     R.push({ id: 'madagascar-rain', kind: 'choice', region: 'World', opener: true, title: 'Which side gets the rain?',
       prompt: 'Steady winds reach this island from one side and drop their rain there. Read the colors: which coast is the wet one?',
-      hints: ['Green means forest and rain. Brown means dry country.', 'The trade winds here blow from the south-east.'],
+      hints: ['Green means forest and rain. Brown means dry country.', 'Air pushed up over high ground cools and drops its rain on the side it arrives from. The far side stays dry.'],
       views: [imgView(fr, 'madagascar')],
       answer: { choices: ['The east coast', 'The west coast', 'Neither: it is even'], correct: 0 },
       reveal: { svg: svg(fr, [L.img('img/madagascar.jpg'), L.ring([49.0, -18.2], 1, 14), L.ring([44.3, -23.2], 2, 14, { bx: -13, by: -11 })]),

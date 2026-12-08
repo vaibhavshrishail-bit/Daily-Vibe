@@ -5,11 +5,11 @@ const state = { v: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: []
   let fails = 0; const T = await open({ state, wait: 600 }), { page } = T;
   const tiles = await page.locator('.mode').evaluateAll(ns => ns.map(n => [n.querySelector('b').textContent, n.querySelector('em').textContent]));
   console.log(tiles.map(t => t.join(': ')).join(' | '));
-  T.ok(tiles.length === 8 && tiles.every(t => /questions|Fresh numbers/.test(t[1])) && tiles.filter(t => /^[\d,.]+ (million )?questions$/.test(t[1])).length === 7, 'every game tile says how many questions it has');
+  T.ok(tiles.length === 9 && tiles.every(t => /questions|Fresh numbers/.test(t[1])) && tiles.filter(t => /^[\d,.]+ (million )?questions$/.test(t[1])).length === 8, 'every game tile says how many questions it has');
   await T.shot('g-tiles');
   const setRange = v => page.$eval('input[type=range]', (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
   const kinds = {};
-  for (const [mode, name] of [['lang', 'Language'], ['exp', 'Experiment'], ['hist', 'History'], ['sky', 'Space & Earth'], ['life', 'Life'], ['arts', 'Arts'], ['est', 'Close Enough'], ['geo', 'Geography']]) {
+  for (const [mode, name] of [['lang', 'Language'], ['exp', 'Experiment'], ['hist', 'History'], ['sky', 'Space & Earth'], ['life', 'Life'], ['arts', 'Arts'], ['logic', 'Logic'], ['est', 'Close Enough'], ['geo', 'Geography']]) {
     await page.evaluate(m => { const s = JSON.parse(localStorage.getItem('dailyvibe.v1')); s.view = 'free:' + m; s.free = null; localStorage.setItem('dailyvibe.v1', JSON.stringify(s)); }, mode); await T.reload();
     const seen = new Set(); kinds[mode] = new Set();
     for (let n = 1; n <= (mode === 'geo' || mode === 'est' ? 8 : 14); n++) {
@@ -23,7 +23,7 @@ const state = { v: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: []
       else if (kind === 'slider') { const mid = await page.$eval('input[type=range]', e => (+e.min + +e.max) / 2); await setRange(mid); }
       if (n === 1 || (n === 2 && mode !== 'geo')) await T.shot(`g-${mode}-${n}a`);
       await T.dock(kind === 'globe' ? await page.locator('#dock .btn').count() - 1 : 0); if (/Second look/.test(await T.text())) await T.dock(0); await page.waitForTimeout(250);
-      T.ok(await page.locator('.stamp').count() === 1 && (id.startsWith('q:math') || await page.locator('.src a').count() >= 1) && await page.locator('.report').count() === 1, `${mode} ${n} (${id}): reveal with a score, a source and the report link`);
+      T.ok(await page.locator('.stamp').count() === 1 && (id.startsWith('q:math') || mode === 'logic' || await page.locator('.src a').count() >= 1) && await page.locator('.report').count() === 1, `${mode} ${n} (${id}): reveal with a score, a source and the report link`);
       if (n === 1 || (n === 2 && mode !== 'geo')) await T.shot(`g-${mode}-${n}b`);
       await T.dock(); await page.waitForTimeout(250);
     }

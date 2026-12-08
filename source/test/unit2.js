@@ -10,7 +10,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; if (fails <= 50) consol
 const right = r => r.choices[r.correct].t, numOf = t => +String(t).replace(/,/g, '').replace('−', '-').match(/-?[\d.]+/)[0], near = (a, b, e = 1e-6) => Math.abs(a - b) <= e * Math.max(1, Math.abs(b));
 const all = {}, counts = {};
 // ---- every listed question builds, reads sensibly and names a source
-for (const fam of Object.keys(M.FAMILY)) {
+for (const fam of Object.keys(M.FAMILY).filter(f => M.FAMILY[f] !== 'logic')) { // the logic puzzles have their own solver, in unit3.js
   const list = M.moreList(fam); if (!list) continue; all[fam] = list; counts[fam] = list.length;
   ok(list.length > 0 && new Set(list).size === list.length, fam + ': ids are distinct');
   for (const id of list) {

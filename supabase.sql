@@ -343,3 +343,12 @@ revoke all on public.difficulty from anon, authenticated;
 -- shares.bonuses int[] and new_share2(..., p_bonuses int[]): see the migration "share_round_bonuses". new_share() is unchanged for older
 -- copies of the game except that it clears bonuses when a code is reused.
 alter table public.shares add column if not exists bonuses int[];
+
+-- ---------------------------------------------------------------- transfer codes (December 8, 2026)
+create table if not exists public.backups (
+  code text primary key check (code ~ '^[0-9A-F]{10}$'), device uuid not null, payload jsonb not null, created timestamptz not null default now());
+create index if not exists backups_device_created on public.backups (device, created);
+alter table public.backups enable row level security; -- no policies: only save_backup() and load_backup() reach it
+revoke all on public.backups from anon, authenticated;
+-- save_backup(p_device uuid, p_payload jsonb) returns the code; load_backup(p_code text) returns the payload for 14 days.
+-- Their full text is in the migration "transfer_codes". new_share2() is in "share_round_bonuses".

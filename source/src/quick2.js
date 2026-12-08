@@ -3,6 +3,7 @@
 // short table whose every row was read on the cited page, or from a stated rule applied to the numbers shown on screen.
 // test/unit.js recomputes every family independently.
 import { fmt, rng } from './core.js';
+import { LOGIC, logicRound, logicIds } from './logic.js';
 
 const hash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const seeded = id => rng((hash(id) % 2147483000) + 1);
@@ -413,10 +414,11 @@ function expRound(id, tpl, n) {
 /* ================================================================ the register: ids, lists and counts */
 export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', sun: 'sky', sun4: 'sky', dayl: 'sky', solar: 'sky', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'sky', mohs4: 'sky', quake: 'sky',
   codon: 'life', aa: 'life', dna: 'life', charg: 'life', abo: 'life', don: 'life', rec: 'life', punn: 'life', vent: 'life', card: 'life', mag: 'life', grow: 'life', hw: 'life',
-  key: 'arts', deg: 'arts', degm: 'arts', iv: 'arts', semi: 'arts', triad: 'arts', beat: 'arts', bar: 'arts', metre: 'arts', foot: 'arts', hex: 'arts', mixl: 'arts', paper: 'arts', exp: 'exp' };
+  key: 'arts', deg: 'arts', degm: 'arts', iv: 'arts', semi: 'arts', triad: 'arts', beat: 'arts', bar: 'arts', metre: 'arts', foot: 'arts', hex: 'arts', mixl: 'arts', paper: 'arts', exp: 'exp', ...Object.fromEntries(LOGIC.map(k => [k, 'logic'])) };
 const range = n => Array.from({ length: n }, (_, i) => i), pairs = n => range(n).flatMap(i => range(n).filter(j => j > i).map(j => [i, j])), quads = n => { const out = []; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) out.push([a, b, c, d]); return out; };
 // every id of a family, in a fixed order. The two families too large to list (era4, sun4) are drawn at random instead.
 const LISTS = {
+  ...Object.fromEntries(LOGIC.map(k => [k, () => logicIds(k)])),
   exo: () => EXL.flatMap(l => EXIDX[l].map(i => `q:exo:${l}:${i}`)), exol: () => EXO.flatMap((r, i) => Object.keys(r[1]).filter(EXOL).map(l => `q:exol:${i}:${l}`)),
   day: () => Object.keys(WORDS.days).flatMap(l => range(7).map(k => `q:day:${l}:${k}`)), mon: () => Object.keys(WORDS.months).flatMap(l => range(12).map(k => `q:mon:${l}:${k}`)), script: () => WORDS.own.map((o, i) => `q:script:${i}`),
   first: () => pairs(EV.length).filter(([i, j]) => firstOK(i, j)).map(p => `q:first:${p.join(':')}`), gap: () => pairs(EV.length).filter(([i, j]) => gapOK(i, j)).map(p => `q:gap:${p.join(':')}`), year: () => EV.map((e, i) => `q:year:${i}`),
@@ -438,6 +440,7 @@ export const moreList = fam => LISTS[fam] ? (CACHE[fam] ||= LISTS[fam]().filter(
 export function moreRound(id) {
   const [q, kind, ...v] = String(id).split(':'), [a, b, c, d] = v, N = v.map(Number), n = CITIES.length, E = EV.length;
   if (q !== 'q' || !FAMILY[kind]) return null;
+  if (LOGIC.includes(kind)) return logicRound(id);
   switch (kind) {
     case 'exo': return v.length === 2 && EXIDX[a] && int(b) ? exoRound(id, a, +b) : null;
     case 'exol': return v.length === 2 && int(a) && EXO[+a] ? exolRound(id, +a, b) : null;

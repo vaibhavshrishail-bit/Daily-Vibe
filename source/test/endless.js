@@ -58,9 +58,9 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
   T.ok(new Set(ids).size === ids.length && new Set(st.asked).size === st.asked.length && st.asked.length === 25, 'no question repeats, and each is on the record (' + st.asked.length + ')');
   const got = k => k.reduce((a, x) => a + (fam[x] || 0), 0);
   const GAME = { geo: ['pin', 'ns', 'n4', 'near', 'c4', 'area', 'a4', 'km', 'shape', 'cap', 'capof', 'bd'], est: ['math'], lang: ['exo', 'exol', 'day', 'mon', 'script'], hist: ['first', 'era4', 'gap', 'year'], sky: ['sun', 'sun4', 'dayl', 'solar', 'pl', 'pl4', 'plx', 'mohs', 'mohs4', 'quake'],
-    life: ['codon', 'aa', 'dna', 'charg', 'abo', 'don', 'rec', 'punn', 'vent', 'card', 'mag', 'grow', 'hw'], arts: ['key', 'deg', 'degm', 'iv', 'semi', 'triad', 'beat', 'bar', 'metre', 'foot', 'hex', 'mixl', 'paper'], exp: ['exp'] };
+    life: ['codon', 'aa', 'dna', 'charg', 'abo', 'don', 'rec', 'punn', 'vent', 'card', 'mag', 'grow', 'hw'], arts: ['key', 'deg', 'degm', 'iv', 'semi', 'triad', 'beat', 'bar', 'metre', 'foot', 'hex', 'mixl', 'paper'], exp: ['exp'], logic: ['liar', 'order', 'scale', 'grid', 'digits', 'days'] };
   const perGame = Object.fromEntries(Object.keys(GAME).map(g => [g, got(GAME[g])]));
-  T.ok(Object.values(perGame).every(n => n === 3) && Object.keys(fam).length >= 16, 'in 24 rounds each of the eight games is dealt exactly three times: ' + JSON.stringify(perGame) + ' ' + JSON.stringify(fam));
+  T.ok(Object.keys(perGame).length === 9 && Object.values(perGame).every(n => n === 2 || n === 3) && Object.values(perGame).reduce((a, b) => a + b, 0) === 24 && Object.keys(fam).length >= 16, 'in 24 rounds the nine games are dealt strictly in turn, two or three times each: ' + JSON.stringify(perGame) + ' ' + JSON.stringify(fam));
   T.ok(Object.values(st.seen).flat().length === 0, 'no written round is used, so none is spent for the daily or the single games');
   T.ok(st.run.pts >= 0 && st.run.n === 24 && st.best.streak >= st.run.streak, 'run totals saved');
   T.ok(!st.daily['2026-12-05'] || !st.daily['2026-12-05'].results.length, 'the daily run is untouched');
@@ -71,7 +71,7 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
   console.log(ids.map((id, i) => `${String(i + 1).padStart(2)} ${id}`).join('\n'));
   // difficulty follows the streak: the same slot in the rota gives two easy options at streak 0 and four options from streak 5
   for (const [streak, kind, n] of [[0, 'ns', 2], [6, 'n4', 4], [20, 'n4', 4]]) {
-    const T2 = await open({ state: { ...seed, view: 'run', run: { n: 8, d: 8, pts: 500, streak, q: 8, recent: [], mc: { geo: 1 }, cur: null }, best: { streak } }, wait: 500 });
+    const T2 = await open({ state: { ...seed, view: 'run', run: { n: 9, d: 9, pts: 500, streak, q: 9, recent: [], mc: { geo: 1 }, cur: null }, best: { streak } }, wait: 500 });
     const id = (await T2.state()).run.cur.id; T2.ok(id.split(':')[1] === kind && await T2.page.locator('.opt').count() === n, `at a streak of ${streak} the latitude question has ${n} options (${id})`);
     if (streak === 6) await T2.shot('e-level1'); T.fails += await T2.done(); }
   const f = await T.done(); console.log(f ? `${f} FAILED` : 'ENDLESS RUN: ALL CHECKS PASSED'); process.exit(f ? 1 : 0);

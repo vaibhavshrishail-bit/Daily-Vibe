@@ -90,10 +90,10 @@ let fails = 0;
     T.ok(before.qs === 0 && after.qs === 1 && after.games.lang === 1, 'one question answered, one counted, under its game');
     fails += await T.done(); }
   { // the eighth game completes "Eight for eight"; a pinned city counts as geography
-    const life = { runs: 0, top: 0, fin: 0, light: 0, qs: 7, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, games: { hist: 1, lang: 1, sky: 1, est: 1, life: 1, exp: 1, arts: 1 } };
+    const life = { runs: 0, top: 0, fin: 0, light: 0, qs: 7, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, games: { hist: 1, lang: 1, sky: 1, est: 1, life: 1, exp: 1, arts: 1, logic: 1 } };
     const T = await open({ state: { ...base(), view: 'run', life, badges: {}, run: { n: 7, d: 0, pts: 0, streak: 0, q: 7, recent: [], cur: { id: 'q:n4:3:40:90:150', no: 8, sv: {} } } }, date: at(8) }); const { page } = T;
     await page.locator('.opt').nth(0).click(); await T.dock(); const s = await T.state();
-    T.ok(s.life.games.geo === 1 && s.badges.eight === '2026-12-08' && /Eight for eight/.test(await page.locator('.toast.wide').innerText().catch(() => '')), 'answering in the eighth game reaches “Eight for eight”: ' + JSON.stringify(s.life.games));
+    T.ok(s.life.games.geo === 1 && s.badges.eight === '2026-12-08' && /Nine for nine/.test(await page.locator('.toast.wide').innerText().catch(() => '')), 'answering in the last of the nine games reaches “Nine for nine”: ' + JSON.stringify(s.life.games));
     fails += await T.done(); }
   console.log(fails ? `${fails} FAILED` : 'EXTRAS PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
