@@ -1,12 +1,12 @@
 // The review of a finished daily: every round in the bank opens as a review page, with and without the player's own answer kept.
 const { open } = require('./lib');
 const path = require('path');
-global.window = global; require(path.join(__dirname, '../dist/bank-geo.js')); require(path.join(__dirname, '../src/bank.js')); require(path.join(__dirname, '../src/bank-more.js'));
+global.window = global; require(path.join(__dirname, '../dist/bank-geo.js')); require(path.join(__dirname, '../dist/plates.js')); require(path.join(__dirname, '../src/bank.js')); require(path.join(__dirname, '../src/bank-more.js'));
 // the game puts each round's options in an id-seeded order when it loads the bank: load the same code so that the indexes here match
 global.localStorage = { getItem: () => null, setItem() {} }; global.matchMedia = () => ({ matches: false }); require('esbuild').buildSync({ entryPoints: [path.join(__dirname, '../src/core.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(__dirname, '.core.cjs'), logLevel: 'error' }); require('./.core.cjs');
 const SHELF = require('../src/shelf.json'), on = a => a.filter(r => !SHELF.includes(r.id));
 const B0 = window.OXBOW_BANK, quick = process.argv.includes('--quick');
-const ALL = [...on(window.OXBOW_GEO).map(r => [r, 'geo']), ...['lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'arts'].flatMap(m => on(B0[m]).map(r => [r, m]))];
+const ALL = [...on(window.OXBOW_GEO).map(r => [r, 'geo']), ...['lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'arts', 'field', 'built'].flatMap(m => on(B0[m]).map(r => [r, m]))];
 const at = d => new Date(2026, 11, d, 10, 0, 0);
 const base = () => ({ v: 1, name: 'Tester', how: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: [], exp: [] }, daily: {}, free: null, view: 'daily', day: '2026-12-08' });
 // an answer of the right shape for each kind of round, deliberately not the right one where that is easy
@@ -15,6 +15,9 @@ function saidFor(r, mode) {
   if (e === 'geo') { const A = r.answer; return r.kind === 'choice' ? { g: (A.correct + 1) % A.choices.length } : r.kind === 'parallel' ? { g: A.lat + 2 } : { g: [+(A.lon + 0.8).toFixed(3), +(A.lat - 0.6).toFixed(3)] }; }
   if (e === 'lang') return { g: (r.correct + 1) % r.choices.length };
   if (e === 'order') return { o: r.items.map((_, i) => i).reverse() };
+  if (e === 'sort') return { s: r.items.map(() => 0) };
+  if (e === 'match') return { m: r.pairs.map((_, i) => (i + 1) % r.pairs.length) };
+  if (e === 'spot') return { g: r.zones.find(z => z.k !== r.correct).k };
   if (e === 'est') { const i = r.input; return i.type === 'range' ? { g1: 0 } : i.type === 'slider' ? { g1: i.min, g2: i.max } : { g1: +(r.answer() * 1.3).toPrecision(3) }; }
   return { a1: (r.q1.correct + 1) % r.q1.choices.length, a2: r.q2.correct };
 }

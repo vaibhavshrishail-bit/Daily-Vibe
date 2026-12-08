@@ -90,7 +90,7 @@ let fails = 0;
     T.ok(before.qs === 0 && after.qs === 1 && after.games.lang === 1, 'one question answered, one counted, under its game');
     fails += await T.done(); }
   { // the eighth game completes "Eight for eight"; a pinned city counts as geography
-    const life = { runs: 0, top: 0, fin: 0, light: 0, qs: 7, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, games: { hist: 1, lang: 1, sky: 1, earth: 1, est: 1, life: 1, exp: 1, arts: 1, logic: 1 } };
+    const life = { runs: 0, top: 0, fin: 0, light: 0, qs: 7, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, games: { hist: 1, lang: 1, sky: 1, earth: 1, est: 1, life: 1, exp: 1, arts: 1, logic: 1, field: 1, built: 1 } };
     const T = await open({ state: { ...base(), view: 'run', life, badges: {}, run: { n: 7, d: 0, pts: 0, streak: 0, q: 7, recent: [], cur: { id: 'q:n4:3:40:90:150', no: 8, sv: {} } } }, date: at(8) }); const { page } = T;
     await page.locator('.opt').nth(0).click(); await T.dock(); const s = await T.state();
     T.ok(s.life.games.geo === 1 && s.badges.eight === '2026-12-08' && /Every game/.test(await page.locator('.toast.wide').innerText().catch(() => '')), 'answering in the last of the games reaches “Every game”: ' + JSON.stringify(s.life.games));
@@ -104,6 +104,22 @@ let fails = 0;
     T.ok(await page.locator('.a2hs img').evaluate(i => i.complete && i.naturalWidth === 180), 'and it shows the app icon');
     await T.shot('x-a2hs'); await T.dock(); await page.waitForTimeout(200);
     T.ok((await T.state()).a2hs === 1 && !/In Chrome on your iPhone/.test(await T.text()), 'Done goes back to the games');
+    fails += await T.done(); }
+  { // the stats page: by game, speed, hardest misses; and the nudge to rate on the result screen
+    const d3 = dayOf('2026-12-07', [100, 0, 80, 40, 100]), d4 = dayOf('2026-12-08', [100, 100, 60, 0, 30]);
+    d4.results.forEach((r, i) => Object.assign(r, { tier: ['Lightning Solve', 'Sprint Solve', 'Normal Solve', 'Slowww Solve', 'Normal Solve'][i], ms: 9000 + i * 4000, read: 3000, bonus: [50, 30, 10, 0, 0][i] }));
+    const T = await open({ state: { ...base(), view: 'home', how: 1, daily: { '2026-12-07': d3, '2026-12-08': d4 }, life: { runs: 2, top: 0, fin: 2, light: 1, qs: 31, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, games: {} } }, date: at(8) }); const { page } = T;
+    T.ok(await page.locator('.mark svg text').textContent() === 'DV', 'the header logo is the DV monogram');
+    await page.locator('#view .btn', { hasText: 'Your stats' }).click(); await page.waitForTimeout(250);
+    const t = (await T.text()).replace(/\n/g, ' ');
+    T.ok(/Your stats/.test(t) && /From the 2 daily runs/.test(t) && /61\s*average points a round/.test(t) && /31\s*questions answered/.test(t) && /2 of 2\s*Final Clues right/.test(t), 'the stats page totals the saved runs: ' + t.slice(0, 220));
+    T.ok(await page.locator('.statrow.g-geo').count() === 1 && /3 rounds, 3 solid/.test(await page.locator('.statrow.g-geo').innerText()) && (await page.locator('.statrow.g-geo .v').innerText()) === '100', 'each game shows its rounds and its average');
+    T.ok(/Slow Solve/.test(t) && !/Slowww/.test(t) && /averaged 14\.0 seconds/.test(t), 'speed tiers are counted, the old tier name is shown as Slow Solve, and the clock average leaves out reading time');
+    const rows = page.locator('.rows.tap button'); T.ok(await rows.count() === 4 && /^8\s*Call the Experiment/.test(await rows.nth(0).innerText()) && /Night Sky/.test(await rows.nth(2).innerText()), 'four misses, hardest first: ' + (await rows.allInnerTexts()).join(' | ').replace(/\n/g, ' '));
+    await T.shot('x-stats'); await rows.nth(0).click(); await page.waitForTimeout(250); { const rt = (await T.text()).replace(/\n/g, ' '); T.ok(/Daily № 3, round 2 of 5/.test(rt) && /half-height mirror|mirror/i.test(rt), 'a miss opens its review page: ' + rt.slice(0, 160)); }
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('dailyvibe.v1')); s.view = 'daily'; localStorage.setItem('dailyvibe.v1', JSON.stringify(s)); }); await T.reload();
+    T.ok(await page.locator('.ratenudge').count() === 1, 'the result screen asks for ratings until they are given'); await page.locator('.ratenudge').click(); await page.waitForTimeout(300);
+    T.ok(await page.locator('details.rate').evaluate(e => e.open && e.getBoundingClientRect().top < innerHeight), 'and the button brings the rating card into view');
     fails += await T.done(); }
   console.log(fails ? `${fails} FAILED` : 'EXTRAS PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

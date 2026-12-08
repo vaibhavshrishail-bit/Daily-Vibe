@@ -358,7 +358,7 @@ export function fillRound(id) {
   const m = /^fill:(\d+):(\d)$/.exec(String(id)); if (!m) return null;
   const day = +m[1], slot = +m[2], r = rng(day * 7919 + slot * 104729 + 17), rnd = k => Math.floor(r() * k);
   // the day's plan says which game this slot belongs to, so the daily keeps its even spread of games
-  const plan = dailyPlan(day), mode = (plan.modes && plan.modes[slot]) || 'geo', fams = mode === 'geo' ? GEOFILL : mode === 'est' ? ['math'] : MODEFAM[mode];
+  const plan = dailyPlan(day), mode = (plan.modes && plan.modes[slot]) || 'geo', fams = mode === 'geo' ? GEOFILL : mode === 'est' ? ['math'] : MODEFAM[mode] || ['math'];
   for (let t = 0; t < 400; t++) {
     const family = fams[rnd(fams.length)], qid = MOREFAM[family] ? (moreNext(family, NONE, rnd) || {}).id : candidate(family, 1, rnd), round = qid && quickRound(qid);
     if (round && (round.mode === mode || (mode === 'geo' && round.mode === 'pin'))) return { ...round, id, fill: true };

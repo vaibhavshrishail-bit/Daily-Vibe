@@ -23,7 +23,7 @@ export const store = {
   save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* ignore */ } },
 };
 
-export const SIDE = ['lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'arts', 'logic']; // every category except geography
+export const SIDE = ['lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'field', 'arts', 'built', 'logic']; // every category except geography
 /* ---------------------------------------------------------------- bank access */
 // Rounds on the shelf stay in the bank files but are not dealt: the ones tied closely to one player's home ground.
 // Delete an id from shelf.json to bring its round back.
@@ -31,17 +31,32 @@ const OFF = new Set(SHELF), on = a => (a || []).filter(r => !OFF.has(r.id));
 const GEO = on(window.OXBOW_GEO), B0 = window.OXBOW_BANK || {}, B = { finals: on(B0.finals), themes: on(B0.themes) };
 SIDE.forEach(m => { B[m] = on(B0[m]); B[m].forEach(r => { r.mode = m; }); });
 export const BANK = { geo: GEO, ...B };
+// The drawn plates, most of the geography data, travel in their own file (plates.js) so that the game can start before they arrive.
+// plated() puts them into the rounds once they are in, and says whether they are. Nothing may draw a plate while it says no.
+let PLATED = false;
+export function plated() {
+  const P = window.OXBOW_PLATES; if (PLATED || !P) return PLATED;
+  for (const r of window.OXBOW_GEO || []) { const p = P[r.id]; if (!p) continue; r.views.forEach((v, i) => { if (p.v[i] != null) v.svg = p.v[i]; }); if (r.reveal) Object.assign(r.reveal, p.r); }
+  return PLATED = true;
+}
+plated();
 export const ROUND = Object.fromEntries([GEO, ...SIDE.map(m => B[m])].flat().map(r => [r.id, r]));
 // Where the right answer sits. The written choice rounds were mostly authored with the answer second or third and almost never last,
 // so position alone was a clue. Each round's options are put in a fixed order worked out from its id instead. Rounds already dealt in
 // a daily keep the order players saw, and options that are numbers stay in their order.
-{ const dealt = new Set(LEDGER.flatMap(d => d.rounds)), text = c => typeof c === 'string' ? c : (c.t || '') + (c.n || '');
+// "Already dealt" means the first six days, the ledger as it stood when these two adjustments were made: a day frozen later keeps them.
+const EARLY = new Set(LEDGER.slice(0, 6).flatMap(d => d.rounds));
+{ const dealt = EARLY, text = c => typeof c === 'string' ? c : (c.t || '') + (c.n || '');
   for (const r of SIDE.flatMap(m => B[m])) {
     if (!Array.isArray(r.choices) || r.choices.length < 3 || r.keep || dealt.has(r.id) || r.choices.every(c => /\d/.test(text(c))) || (r.ev || []).some(e => /^[A-D]$/.test(e.n))) continue; // lettered evidence cards go with options in the same order
     let h = 2166136261; for (const ch of r.id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); const rnd = rng(h >>> 0), idx = r.choices.map((_, i) => i);
     for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
     r.choices = idx.map(i => r.choices[i]); r.correct = idx.indexOf(r.correct);
   } }
+// Close Enough was rated too easy (December 8, 2026), so the estimates not yet played give less away: full marks need a closer answer
+// and credit runs out sooner. Where the answer is set on a slider, full marks keep their width so that a slider stop can still earn them.
+for (const r of Object.values(ROUND)) { if (EARLY.has(r.id) || r.tight || typeof r.answer !== 'function' || !r.tol || !r.input || r.input.type === 'range') continue;
+  const k = r.tol.rel ? 'rel' : 'abs', [full, zero] = r.tol[k], f2 = r.input.type === 'slider' ? full : full * 0.75; r.tol = { [k]: [f2, Math.max(f2 * 3, zero * 0.6)] }; r.tight = 1; }
 // expected difficulty, 1 to 10: the estimate on file for a written round, a middling figure for a computed one
 const FILLD = { geo: 5, logic: 6 };
 export const diffOf = (id, game) => DIFF[id] ?? FILLD[game] ?? 6;
@@ -55,8 +70,10 @@ export const MODES = {
   hist: { name: 'Time Detective', short: 'History', blurb: 'History and timelines. Place the moment, or work out which came first.' },
   sky: { name: 'Night Sky', short: 'Space', blurb: 'Stars, planets, the Moon and the spacecraft sent out to meet them.' },
   earth: { name: 'Restless Earth', short: 'Earth', blurb: 'Oceans, seasons, weather, rocks and earthquakes.' },
+  field: { name: 'Field Guide', short: 'Nature', blurb: 'Animals, plants and deep time: who does what, and how we know.' },
+  built: { name: 'Built World', short: 'Built', blurb: 'Bridges, canals, towers and the inventions that changed things.' },
   life: { name: 'Body of Evidence', short: 'Life', blurb: 'Life science and the human body: blood, genes, cells and breath.' },
-  arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry, color and great buildings.' },
+  arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry, color and pictures.' },
   logic: { name: 'Process of Elimination', short: 'Logic', blurb: 'A few clues and one answer that can be proved. No outside facts needed.' },
 };
 
@@ -94,7 +111,8 @@ const deckOf = r => r.mode === 'geo' ? (r.opener ? 'opener' : 'geo') : r.mode;
 // Logic joined on December 8, 2026, and on the same day Sky and Stone became two games: Night Sky (still "sky") and Restless Earth.
 // Days already in the ledger keep the games they had. The ring is read five at a time, moving on by a step that shares no factor
 // with the number of games, so the mix of five changes from day to day and any full cycle gives every game five rounds.
-export const GAMES = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts', 'logic', 'earth'];
+export const GAMES = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts', 'logic', 'earth', 'field', 'built']; // Field Guide and Built World joined later on December 8, 2026
+export const NOFILL = ['field']; // games with written rounds only: they never take the day's computed slot
 export const ROUND_BAND = [4, 8], FINAL_MIN = 8;
 const gcd = (a, b) => b ? gcd(b, a % b) : a, STEP = [5, 3, 7, 11].find(s => gcd(s, GAMES.length) === 1);
 export const ringGames = k => [0, 1, 2, 3, 4].map(j => GAMES[(STEP * k + j) % GAMES.length]);
@@ -117,8 +135,10 @@ export function makeSchedule(seed, ledger = SERVED) {
     if (themeDay && themeNo < B.themes.length) { const t = B.themes[themeNo++]; t.rounds.forEach(id => used.add(id)); usedFinal.add(t.final.id); return { rounds: t.rounds.slice(), final: t.final, themed: true }; }
     // Five games from the ring. One slot holds a computed question: the logic game's when it is in the day (all its questions are
     // computed), otherwise a slot that moves along the run. Then the five are put in order, gentlest first.
-    const ring = ringGames(turn), li = ring.indexOf('logic'), computed = li >= 0 ? li : turn % 5; turn++;
-    const slots = ring.map((m, j) => ({ m, j, id: j === computed ? null : take(m === 'geo' ? ['opener', 'geo'] : [m]) })).map(s => ({ ...s, d: s.id ? diffOf(s.id, s.m) : diffOf('', s.m) })).sort((a, b) => a.d - b.d || a.j - b.j);
+    const ring = ringGames(turn), li = ring.indexOf('logic'), computed = li >= 0 ? li : [0, 1, 2, 3, 4].map(j => (turn + j) % 5).find(j => !NOFILL.includes(ring[j])); turn++;
+    // a game with written rounds only, once they are all dealt, hands its slot to the next game on the ring that is not playing today
+    const spare = GAMES.filter(g => !ring.includes(g) && !NOFILL.includes(g));
+    const slots = ring.map((m, j) => { const id = j === computed ? null : take(m === 'geo' ? ['opener', 'geo'] : [m]); return !id && j !== computed && NOFILL.includes(m) && spare.length ? { m: spare[(turn + j) % spare.length], j, id: null } : { m, j, id }; }).map(s => ({ ...s, d: s.id ? diffOf(s.id, s.m) : diffOf('', s.m) })).sort((a, b) => a.d - b.d || a.j - b.j);
     const modes = slots.map(s => s.m), rounds = slots.map((s, j) => s.id || `fill:${n}:${j}`);
     let final = FINALS.find(f => !usedFinal.has(f.id) && !(f.avoid || []).some(a => rounds.includes(a)));
     if (!final) final = RESERVE.map(id => B.finals.find(f => f.id === id)).find(f => f && !usedFinal.has(f.id) && !(f.avoid || []).some(a => rounds.includes(a)));
@@ -141,10 +161,13 @@ export const SPEED = [[3, 50, 'Lightning Solve'], [10, 30, 'Sprint Solve'], [30,
 export const SPEED_FROM = 3;
 const wordsIn = v => v == null ? 0 : typeof v === 'string' ? (v.trim() ? v.trim().split(/\s+/).length : 0) : Array.isArray(v) ? v.reduce((a, x) => a + wordsIn(x), 0) : typeof v === 'object' ? ['prompt', 'choices', 't', 'n', 'en', 'tr', 'lines', 'cap'].reduce((a, k) => a + wordsIn(v[k]), 0) : 0;
 // seconds allowed for reading before the speed clock counts: a quarter of a second a word, between 2 and 15
-export const readSecs = r => Math.max(2, Math.min(15, Math.ceil((wordsIn(r.prompt) + wordsIn(r.setup) + wordsIn(r.given) + wordsIn(r.ev) + wordsIn(r.sign) + wordsIn(r.choices) + wordsIn(r.items) + wordsIn(r.q1) + wordsIn(r.q2) + wordsIn(r.vary) + wordsIn(r.answer && r.answer.choices)) / 4)));
+export const readSecs = r => Math.max(2, Math.min(15, Math.ceil((wordsIn(r.prompt) + wordsIn(r.setup) + wordsIn(r.given) + wordsIn(r.ev) + wordsIn(r.sign) + wordsIn(r.choices) + wordsIn(r.items) + wordsIn(r.pairs) + wordsIn(r.bins) + wordsIn(r.q1) + wordsIn(r.q2) + wordsIn(r.vary) + wordsIn(r.answer && r.answer.choices)) / 4)));
 // Put-in-order rounds: the share of pairs placed the right way round, rescaled so that a random order averages nothing.
 // With four items: all right 1, one neighboring pair swapped 2/3, two swaps 1/3, anything worse 0.
 export const orderPct = o => { let good = 0, all = 0; for (let i = 0; i < o.length; i++) for (let j = i + 1; j < o.length; j++) { all++; if (o[i] < o[j]) good++; } return all ? Math.max(0, 2 * good / all - 1) : 0; };
+// Sort into two groups: the share put right, rescaled so guessing averages nothing. Match pairs: one right is what chance gives, so credit starts from the second.
+export const sortPct = (s, items) => items.length ? Math.max(0, 2 * s.filter((b, i) => b === items[i].b).length / items.length - 1) : 0;
+export const matchPct = m => m.length > 1 ? Math.max(0, (m.filter((v, i) => v === i).length - 1) / (m.length - 1)) : 0;
 export const speedTier = ms => SPEED.find(t => ms <= t[0] * 1000) || [Infinity, 0, 'Slow Solve'];
 export const HINT_COST = 20;
 export const cap = hints => 100 - HINT_COST * hints;

@@ -1,7 +1,8 @@
 // Assembles dist/: bundles the app, copies the page, bank, fonts and globe data.
 const fs = require('fs'), path = require('path'), esbuild = require('esbuild');
 const d3 = require('d3-geo'), { feature } = require('topojson-client');
-const { ROOT, D } = require('./lib');
+const { ROOT, D, splitGeo } = require('./lib');
+splitGeo(); // the drawn plates travel apart from the rounds (see build/lib.js)
 const dist = p => path.join(ROOT, 'dist', p), nm = p => path.join(ROOT, 'node_modules', p);
 fs.mkdirSync(dist('fonts'), { recursive: true }); fs.mkdirSync(dist('data'), { recursive: true });
 const crypto = require('crypto');
@@ -17,7 +18,7 @@ for (const f of ['index.html', 'bank.js', 'bank-more.js', 'deep.js', 'config.js'
 // The page names its build and asks for its scripts by that build, so a cached page can never run with scripts from another build.
 {
   let html = fs.readFileSync(dist('index.html'), 'utf8'); const before = html;
-  html = html.replace('<meta name="viewport"', `<meta name="dv-build" content="${BUILD}">\n<meta name="viewport"`).replace(/<script src="([a-z-]+\.js)"><\/script>/g, `<script src="$1?v=${BUILD}"></script>`);
+  html = html.replace('<meta name="viewport"', `<meta name="dv-build" content="${BUILD}">\n<meta name="viewport"`).replace(/<script src="([a-z-]+\.js)"( async)?><\/script>/g, (m, f, a) => `<script src="${f}?v=${BUILD}"${a || ''}></script>`);
   if (html === before || !html.includes('app.js?v=' + BUILD) || !html.includes(`name="dv-build" content="${BUILD}"`)) throw new Error('index.html was not stamped with the build');
   fs.writeFileSync(dist('index.html'), html);
   fs.writeFileSync(dist('version.json'), JSON.stringify({ build: BUILD }));

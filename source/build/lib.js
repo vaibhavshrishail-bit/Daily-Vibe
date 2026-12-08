@@ -140,4 +140,19 @@ function slim(geom, step = 0.05) {
   const lines = geom.type === 'MultiLineString' ? geom.coordinates : geom.type === 'LineString' ? [geom.coordinates] : geom.type === 'Polygon' ? geom.coordinates : geom.coordinates.flat();
   return { type: 'MultiLineString', coordinates: lines.map(c => { const o = []; let l; for (const p of c) { if (!l || Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) > step) { o.push([r(p[0]), r(p[1])]); l = p; } } const e = c[c.length - 1]; o.push([r(e[0]), r(e[1])]); return o; }) };
 }
-module.exports = { d3, D, W, L, svg, mercFrame, linFrame, azFrame, pt, river, lake, country, place, km, slim, ROOT, esc };
+// build/build.js writes the geography bank whole. The page loads it in two parts: the rounds (bank-geo.js), which the game needs
+// before it can start, and the drawn plates (plates.js), most of the bytes, which follow. core.js puts them back together (plated).
+// Splitting a bank that is already split does nothing.
+function splitGeo() {
+  const file = path.join(ROOT, 'dist/bank-geo.js'), w = {}; new Function('window', fs.readFileSync(file, 'utf8'))(w);
+  const geo = w.OXBOW_GEO; if (!geo.some(r => r.views.some(v => v.svg !== undefined))) return false;
+  const plates = {};
+  for (const r of geo) {
+    const p = plates[r.id] = { v: r.views.map(v => v.svg === undefined ? null : v.svg), r: {} }; r.views.forEach(v => { delete v.svg; });
+    for (const k of ['svg', 'add']) if (r.reveal && r.reveal[k] !== undefined) { p.r[k] = r.reveal[k]; delete r.reveal[k]; }
+  }
+  fs.writeFileSync(file, 'window.OXBOW_GEO=' + JSON.stringify(geo) + ';\n');
+  fs.writeFileSync(path.join(ROOT, 'dist/plates.js'), 'window.OXBOW_PLATES=' + JSON.stringify(plates) + ';window.dispatchEvent&&window.dispatchEvent(new Event("plates"));\n');
+  return true;
+}
+module.exports = { d3, D, W, L, svg, mercFrame, linFrame, azFrame, pt, river, lake, country, place, km, slim, ROOT, esc, splitGeo };

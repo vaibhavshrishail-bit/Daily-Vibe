@@ -3,7 +3,7 @@ const path = require('path'), fs = require('fs'), esbuild = require('esbuild');
 const ROOT = path.join(__dirname, '..');
 global.window = global; global.localStorage = { getItem: () => null, setItem() {} };
 global.matchMedia = () => ({ matches: false });
-require(path.join(ROOT, 'dist/bank-geo.js')); require(path.join(ROOT, 'src/bank.js')); require(path.join(ROOT, 'src/bank-more.js')); require(path.join(ROOT, 'src/deep.js'));
+require(path.join(ROOT, 'dist/bank-geo.js')); require(path.join(ROOT, 'dist/plates.js')); require(path.join(ROOT, 'src/bank.js')); require(path.join(ROOT, 'src/bank-more.js')); require(path.join(ROOT, 'src/deep.js'));
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/core.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(ROOT, 'test/.core.cjs'), logLevel: 'error' });
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/exp.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(ROOT, 'test/.exp.cjs'), logLevel: 'error' });
 const C = require('./.core.cjs'), { EXP } = require('./.exp.cjs');
@@ -28,7 +28,8 @@ console.log('decks:', Object.entries(C._POOL).map(([k, v]) => k + ' ' + v.length
 const SERVED3 = [['nile-fan', 'tokyo-metro', 'free-throws', 'hoop', 'wakhan', 'f-kailash'], ['africa-equator', 'doubling', 'tank', 'hangul-block', 'nyc-delhi', 'f-eastriver'], ['dover', 'mirror', 'polynesian', 'sun-volume', 'thames', 'f-greenland']];
 SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...p.rounds, p.final.id]) === JSON.stringify(d), 'day ' + (i + 1) + ' stays as it was served'); });
 { const usedR = new Set(), usedF = new Set(), share = {}, since = {}, LEDGER_DAYS = require('../src/served.json').length; let themed = 0, lastWritten = 0, firstGap = 0, firstFillFinal = 0, variety = 0, sinceDays = 0;
-  for (let n = 1; n <= 400; n++) {
+  let subbed = false; // set once a written-only game has run out and handed its slot on: from then the shares are no longer equal
+for (let n = 1; n <= 400; n++) {
     const p = C.dailyPlan(n); ok(p.rounds.length === 5 && new Set(p.rounds).size === 5, 'five distinct rounds day ' + n);
     for (const id of p.rounds) { if (C.ROUND[id]) { ok(!usedR.has(id), `written round dealt twice: ${id} day ${n}`); usedR.add(id); lastWritten = n; } else ok(new RegExp(`^fill:${n}:[0-4]$`).test(id), 'a slot without a written round holds that day’s computed round ' + id); }
     ok(p.final && p.final.id && !usedF.has(p.final.id), `Final Clue dealt twice: ${p.final && p.final.id} day ${n}`); usedF.add(p.final.id);
@@ -36,7 +37,7 @@ SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...
     if (p.themed) { themed++; ok(p.rounds.every(id => C.ROUND[id]), 'a themed day is all written ' + n); continue; }
     if (n <= 3) continue;
     // a variety day: five different games taken from the ring, and every round belongs to its slot's game
-    ok(p.modes && p.modes.length === 5 && new Set(p.modes).size === 5 && (n <= LEDGER_DAYS || JSON.stringify([...p.modes].sort()) === JSON.stringify([...C.ringGames(variety)].sort())), 'five different games on day ' + n + ': ' + (p.modes || []).join(' '));
+    ok(p.modes && p.modes.length === 5 && new Set(p.modes).size === 5 && (n <= LEDGER_DAYS || JSON.stringify([...p.modes].sort()) === JSON.stringify([...C.ringGames(variety)].sort()) || (subbed = true, C.ringGames(variety).every(g => p.modes.includes(g) || C.NOFILL.includes(g)) && p.modes.every(g => !C.NOFILL.includes(g)))), 'five different games on day ' + n + ': ' + (p.modes || []).join(' '));
     p.rounds.forEach((id, j) => { if (C.ROUND[id]) ok(C.ROUND[id].mode === p.modes[j], `day ${n} slot ${j}: ${id} is a ${p.modes[j]} round`); else { const f = Q0.fillRound(id); ok(f && f.mode === p.modes[j], `day ${n} slot ${j}: the computed round is a ${p.modes[j]} question (${f && f.mode})`); } });
     const frozen = n <= LEDGER_DAYS, fills = p.rounds.filter(id => !C.ROUND[id]).length;
     if (frozen) ok(!C.ROUND[p.rounds[variety % 5]], 'a day in the ledger keeps its computed slot: day ' + n);
@@ -45,7 +46,7 @@ SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...
       const d = p.rounds.map((id, j) => C.diffOf(id, p.modes[j])); ok(d.every((v, j) => j === 0 || d[j - 1] <= v), `day ${n} runs from gentler to harder: ${d.join(' ')}`);
       ok(fills >= 1, 'at least one slot a day is computed: day ' + n); if (p.modes.includes('logic')) ok(!C.ROUND[p.rounds[p.modes.indexOf('logic')]], 'the logic slot is computed: day ' + n);
       p.modes.forEach(m => { since[m] = (since[m] || 0) + 1; }); sinceDays++;
-      if (sinceDays % C.GAMES.length === 0) ok(C.GAMES.length === 10 && C.GAMES.every(m => since[m] === sinceDays / C.GAMES.length * 5), `after ${sinceDays} days of the ring every game has had the same number of rounds: ${JSON.stringify(since)}`);
+      if (sinceDays % C.GAMES.length === 0 && !subbed) ok(C.GAMES.length === 12 && C.GAMES.every(m => since[m] === sinceDays / C.GAMES.length * 5), `after ${sinceDays} days of the ring every game has had the same number of rounds: ${JSON.stringify(since)}`);
     }
     p.modes.forEach(m => { share[m] = (share[m] || 0) + 1; }); variety++;
     const written = p.rounds.filter(id => C.ROUND[id]); if (written.length < 4 && !firstGap) firstGap = n;
@@ -64,14 +65,16 @@ ok(C.dailyPlan(0) === C.dailyPlan(1) && C.dailyPlan(-5) === C.dailyPlan(1), 'day
 ok(C.pastRounds(1).length === 0 && C.pastRounds(4).length === 15 && C.pastRounds(4).every(id => SERVED3.flat().includes(id)), 'single games may deal only rounds from days already past');
 for (const r of Object.values(C.ROUND)) { const t = C.readSecs(r); ok(t >= 2 && t <= 15 && Number.isInteger(t), 'reading time ' + r.id + ' ' + t); }
 ok(C.orderPct([0, 1, 2, 3]) === 1 && Math.abs(C.orderPct([1, 0, 2, 3]) - 2 / 3) < 1e-9 && Math.abs(C.orderPct([1, 0, 3, 2]) - 1 / 3) < 1e-9 && C.orderPct([2, 0, 3, 1]) === 0 && C.orderPct([3, 2, 1, 0]) === 0 && C.orderPct([0, 1, 2, 3, 4]) === 1 && Math.abs(C.orderPct([0, 2, 1, 3, 4]) - 0.8) < 1e-9, 'put-in-order credit: all right 1, one swap 2/3, two swaps 1/3, half the pairs or fewer 0');
+ok(C.sortPct([0, 1, 1, 0, 1], [{ b: 0 }, { b: 1 }, { b: 1 }, { b: 0 }, { b: 1 }]) === 1 && Math.abs(C.sortPct([1, 1, 1, 0, 1], [{ b: 0 }, { b: 1 }, { b: 1 }, { b: 0 }, { b: 1 }]) - 0.6) < 1e-9 && C.sortPct([1, 0, 1, 0, 1], [{ b: 0 }, { b: 1 }, { b: 1 }, { b: 0 }, { b: 1 }]) < 0.21 && C.sortPct([1, 0, 0, 1, 0], [{ b: 0 }, { b: 1 }, { b: 1 }, { b: 0 }, { b: 1 }]) === 0, 'sorting credit: all right 1, one wrong 0.6, two wrong 0.2, none right 0');
+ok(C.matchPct([0, 1, 2, 3]) === 1 && Math.abs(C.matchPct([0, 1, 3, 2]) - 1 / 3) < 1e-9 && C.matchPct([0, 2, 3, 1]) === 0 && C.matchPct([1, 0, 3, 2]) === 0, 'matching credit: four right 1, two right 1/3, one or none 0');
 { let sum = 0, n = 0; const perm = (a, k = []) => a.length ? a.forEach((x, i) => perm(a.filter((_, j) => j !== i), [...k, x])) : (sum += C.orderPct(k), n++); perm([0, 1, 2, 3]); ok(n === 24 && sum / n < 0.2, `a random order of four averages ${(sum / n).toFixed(3)} of full credit`); }
 { // difficulty targets: daily rounds rated 4 to 8, and a Final Clue that is the hardest question of its day, about 8.5 on average
   const DIFF = require('../src/difficulty.json'), LED = require('../src/served.json').length, fd = [], themedFinals = new Set(B.themes.map(t => t.final.id));
   ok(B.finals.every(f => typeof DIFF[f.id] === 'number' && DIFF[f.id] >= 4 && DIFF[f.id] <= 10), 'every Final Clue has a difficulty estimate; missing: ' + B.finals.filter(f => typeof DIFF[f.id] !== 'number').map(f => f.id));
-  for (let n = LED + 1; n <= LED + 40; n++) { const p = C.dailyPlan(n); if (p.themed) continue;
+  for (let n = LED + 1; n <= LED + 40; n++) { const p = C.dailyPlan(n); if (p.themed) continue; ok(!p.modes.some((m, j) => C.NOFILL.includes(m) && !C.ROUND[p.rounds[j]]), `day ${n}: a game with written rounds only never takes the computed slot`);
     const rd = p.rounds.filter(id => C.ROUND[id]).map(id => DIFF[id]); ok(rd.every(d => d >= 4 && d <= 8), `day ${n}: written rounds are rated 4 to 8 (${rd.join(' ')})`);
-    if (!p.final.fill && fd.length < 27) { const d = DIFF[p.final.id]; fd.push(d); ok(d >= 8 && d >= Math.max(...rd, 0), `day ${n}: the Final Clue (${p.final.id}, ${d}) is at least as hard as every round that day`); } }
-  const mean = fd.reduce((a, b) => a + b, 0) / fd.length; ok(fd.length === 27 && mean >= 8.4 && mean <= 8.6, `the next ${fd.length} Final Clues average ${mean.toFixed(2)} out of 10`);
+    if (!p.final.fill && fd.length < 60) { const d = DIFF[p.final.id]; fd.push(d); ok(d >= 8 && d >= Math.max(...rd, 0), `day ${n}: the Final Clue (${p.final.id}, ${d}) is at least as hard as every round that day`); } }
+  const mean = fd.reduce((a, b) => a + b, 0) / fd.length; { const pool = B.finals.filter(f => DIFF[f.id] >= 8).map(f => DIFF[f.id]), pm = pool.reduce((a, b) => a + b, 0) / pool.length; ok(fd.length >= 34 && mean >= 8.3 && mean <= 8.7 && pool.length >= 60 && pm >= 8.4 && pm <= 8.6, `the next ${fd.length} Final Clues average ${mean.toFixed(2)}; all ${pool.length} hard ones average ${pm.toFixed(2)}`); }
   console.log(`difficulty: the next ${fd.length} Final Clues average ${mean.toFixed(2)}; rounds outside 4 to 8 held back from the daily: ${Object.values(C.ROUND).filter(r => DIFF[r.id] < 4 || DIFF[r.id] > 8).map(r => r.id).join(', ')}`);
   for (const f of B.finals) ok(C.matches(f.answer, f.accept) && f.accept.every(a => a === a.toLowerCase()), 'the stated answer to ' + f.id + ' is accepted as typed'); }
 ok(C.readSecs({ prompt: 'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen' }) === 4 && C.readSecs({ prompt: 'Short' }) === 2, 'reading time is a quarter of a second a word');
@@ -79,9 +82,12 @@ ok(C.readSecs({ prompt: 'One two three four five six seven eight nine ten eleven
 for (const r of Object.values(C.ROUND)) { ok(typeof r.deep === 'string' && r.deep.split(' ').length >= 25, 'longer story ' + r.id); ok(r.deep !== r.explain, 'longer story adds to the explanation ' + r.id); ok(!/undefined|NaN/.test(r.deep), 'clean text ' + r.id); }
 { const DIFF = require('../src/difficulty.json'), ids = Object.keys(C.ROUND); ok(ids.every(id => Number.isInteger(DIFF[id]) && DIFF[id] >= 3 && DIFF[id] <= 9), 'every written round has a difficulty estimate from 3 to 9; missing: ' + ids.filter(id => !Number.isInteger(DIFF[id])).slice(0, 6)); }
 ok(B.finals.filter(f => !f.deep).length <= 2, 'finals without a longer story: ' + B.finals.filter(f => !f.deep).map(f => f.id));
-for (const m of ['hist', 'sky', 'earth', 'life', 'arts']) { ok(B[m].length >= 6, m + ' has at least six rounds'); for (const r of B[m]) {
-  ok(r.mode === m && ['est', 'lang', 'order'].includes(r.engine) && r.title && r.prompt && r.sources.length >= 1 && r.sources.every(x => /^https:\/\/en\.wikipedia\.org\/wiki\//.test(x.u)), 'fields ' + r.id);
+for (const m of ['hist', 'sky', 'earth', 'life', 'arts', 'field', 'built']) { ok(B[m].length >= 6, m + ' has at least six rounds'); for (const r of B[m]) {
+  ok(r.mode === m && ['est', 'lang', 'order', 'sort', 'match', 'spot'].includes(r.engine) && r.title && r.prompt && r.sources.length >= 1 && r.sources.every(x => /^https:\/\/en\.wikipedia\.org\/wiki\//.test(x.u)), 'fields ' + r.id);
   if (r.engine === 'lang') ok(r.ev.length >= 2 && r.choices.length >= 3 && r.correct < r.choices.length && r.hints.length >= 1 && r.hints.length <= 2 && r.parts.length >= 1 && r.explain && r.tag, 'evidence round ' + r.id);
+  else if (r.engine === 'match') ok(r.pairs.length === 4 && new Set(r.pairs.map(p => p[0])).size === 4 && new Set(r.pairs.map(p => p[1])).size === 4 && r.hints.length === 2 && r.explain && r.tag, 'matching round ' + r.id);
+  else if (r.engine === 'sort') ok(r.items.length >= 4 && r.bins.length === 2 && r.items.some(x => x.b === 0) && r.items.some(x => x.b === 1) && r.hints.length === 2 && r.explain && r.tag, 'sorting round ' + r.id);
+  else if (r.engine === 'spot') ok(r.zones.length >= 3 && r.zones.some(z => z.k === r.correct) && r.zones.every(z => z.t && r.figure.includes(`data-z="${z.k}"`)) && (r.figure.match(/data-z="([a-z]+)"/g) || []).every(a => r.zones.some(z => a === `data-z="${z.k}"`)) && r.hints.length === 2 && r.explain && r.tag, 'diagram round ' + r.id);
   else if (r.engine === 'order') ok(r.items.length >= 4 && r.items.length <= 5 && r.items.every(x => x.t && x.v) && new Set(r.items.map(x => x.t)).size === r.items.length && r.ends.length === 2 && r.hints.length === 2 && r.explain && r.tag, 'put-in-order round ' + r.id);
   else { const a = r.answer(); ok(isFinite(a) && r.mental && C.estPct(r, a) === 1, 'estimate round ' + r.id);
     if (r.input.type === 'slider') { ok(a > r.input.min && a < r.input.max, 'slider holds answer ' + r.id); ok(C.estPct(r, Math.round(a / r.input.step) * r.input.step) === 1, 'slider stop earns full credit ' + r.id); }
@@ -100,7 +106,7 @@ for (const r of B.est) {
   const a = r.answer(); ok(isFinite(a) && a > 0, 'est answer ' + r.id);
   if (r.input.type === 'slider') { ok(a > r.input.min && a < r.input.max, 'slider holds answer ' + r.id); const snapped = Math.round(a / r.input.step) * r.input.step; ok(C.estPct(r, snapped) === 1, 'nearest slider stop earns full credit ' + r.id + ' ' + a + ' ' + snapped); ok(C.estPct(r, r.input.min) < 0.35 || r.id === 'x', 'slider floor scores low ' + r.id + ' ' + C.estPct(r, r.input.min)); }
   if (r.input.type === 'range') { const bi = r.input.buckets.findIndex(b => a >= b.lo && a < b.hi); ok(bi >= 0 && C.estPct(r, bi) === 1 && C.estPct(r, bi + 1) === 0.4 && C.estPct(r, bi + 2) === 0, 'range credit ' + r.id); }
-  if (r.input.type === 'number') { ok(C.estPct(r, a * 1.02) === 1 && C.estPct(r, a * 1.2) > 0.3 && C.estPct(r, a * 1.2) < 1 && C.estPct(r, a * 3) === 0, 'number near miss ' + r.id); }
+  if (r.input.type === 'number') { ok(C.estPct(r, a * 1.02) === 1 && C.estPct(r, a * 1.2) > (r.tight ? 0.2 : 0.3) && C.estPct(r, a * 1.2) < (r.tight ? 0.7 : 1) && C.estPct(r, a * 1.1) > 0.6 && C.estPct(r, a * 3) === 0, 'number near miss ' + r.id); }
   if (r.bench) ok(typeof r.bench() === 'string', 'bench ' + r.id);
   console.log('  est', r.id.padEnd(12), a.toFixed(3), r.unit);
 }
@@ -296,9 +302,11 @@ const CAPS = window.OXBOW_CAPS, BORD = window.OXBOW_BORD;
 
 // ---- the daily run's computed round and computed final: fixed by the day, and always playable
 for (let n = 4; n <= 400; n++) { for (const slot of [0, 1, 2, 3, 4]) { const id = `fill:${n}:${slot}`, r = Q.fillRound(id), again = Q.fillRound(id);
-    ok(r && r.id === id && r.fill && C.MODES[r.mode] && ['lang', 'est', 'order'].includes(r.engine) && r.prompt && JSON.stringify(r.choices || r.given || r.items) === JSON.stringify(again.choices || again.given || again.items), 'computed daily round ' + id);
+    ok(r && r.id === id && r.fill && C.MODES[r.mode] && ['lang', 'est', 'order', 'sort', 'match'].includes(r.engine) && r.prompt && JSON.stringify(r.choices || r.given || r.items || r.pairs) === JSON.stringify(again.choices || again.given || again.items || again.pairs), 'computed daily round ' + id);
     ok(C.readSecs(r) >= 2, 'reading time for ' + id);
-    if (r.engine === 'order') ok(r.items.length === 4 && r.items.every(x => x.t && x.v) && r.hints.length === 2 && r.explain && r.ends.length === 2, 'computed put-in-order round is complete ' + id);
+    if (r.engine === 'sort') ok(r.items.length === 5 && r.bins.length === 2 && r.hints.length === 2 && r.explain, 'computed sorting round is complete ' + id);
+    else if (r.engine === 'match') ok(r.pairs.length === 4 && r.hints.length === 2 && r.explain, 'computed matching round is complete ' + id);
+    else if (r.engine === 'order') ok(r.items.length === 4 && r.items.every(x => x.t && x.v) && r.hints.length === 2 && r.explain && r.ends.length === 2, 'computed put-in-order round is complete ' + id);
     else if (r.engine === 'lang') ok(r.correct >= 0 && r.correct < r.choices.length && Array.isArray(r.hints) && r.explain, 'computed choice round is complete ' + id); else ok(isFinite(r.answer()) && C.estPct(r, r.answer()) === 1, 'computed estimate round is complete ' + id); }
   const f = Q.fillFinal('fillfinal:' + n); ok(f && f.clue && f.answer && f.accept.includes(f.answer) && C.matches(f.answer, f.accept) && C.matches(f.answer.toLowerCase(), f.accept) && CAPS.some(c => c[1] === f.answer && f.clue.includes(c[0])), 'computed Final Clue ' + n); }
 ok(Q.fillRound('fill:x:1') === null && Q.fillRound('q:pin:1') === null && Q.fillFinal('f-kailash') === null, 'other ids are not computed rounds');
@@ -317,6 +325,10 @@ console.log('distinct questions seen per calculation type in 600 draws:', JSON.s
 
 // ---- pin targets, credit along a river, islets, and the speed bonus
 { const pins = GEO.filter(r => r.kind === 'imgpin' || r.kind === 'globe'); ok(pins.length >= 25 && pins.every(r => typeof r.target === 'string' && r.target.length > 8), 'every pin round says what the pin is scored against');
+  { const light = fs.readFileSync(path.join(ROOT, 'dist/bank-geo.js'), 'utf8'), heavy = fs.readFileSync(path.join(ROOT, 'dist/plates.js'), 'utf8'); // the plates travel apart from the rounds
+    ok(!/<path|<image|"svg"/.test(light) && light.length < 160000 && heavy.length > 500000, 'the rounds file carries no drawings: ' + light.length + ' ' + heavy.length);
+    const full = v => v.svg !== undefined ? v.svg : full.r.views[v.ext] && full(full.r.views[v.ext]) + v.add;
+    ok(C.plated() === true && GEO.every(r => { full.r = r; return r.views.every(v => typeof full(v) === 'string' && full(v).length > 60) && typeof full(r.reveal) === 'string' && full(r.reveal).length > 60; }), 'every plate and every reveal is whole again once the plates are in'); }
   const ts = GEO.find(r => r.id === 'tsangpo'); ok(/ringed/.test(ts.prompt) && /ringed/.test(ts.target) && ts.views.every(v => v.svg.includes('pl-ring')), 'the hairpin is ringed on the plate and named in the prompt');
   for (const r of GEO.filter(r => r.answer.along)) { const line = r.overlay.coordinates.flat(), far = line.reduce((a, p) => d3.geoDistance(p, [r.answer.lon, r.answer.lat]) > d3.geoDistance(a, [r.answer.lon, r.answer.lat]) ? p : a, line[0]);
     ok(C.kmToLine(far, r.overlay) < 1 && C.kmToLine([far[0], -60], r.overlay) > 1000 && C.pinPct(d3.geoDistance(far, [r.answer.lon, r.answer.lat]) * 6371, r.answer) < r.answer.along.pct, `${r.id}: the far end of the river is on the line and would otherwise score under the river credit`); }

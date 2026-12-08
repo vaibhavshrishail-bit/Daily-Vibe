@@ -182,6 +182,61 @@ function mohsoRound(id, ix) { // four minerals, softest first
   return ordered(id, 'earth', { title: 'Four minerals, softest first', tag: 'Mohs hardness', prompt: 'Put these four minerals in order, softest first. A harder mineral scratches a softer one.', ends: ['Softest', 'Hardest'], items: s.map(i => ({ t: MOHS[i], v: `${i + 1} on the Mohs scale` })),
     hints: [`${MOHS[s[2]]} is number ${s[2] + 1} on the ten-step Mohs scale.`, `${MOHS[s[0]]} is the softest of the four.`], explain: `On the ten-step Mohs scale: ${s.map(i => `${MOHS[i].toLowerCase()} ${i + 1}`).join(', ')}.`, sources: [SRC_S.mohs] });
 }
+/* Sort into two groups, and match pairs: more ways to play on tables the other families already use. No new facts. */
+const sorting = (id, mode, o) => ({ id, mode, engine: 'sort', quick: true, ...o }), matching = (id, mode, o) => ({ id, mode, engine: 'match', quick: true, ...o });
+const quints = n => { const out = []; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) for (let e = d + 1; e < n; e++) out.push([a, b, c, d, e]); return out; };
+const twoSided = items => { const k = items.filter(x => x.b === 0).length; return k >= 1 && k <= items.length - 1; };
+function plsRound(id, p, ix) { // five planets against the Earth on one measure; each differs from the Earth by the margin the two-planet rounds ask for
+  const P = PROPS[p]; if (!P || ix.includes(2) || ix.some(i => !plOK(p, i, 2))) return null; const E = PLANETS[2][P.k], items = ix.map(i => ({ t: PLANETS[i][0], b: PLANETS[i][P.k] < E ? 0 : 1, v: P.u(PLANETS[i][P.k]) })); if (!twoSided(items)) return null;
+  const more = items.filter(x => x.b === 1).length, mid = items[2];
+  return sorting(id, 'sky', { title: `Five planets against the Earth: ${P.name.toLowerCase()}`, tag: P.name, prompt: `${P.name}: is each planet’s figure less or more than the Earth’s? The Earth’s is ${P.u(E)}.`, bins: ['Less than the Earth', 'More than the Earth'], short: ['Less', 'More'], items,
+    hints: [`${more} of the five ${more === 1 ? 'has' : 'have'} more than the Earth.`, `For ${mid.t} the figure is ${mid.v}.`], explain: `The Earth: ${P.u(E)}. ${items.map(x => `${x.t} ${x.v}`).join(', ')}.`, sources: [SRC_S.nasa] });
+}
+function mohssRound(id, ref, ix) { // five minerals against a sixth: softer or harder
+  if (!(ref >= 2 && ref <= 7) || ix.includes(ref)) return null; const items = ix.map(i => ({ t: MOHS[i], b: i < ref ? 0 : 1, v: `${i + 1} on the Mohs scale` })); if (!twoSided(items)) return null;
+  const name = MOHS[ref].toLowerCase(), soft = Math.min(...ix);
+  return sorting(id, 'earth', { title: `Softer or harder than ${name}`, tag: 'Mohs hardness', prompt: `Would ${name} scratch it? Sort these five minerals into softer and harder than ${name}.`, bins: [`Softer than ${name}`, `Harder than ${name}`], short: ['Softer', 'Harder'], items,
+    hints: [`${MOHS[ref]} is number ${ref + 1} on the ten-step Mohs scale.`, `${MOHS[soft]} is the softest of the five.`], explain: `${MOHS[ref]} is ${ref + 1} on the Mohs scale. ${items.map(x => `${x.t} is ${x.v.split(' ')[0]}`).join(', ')}.`, sources: [SRC_S.mohs] });
+}
+export const PIVOTS = [1000, 1300, 1500, 1700, 1800, 1900];
+function evsRound(id, pivot, ix) { // five events, before or after a round year; none within HGAP years of it
+  if (!PIVOTS.includes(pivot) || ix.some(i => Math.abs(EV[i][1] - pivot) < HGAP)) return null; const items = ix.map(i => ({ t: cap1(EV[i][0]), b: EV[i][1] < pivot ? 0 : 1, v: String(EV[i][1]) })); if (!twoSided(items)) return null;
+  const before = items.filter(x => x.b === 0).length, one = items[1];
+  return sorting(id, 'hist', { title: `Before or after ${pivot}`, tag: 'Timeline', prompt: `Before or after the year ${pivot}? Sort these five.`, bins: [`Before ${pivot}`, `After ${pivot}`], short: ['Before', 'After'], items,
+    hints: [`${before} of the five came before ${pivot}.`, `${one.t}: ${one.v}.`], explain: items.slice().sort((a, b) => a.v - b.v).map(x => `${x.t} (${x.v})`).join('; ') + '.', sources: evSrc(...ix) });
+}
+function evmRound(id, ix) { // four events and their four years
+  const ys = ix.map(i => EV[i][1]); if (new Set(ys).size !== 4) return null; const s = ix.slice().sort((a, b) => EV[a][1] - EV[b][1]); for (let k = 1; k < 4; k++) if (EV[s[k]][1] - EV[s[k - 1]][1] < HGAP) return null;
+  const pairs = ix.map(i => [cap1(EV[i][0]), String(EV[i][1])]);
+  return matching(id, 'hist', { title: 'Four events, four years', tag: 'Timeline', prompt: 'Match each event to its year.', pairs, hints: [`${pairs[0][0]}: ${pairs[0][1]}.`, `${pairs[1][0]}: ${pairs[1][1]}.`], explain: s.map(i => `${EV[i][1]}: ${EV[i][0]}`).join('; ') + '.', sources: evSrc(...ix) });
+}
+// country names in another language that do not simply look like the English one
+const EXM = Object.fromEntries(EXL.filter(l => l !== 'ru').map(l => [l, EXIDX[l].filter(i => flat(EXO[i][1][l]).slice(0, 3) !== flat(EXO[i][0]).slice(0, 3))]));
+function exomRound(id, l, ix) {
+  const pool = EXM[l]; if (!pool || ix.some(i => !pool.includes(i))) return null; const pairs = ix.map(i => [EXO[i][1][l], EXO[i][0]]); if (new Set(pairs.map(p => flat(p[0]))).size !== 4) return null;
+  return matching(id, 'lang', { title: `Four countries in ${LANG(l)}`, tag: 'Country names', prompt: `Match each ${LANG(l)} name to its country.`, pairs, hints: [`“${pairs[0][0]}” is ${pairs[0][1]}.`, `“${pairs[1][0]}” is ${pairs[1][1]}.`], explain: `In ${LANG(l)}: ${pairs.map(p => `${p[0]} is ${p[1]}`).join('; ')}.`, sources: [MLE, CLDR] });
+}
+/* Built World: dated works, each from the page of its own name, read on December 8, 2026. The same four ways to play as the history table. */
+export const WORKS = [['the Great Pyramid of Giza is built', -2600, 'Great_Pyramid_of_Giza'], ['the Pantheon in Rome is completed', 126, 'Pantheon,_Rome'], ['Hagia Sophia is completed', 537, 'Hagia_Sophia'], ['the dome of Florence Cathedral is finished', 1436, 'Florence_Cathedral'],
+  ['the Globe Theatre is built', 1599, 'Globe_Theatre'], ['the Taj Mahal is completed', 1648, 'Taj_Mahal'], ['the Suez Canal opens', 1869, 'Suez_Canal'], ['the Eiffel Tower goes up', 1889, 'Eiffel_Tower'], ['the Wright Flyer first flies', 1903, 'Wright_Flyer'],
+  ['the Panama Canal opens', 1914, 'Panama_Canal'], ['the Golden Gate Bridge opens', 1937, 'Golden_Gate_Bridge'], ['the first working transistor is made', 1947, 'Transistor'], ['Concorde enters service', 1976, 'Concorde'], ['the World Wide Web is proposed', 1989, 'World_Wide_Web'],
+  ['the Channel Tunnel opens', 1994, 'Channel_Tunnel'], ['the Burj Khalifa opens', 2010, 'Burj_Khalifa']];
+export const WGAP = 10;
+const wy = y => y < 0 ? `around ${-y} BC` : y < 1000 ? `AD ${y}` : String(y), wSrc = (...ix) => ix.map(i => WP(WORKS[i][2].replace(/_/g, ' ').replace(',', ''), WORKS[i][2]));
+function bwfRound(id, i, j) {
+  const A = WORKS[i], B = WORKS[j]; if (Math.abs(A[1] - B[1]) < WGAP) return null; const aFirst = A[1] < B[1], W = aFirst ? A : B, L = aFirst ? B : A;
+  return base(id, 'built', { title: 'Which came first', tag: 'Which came first', prompt: 'Which came first?', ...two(cap1(A[0]), cap1(B[0]), aFirst), hints: [`The later one: ${wy(L[1])}.`], partsTitle: 'The years', parts: [{ n: wy(A[1]), en: cap1(A[0]) }, { n: wy(B[1]), en: cap1(B[0]) }], explain: `First: ${W[0]} (${wy(W[1])}). Later: ${L[0]} (${wy(L[1])}).`, sources: wSrc(i, j) });
+}
+const wSpaced = ix => { const s = ix.slice().sort((a, b) => WORKS[a][1] - WORKS[b][1]); for (let k = 1; k < s.length; k++) if (WORKS[s[k]][1] - WORKS[s[k - 1]][1] < WGAP) return null; return s; };
+function bwoRound(id, ix) {
+  const s = wSpaced(ix); if (!s) return null;
+  return ordered(id, 'built', { title: 'Four works in order', tag: 'Timeline', prompt: 'Put these four in order, earliest first.', ends: ['Earliest', 'Latest'], items: s.map(k => ({ t: cap1(WORKS[k][0]), v: wy(WORKS[k][1]) })),
+    hints: [`They run from ${wy(WORKS[s[0]][1])} to ${wy(WORKS[s[3]][1])}.`, `The earliest: ${WORKS[s[0]][0]}.`], explain: `In order: ${s.map(k => `${WORKS[k][0]} (${wy(WORKS[k][1])})`).join('; ')}.`, sources: wSrc(...ix) });
+}
+function bwmRound(id, ix) {
+  const s = wSpaced(ix); if (!s) return null; const pairs = ix.map(i => [cap1(WORKS[i][0]), wy(WORKS[i][1])]);
+  return matching(id, 'built', { title: 'Four works, four dates', tag: 'Timeline', prompt: 'Match each to its date.', pairs, hints: [`${pairs[0][0]}: ${pairs[0][1]}.`, `${pairs[1][0]}: ${pairs[1][1]}.`], explain: s.map(i => `${wy(WORKS[i][1])}: ${WORKS[i][0]}`).join('; ') + '.', sources: wSrc(...ix) });
+}
 const C_KMS = 299792.458;
 function plxRound(id, kind, i) {
   const P = PLANETS[i], E = PLANETS[2]; if (!P) return null;
@@ -429,7 +484,7 @@ function expRound(id, tpl, n) {
 }
 
 /* ================================================================ the register: ids, lists and counts */
-export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', ord4: 'hist', plo: 'sky', mohso: 'earth', sun: 'earth', sun4: 'earth', dayl: 'earth', solar: 'earth', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'earth', mohs4: 'earth', quake: 'earth',
+export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', bwf: 'built', bwo: 'built', bwm: 'built', ord4: 'hist', evs: 'hist', evm: 'hist', exom: 'lang', plo: 'sky', pls: 'sky', mohso: 'earth', mohss: 'earth', sun: 'earth', sun4: 'earth', dayl: 'earth', solar: 'earth', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'earth', mohs4: 'earth', quake: 'earth',
   codon: 'life', aa: 'life', dna: 'life', charg: 'life', abo: 'life', don: 'life', rec: 'life', punn: 'life', vent: 'life', card: 'life', mag: 'life', grow: 'life', hw: 'life',
   key: 'arts', deg: 'arts', degm: 'arts', iv: 'arts', semi: 'arts', triad: 'arts', beat: 'arts', bar: 'arts', metre: 'arts', foot: 'arts', hex: 'arts', mixl: 'arts', paper: 'arts', exp: 'exp', ...Object.fromEntries(LOGIC.map(k => [k, 'logic'])) };
 const range = n => Array.from({ length: n }, (_, i) => i), pairs = n => range(n).flatMap(i => range(n).filter(j => j > i).map(j => [i, j])), quads = n => { const out = []; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) out.push([a, b, c, d]); return out; };
@@ -440,7 +495,7 @@ const LISTS = {
   day: () => Object.keys(WORDS.days).flatMap(l => range(7).map(k => `q:day:${l}:${k}`)), mon: () => Object.keys(WORDS.months).flatMap(l => range(12).map(k => `q:mon:${l}:${k}`)), script: () => WORDS.own.map((o, i) => `q:script:${i}`),
   first: () => pairs(EV.length).filter(([i, j]) => firstOK(i, j)).map(p => `q:first:${p.join(':')}`), gap: () => pairs(EV.length).filter(([i, j]) => gapOK(i, j)).map(p => `q:gap:${p.join(':')}`), year: () => EV.map((e, i) => `q:year:${i}`),
   sun: () => CITIES.flatMap((c, i) => [0, 1, 2].map(s => `q:sun:${i}:${s}`)), dayl: () => CITIES.flatMap((c, i) => [0, 1].map(s => `q:dayl:${i}:${s}`)), solar: () => pairs(CITIES.length).filter(([i, j]) => solarOK(CITIES[i], CITIES[j])).map(p => `q:solar:${p.join(':')}`),
-  pl: () => PROPS.flatMap((P, p) => pairs(8).filter(([i, j]) => plOK(p, i, j)).map(x => `q:pl:${p}:${x.join(':')}`)), plo: () => PROPS.flatMap((P, p) => quads(8).map(x => `q:plo:${p}:${x.join(':')}`)), mohso: () => quads(10).map(x => `q:mohso:${x.join(':')}`), pl4: () => PROPS.flatMap((P, p) => quads(8).map(x => `q:pl4:${p}:${x.join(':')}`)),
+  pl: () => PROPS.flatMap((P, p) => pairs(8).filter(([i, j]) => plOK(p, i, j)).map(x => `q:pl:${p}:${x.join(':')}`)), bwf: () => pairs(WORKS.length).map(p => `q:bwf:${p.join(':')}`), bwo: () => quads(WORKS.length).map(x => `q:bwo:${x.join(':')}`), bwm: () => quads(WORKS.length).map(x => `q:bwm:${x.join(':')}`), plo: () => PROPS.flatMap((P, p) => quads(8).map(x => `q:plo:${p}:${x.join(':')}`)), pls: () => PROPS.flatMap((P, p) => quints(8).map(x => `q:pls:${p}:${x.join(':')}`)), mohss: () => range(10).flatMap(ref => quints(10).map(x => `q:mohss:${ref}:${x.join(':')}`)), mohso: () => quads(10).map(x => `q:mohso:${x.join(':')}`), pl4: () => PROPS.flatMap((P, p) => quads(8).map(x => `q:pl4:${p}:${x.join(':')}`)),
   plx: () => [...range(8).filter(i => i !== 2).flatMap(i => [`q:plx:w:${i}`, `q:plx:y:${i}`]), ...range(8).map(i => `q:plx:l:${i}`)], mohs: () => pairs(10).map(p => `q:mohs:${p.join(':')}`), mohs4: () => quads(10).map(x => `q:mohs4:${x.join(':')}`),
   quake: () => [4, 5, 6, 7, 8].flatMap(a => [1, 2, 3].filter(d => a + d <= 9).flatMap(d => ['a', 'e'].map(k => `q:quake:${a}:${a + d}:${k}`))),
   codon: () => range(64).map(i => `q:codon:${i}`), aa: () => AAK.map((x, k) => `q:aa:${k}`), dna: () => range(4096).filter(dnaOK).map(n => `q:dna:${n}`), charg: () => range(31).map(k => `q:charg:${k + 10}`),
@@ -466,6 +521,14 @@ export function moreRound(id) {
     case 'first': return v.length === 2 && sortedIdx(v, E) && firstOK(N[0], N[1]) ? firstRound(id, N[0], N[1]) : null;
     case 'era4': return v.length === 4 && sortedIdx(v, E) ? era4Round(id, N) : null;
     case 'ord4': return v.length === 4 && sortedIdx(v, E) ? ord4Round(id, N) : null;
+    case 'bwf': return v.length === 2 && sortedIdx(v, WORKS.length) ? bwfRound(id, N[0], N[1]) : null;
+    case 'bwo': return v.length === 4 && sortedIdx(v, WORKS.length) ? bwoRound(id, N) : null;
+    case 'bwm': return v.length === 4 && sortedIdx(v, WORKS.length) ? bwmRound(id, N) : null;
+    case 'evm': return v.length === 4 && sortedIdx(v, E) ? evmRound(id, N) : null;
+    case 'evs': return v.length === 6 && int(a) && sortedIdx(v.slice(1), E) ? evsRound(id, +a, N.slice(1)) : null;
+    case 'exom': return v.length === 5 && EXM[a] && sortedIdx(v.slice(1), EXO.length) ? exomRound(id, a, N.slice(1)) : null;
+    case 'pls': return v.length === 6 && int(a) && sortedIdx(v.slice(1), 8) ? plsRound(id, +a, N.slice(1)) : null;
+    case 'mohss': return v.length === 6 && int(a) && sortedIdx(v.slice(1), 10) ? mohssRound(id, +a, N.slice(1)) : null;
     case 'plo': return v.length === 5 && int(a) && sortedIdx(v.slice(1), 8) ? ploRound(id, +a, N.slice(1)) : null;
     case 'mohso': return v.length === 4 && sortedIdx(v, 10) ? mohsoRound(id, N) : null;
     case 'gap': return v.length === 2 && sortedIdx(v, E) && gapOK(N[0], N[1]) ? gapRound(id, N[0], N[1]) : null;
@@ -508,9 +571,13 @@ export function moreRound(id) {
   }
   return null;
 }
+const pickN = (rnd, n, k) => { const s = new Set(); while (s.size < k && n >= k) s.add(rnd(n)); return [...s].sort((x, y) => x - y); };
+const DRAW = { evm: rnd => `q:evm:${pickN(rnd, EV.length, 4).join(':')}`, evs: rnd => `q:evs:${PIVOTS[rnd(PIVOTS.length)]}:${pickN(rnd, EV.length, 5).join(':')}`,
+  exom: rnd => { const L = Object.keys(EXM).filter(l => EXM[l].length >= 8), l = L[rnd(L.length)], pool = EXM[l]; return `q:exom:${l}:${pickN(rnd, pool.length, 4).map(k => pool[k]).sort((x, y) => x - y).join(':')}`; } };
 // one question of a family that has not been asked on this device; rnd(k) gives a whole number below k
 export function moreNext(fam, asked, rnd) {
   if (!FAMILY[fam]) return null;
+  if (DRAW[fam]) { for (let t = 0; t < 200; t++) { const id = DRAW[fam](rnd); if (id && !asked.has(id) && moreRound(id)) return { id, sig: id }; } return null; }
   if (fam === 'era4' || fam === 'sun4' || fam === 'ord4') {
     for (let t = 0; t < 120; t++) { const pool = fam !== 'sun4' ? EV.length : CITIES.length, s = new Set(); while (s.size < 4 && pool >= 4) s.add(rnd(pool)); const id = fam !== 'sun4' ? `q:${fam}:${[...s].sort((x, y) => x - y).join(':')}` : `q:sun4:${rnd(3)}:${[...s].sort((x, y) => x - y).join(':')}`; if (pool >= 4 && !asked.has(id) && moreRound(id)) return { id, sig: id }; }
     return null;

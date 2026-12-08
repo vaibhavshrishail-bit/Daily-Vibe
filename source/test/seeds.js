@@ -1,7 +1,7 @@
 // Picks shuffle seeds that keep a round from coming back within a week (themed runs reuse rounds from the bank).
 const path = require('path'), esbuild = require('esbuild'); const ROOT = path.join(__dirname, '..');
 global.window = global; global.localStorage = { getItem: () => null, setItem() {} };
-require(path.join(ROOT, 'dist/bank-geo.js')); require(path.join(ROOT, 'src/bank.js'));
+require(path.join(ROOT, 'dist/bank-geo.js')); require(path.join(ROOT, 'dist/plates.js')); require(path.join(ROOT, 'src/bank.js'));
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/core.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(ROOT, 'test/.core.cjs'), logLevel: 'error' });
 const C = require('./.core.cjs');
 function cost(seeds, days = 126) {

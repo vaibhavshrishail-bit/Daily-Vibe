@@ -30,7 +30,8 @@ async function png(svgStr, out) {
     return o;
   });
   fs.writeFileSync(path.join(ROOT, 'dist/bank-geo.js'), 'window.OXBOW_GEO=' + JSON.stringify(clean) + ';\n');
-  console.log('geo rounds', geo.length, 'bytes', fs.statSync(path.join(ROOT, 'dist/bank-geo.js')).size);
+  console.log('geo rounds', geo.length, 'bytes', fs.statSync(path.join(ROOT, 'dist/bank-geo.js')).size); require('./lib').splitGeo();
+  console.log('split into rounds', fs.statSync(path.join(ROOT, 'dist/bank-geo.js')).size, 'and plates', fs.statSync(path.join(ROOT, 'dist/plates.js')).size);
   for (const r of geo) console.log(r.id.padEnd(16), r.kind.padEnd(9), 'views', r.views.length, 'bytes', JSON.stringify(r).length, r._cross ? 'cross=' + r._cross : '', r._stations ? r._stations.join('|') : '', r._gc ? JSON.stringify(r._gc) : '', r.answer.lat !== undefined ? `ans ${r.answer.lat},${r.answer.lon ?? ''}` : '');
   if (process.argv.includes('--preview')) {
     const dir = path.join(ROOT, 'test/plates'); fs.mkdirSync(dir, { recursive: true });

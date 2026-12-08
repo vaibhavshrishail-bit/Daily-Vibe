@@ -43,8 +43,8 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
       await setRange(5000); if (first) await T.shot('e-km-0'); await T.dock(); if (/Second look/.test(await T.text())) await T.dock(0);
       T.ok(/degree of arc is about 111 km/.test(await T.text()), 'distance reveal explains the mental route'); if (first) await T.shot('e-km-1');
     } else {
-      const kind = await page.evaluate(() => document.querySelector('.orditem') ? 'order' : document.querySelector('.opt') ? 'choice' : document.querySelector('.entry input') ? 'number' : 'slider');
-      if (kind === 'order') { while (await page.locator('.orditem:not(.placed)').count()) await page.locator('.orditem:not(.placed)').first().click(); } else if (kind === 'choice') await page.locator('.opt').first().click(); else if (kind === 'number') await page.locator('.entry input').fill('100'); else { const mid = await page.$eval('input[type=range]', e => (+e.min + +e.max) / 2); await setRange(mid * 0.9); }
+      const kind = await page.evaluate(() => document.querySelector('.srtrow') ? 'sort' : document.querySelector('.mtc') ? 'match' : document.querySelector('.orditem') ? 'order' : document.querySelector('.opt') ? 'choice' : document.querySelector('.entry input') ? 'number' : 'slider');
+      if (kind === 'sort') { for (const row of await page.locator('.srtrow').all()) await row.locator('.seg button').first().click(); } else if (kind === 'match') { for (let k = 0; k < 6 && await page.locator('.mtc .col >> nth=1 >> .mt:not(.done)').count(); k++) await page.locator('.mtc .col >> nth=1 >> .mt:not(.done)').first().click(); } else if (kind === 'order') { while (await page.locator('.orditem:not(.placed)').count()) await page.locator('.orditem:not(.placed)').first().click(); } else if (kind === 'choice') await page.locator('.opt').first().click(); else if (kind === 'number') await page.locator('.entry input').fill('100'); else { const mid = await page.$eval('input[type=range]', e => (+e.min + +e.max) / 2); await setRange(mid * 0.9); }
       if (first) await T.shot('e-math-0'); await T.dock(); if (/Second look/.test(await T.text())) await T.dock(0); if (first) await T.shot('e-math-1');
     }
     await page.waitForTimeout(300);
@@ -57,10 +57,10 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
   const st = await T.state();
   T.ok(new Set(ids).size === ids.length && new Set(st.asked).size === st.asked.length && st.asked.length === 25, 'no question repeats, and each is on the record (' + st.asked.length + ')');
   const got = k => k.reduce((a, x) => a + (fam[x] || 0), 0);
-  const GAME = { geo: ['pin', 'ns', 'n4', 'near', 'c4', 'area', 'a4', 'km', 'shape', 'cap', 'capof', 'bd'], est: ['math'], lang: ['exo', 'exol', 'day', 'mon', 'script'], hist: ['first', 'era4', 'gap', 'year', 'ord4'], sky: ['pl', 'pl4', 'plx', 'plo', 'math-sky'], earth: ['sun', 'sun4', 'dayl', 'solar', 'mohs', 'mohs4', 'quake', 'mohso', 'math-earth'],
-    life: ['codon', 'aa', 'dna', 'charg', 'abo', 'don', 'rec', 'punn', 'vent', 'card', 'mag', 'grow', 'hw'], arts: ['key', 'deg', 'degm', 'iv', 'semi', 'triad', 'beat', 'bar', 'metre', 'foot', 'hex', 'mixl', 'paper'], exp: ['exp'], logic: ['liar', 'order', 'scale', 'grid', 'digits', 'days'] };
+  const GAME = { geo: ['pin', 'ns', 'n4', 'near', 'c4', 'area', 'a4', 'km', 'shape', 'cap', 'capof', 'bd'], est: ['math'], lang: ['exo', 'exol', 'day', 'mon', 'script', 'exom'], hist: ['first', 'era4', 'gap', 'year', 'ord4', 'evs', 'evm'], sky: ['pl', 'pl4', 'plx', 'plo', 'pls', 'math-sky'], earth: ['sun', 'sun4', 'dayl', 'solar', 'mohs', 'mohs4', 'quake', 'mohso', 'mohss', 'math-earth'],
+    life: ['codon', 'aa', 'dna', 'charg', 'abo', 'don', 'rec', 'punn', 'vent', 'card', 'mag', 'grow', 'hw'], arts: ['key', 'deg', 'degm', 'iv', 'semi', 'triad', 'beat', 'bar', 'metre', 'foot', 'hex', 'mixl', 'paper'], exp: ['exp'], built: ['bwf', 'bwo', 'bwm'], logic: ['liar', 'order', 'scale', 'grid', 'digits', 'days'] };
   const perGame = Object.fromEntries(Object.keys(GAME).map(g => [g, got(GAME[g])]));
-  T.ok(Object.keys(perGame).length === 10 && Object.values(perGame).every(n => n === 2 || n === 3) && Object.values(perGame).reduce((a, b) => a + b, 0) === 24 && Object.keys(fam).length >= 16, 'in 24 rounds the ten games are dealt strictly in turn, two or three times each: ' + JSON.stringify(perGame) + ' ' + JSON.stringify(fam));
+  T.ok(Object.keys(perGame).length === 11 && Object.values(perGame).every(n => n === 2 || n === 3) && Object.values(perGame).reduce((a, b) => a + b, 0) === 24 && Object.keys(fam).length >= 16, 'in 24 rounds the eleven games are dealt strictly in turn, two or three times each: ' + JSON.stringify(perGame) + ' ' + JSON.stringify(fam));
   T.ok(Object.values(st.seen).flat().length === 0, 'no written round is used, so none is spent for the daily or the single games');
   T.ok(st.run.pts >= 0 && st.run.n === 24 && st.best.streak >= st.run.streak, 'run totals saved');
   T.ok(!st.daily['2026-12-05'] || !st.daily['2026-12-05'].results.length, 'the daily run is untouched');
@@ -71,7 +71,7 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
   console.log(ids.map((id, i) => `${String(i + 1).padStart(2)} ${id}`).join('\n'));
   // difficulty follows the streak: the same slot in the rota gives two easy options at streak 0 and four options from streak 5
   for (const [streak, kind, n] of [[0, 'ns', 2], [6, 'n4', 4], [20, 'n4', 4]]) {
-    const T2 = await open({ state: { ...seed, view: 'run', run: { n: 10, d: 10, pts: 500, streak, q: 10, recent: [], mc: { geo: 1 }, cur: null }, best: { streak } }, wait: 500 });
+    const T2 = await open({ state: { ...seed, view: 'run', run: { n: 11, d: 11, pts: 500, streak, q: 11, recent: [], mc: { geo: 1 }, cur: null }, best: { streak } }, wait: 500 });
     const id = (await T2.state()).run.cur.id; T2.ok(id.split(':')[1] === kind && await T2.page.locator('.opt').count() === n, `at a streak of ${streak} the latitude question has ${n} options (${id})`);
     if (streak === 6) await T2.shot('e-level1'); T.fails += await T2.done(); }
   const f = await T.done(); console.log(f ? `${f} FAILED` : 'ENDLESS RUN: ALL CHECKS PASSED'); process.exit(f ? 1 : 0);

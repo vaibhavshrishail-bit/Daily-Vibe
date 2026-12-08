@@ -18,7 +18,7 @@ async function open(opts = {}) {
   await page.route('**/config.js*', route => route.fulfill({ contentType: 'text/javascript', body: 'window.DAILY_VIBE=' + JSON.stringify(opts.config || { site: 'https://example.test/daily-vibe/' }) + ';' }));
   if (opts.setup) await opts.setup(page, ctx);
   await page.clock.setFixedTime(opts.date || new Date(2026, 11, 5, 10, 0, 0));
-  await page.goto(BASE); await page.waitForTimeout(opts.wait ?? 500);
+  await page.goto(BASE, opts.until ? { waitUntil: opts.until } : {}); await page.waitForTimeout(opts.wait ?? 500);
   const T = { browser, page, errs, fails: 0,
     ok(c, m) { if (!c) { T.fails++; console.log('  FAIL', m); } else if (opts.verbose) console.log('  ok', m); },
     async shot(name) { await page.waitForTimeout(250); await page.screenshot({ path: path.join(__dirname, 'shots', name + '.png'), fullPage: opts.full !== false }); },

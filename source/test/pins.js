@@ -1,6 +1,6 @@
 // Pin fairness at iPhone size: the stated target, credit for the right river, and islands that can be seen.
 const path = require('path'), { open } = require('./lib');
-global.window = global; require(path.join(__dirname, '../dist/bank-geo.js'));
+global.window = global; require(path.join(__dirname, '../dist/bank-geo.js')); require(path.join(__dirname, '../dist/plates.js'));
 const GEO = Object.values(global).find(v => Array.isArray(v) && v[0] && v[0].kind && v[0].views), R = id => GEO.find(r => r.id === id);
 const base = (id, g) => ({ v: 1, mute: false, calm: false, seen: { geo: [id], lang: [], est: [], exp: [] }, daily: {}, free: { mode: 'geo', id, sv: g ? { g, h: 0 } : {} }, view: 'free:geo', day: '2026-12-05' });
 let fails = 0;

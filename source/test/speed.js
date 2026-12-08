@@ -1,6 +1,6 @@
 // The daily speed bonus at iPhone size, on Daily № 4: start gate, the clock, each tier, the solid-answer rule, pausing, totals and sharing.
 const path = require('path'), { open } = require('./lib');
-global.window = global; require(path.join(__dirname, '../dist/bank-geo.js')); require(path.join(__dirname, '../src/bank.js')); require(path.join(__dirname, '../src/bank-more.js'));
+global.window = global; require(path.join(__dirname, '../dist/bank-geo.js')); require(path.join(__dirname, '../dist/plates.js')); require(path.join(__dirname, '../src/bank.js')); require(path.join(__dirname, '../src/bank-more.js'));
 const GEO = Object.values(global).find(v => Array.isArray(v) && v[0] && v[0].kind && v[0].views), ALL = [...GEO, ...Object.values(window.OXBOW_BANK).filter(Array.isArray).flat()], R = id => ALL.find(r => r.id === id);
 global.localStorage = { getItem: () => null, setItem() {} }; global.matchMedia = () => ({ matches: false }); require(path.join(__dirname, '../src/deep.js'));
 require('esbuild').buildSync({ entryPoints: [path.join(__dirname, '../src/core.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(__dirname, '.core-speed.cjs'), logLevel: 'error' });

@@ -9,22 +9,23 @@ A mobile-first educational arcade. Open it on a phone:
 - **Name first.** A new player picks a leaderboard name before anything is played, so every finished run counts.
 - **How to play.** Shown once, after the name and before the first game: four steps and a key to the squares.
   Settings can show it again. Anyone who played before it existed skips it.
-- **Today.** Five rounds and a final clue with a wager, the same for everyone on the same day. From Daily № 4 the
-  five rounds come from five different games, taken from a ring of all eight so that any eight runs in a row give
+- **Today.** Five rounds and a Final Clue with a wager, the same for everyone on the same day. From Daily № 4 the
+  five rounds come from five different games, taken from a ring of all twelve so that any twelve runs in a row give
   every game exactly five rounds; geography gets the same share as the rest. Four are written rounds and one slot,
-  moving along the run, is a computed question of that slot's game. No written round and no final clue is ever
+  moving along the run, is a computed question of that slot's game. No written round and no Final Clue is ever
   dealt twice.
 - **Speed bonus** (from Daily № 3). A solid answer, 60 points or more, earns +50 within 3 seconds, +30 within 10
   and +10 within 30, counted from the end of the reading time, a quarter of a second per word on screen. The reading time
   counts down beside the answer button, and the visible clock starts at 0:00 only when it runs out.
-- **Endless run.** The ten games strictly in turn, an equal share each. Computed questions only, so it never overlaps the daily: city pins, farther north or south,
+- **Endless run.** Eleven games strictly in turn, an equal share each (Field Guide has written questions only, so it sits this out). Computed questions only, so it never overlaps the daily: city pins, farther north or south,
   distances, which is closer, country sizes, outlines, capitals, borders and 21 kinds of calculation. It starts
   on well-known cities with wide margins and two options, and tightens after 5 and 15 solid rounds in a row.
   Each device keeps a record of what it has been asked and is never asked the same question twice.
-- **Single games.** Ten games playable on their own. Each first offers written rounds that have already run in
-  a daily, then its own computed questions, all outside the daily: Geography 3.9 million, Restless Earth 28,137, Night Sky 904,
-  Body of Evidence 4,621, Time Detective 4,531, Language Detective 3,023, Art of the Matter 752, Call the
-  Experiment 479, and Close Enough with fresh numbers every time. The endless run rotates through all eight.
+- **Single games.** Twelve games playable on their own. Each first offers written rounds that have already run in
+  a daily, then its own computed questions, all outside the daily: Geography 3.9 million, Restless Earth 28,837, Night Sky 977,
+  Body of Evidence 4,621, Time Detective 4,531, Language Detective 3,023, Process of Elimination 1,623, Art of the Matter 752,
+  Call the Experiment 479, Built World (computed from a table of sixteen dated works), and Close Enough with fresh numbers every
+  time. Field Guide has written questions only: they arrive through the daily and can be replayed afterwards.
 - **Leaderboard.** A daily board and an endless-streak board.
 - **Sharing a result is one tap.** The finished run has one button, Share result, fixed at the bottom of the screen.
   It opens the phone's share sheet with one link, which arrives as a card showing the score, the squares and each
@@ -43,14 +44,32 @@ A mobile-first educational arcade. Open it on a phone:
   of the day, about 8.5 on average. `source/src/difficulty.json` holds an estimate for every round and every Final Clue; rounds
   outside 4 to 8 are held back from the daily, and Final Clues rated 8 or more are dealt first. Twenty-two Final Clues were
   rewritten to ask for the harder detail of the same checked facts instead of the famous name. Number answers match exactly.
+- **Twelve games.** Field Guide (animals, plants, deep time) and Built World (bridges, canals, towers, inventions) joined on
+  December 8, 2026. The daily reads five games at a time from a ring of twelve, stepping by five. A game with written questions
+  only never takes the day's computed slot, and if its deck ever runs dry its place goes to a game outside that day's five.
+- **Three more hands-on formats** (December 8, 2026). Sort into two groups (before or after a year, inner or outer planet), match
+  four pairs, and tap the right part of a diagram. The diagrams are original drawings (a flower, a suspension bridge, the Earth's
+  layers, the atmosphere, the Moon's orbit). Sorting scores each item; matching scores each pair; a diagram is right or wrong.
+- **Your stats.** One screen worked out from the runs saved on the device: average score, questions answered, Final Clues right,
+  how much was wagered, a bar for each game, speed tiers, and the questions missed worst, each opening its review.
+- **Rating reminder and tuning.** The result screen keeps one line asking for the six difficulty ratings until they are given.
+  `node source/build/tune.js ratings.json` replaces the estimates in `difficulty.json` with players' averages once a question
+  has enough ratings (ten by default); the input is an export of the `difficulty` view.
+- **Harder at the easy end** (December 8, 2026). Close Enough rounds not yet played need a closer answer for full marks (three
+  quarters of the old margin on typed answers) and lose all credit sooner (six tenths of the old limit). A slider keeps its
+  full-marks width so that a slider stop can still earn it. Days 1 to 6 are scored as they were.
+- **A faster start.** The drawn map plates, about 690 KB of the geography data, travel in their own file (`plates.js`) and load
+  beside the game instead of ahead of it: what must arrive before the game can start fell from about 574 KB to about 344 KB
+  compressed. A map round, or the review of one, opened before the plates are in shows "Loading the map", asks again after six
+  seconds, and says so if that fails (`source/test/plates.js`).
 - **Look.** Gold leads (every main action and every choice you make), phthalo green seconds (the ground, edges, tabs, counters),
-  and neon cyan and magenta mark moments (hints, the clock, focus, summit marks, the final clue, a miss). The lines behind the
+  and neon cyan and magenta mark moments (hints, the clock, focus, summit marks, the Final Clue, a miss). The lines behind the
   page, the hero card, the icon, the link preview and the share picture are contour lines of a generated landscape
   (`source/src/topo.mjs`: a height field traced by marching squares, every fifth line firmer), drawn in faint gold.
   Anything tappable is raised off the page with a lighter face, a firm edge and a shadow, and sinks when pressed; panels that
   only inform are flat, and typing fields are sunk. The slowest speed tier is named Slow Solve.
-- **App icon and Home Screen.** The icon is the initials DV in gold on phthalo green, with a neon rim light, (`source/build/brand.js` draws every
-  size). Settings has an Add to Home Screen walkthrough worded for the browser in use; a web page cannot open that sheet itself on an iPhone.
+- **App icon and Home Screen.** The icon is the initials DV in gold on phthalo green, with a neon rim light (`source/build/brand.js` draws every
+  size); the same monogram is the mark in the page header. Settings has an Add to Home Screen walkthrough worded for the browser in use; a web page cannot open that sheet itself on an iPhone.
 - **Process of Elimination** joined on December 8, 2026: logic puzzles with one provable answer (who did it, the order of
   four runners, four boxes on the scales, whose pet, a number from its clues, days of the week). Each puzzle is built from the number
   in its id and kept only if trying every possibility leaves exactly one answer; `source/test/unit3.js` solves all 1,623 again with
@@ -62,7 +81,7 @@ A mobile-first educational arcade. Open it on a phone:
   evidence keep theirs), which spreads the right answer evenly over the four places.
 - **Hints.** Every round with hints has two: the first helps and leaves the question hard, the second helps a great deal without
   stating the answer. The button to take one sits under the question and in the button bar beside the answer button.
-- **Final clue.** The wager screen shows the two scores the day can end on, updating as the wager moves.
+- **Final Clue.** The wager screen shows the two scores the day can end on, updating as the wager moves.
 - **Moving to another phone.** Games, Settings, "Move to another phone" gives a ten-character code good for 14 days
   (`save_backup`); typing it on another phone brings the saved progress and the leaderboard identity across (`load_backup`).
 - **Review.** Each row of a finished run opens that question again: what was asked, the answer, what the player
@@ -77,7 +96,7 @@ A mobile-first educational arcade. Open it on a phone:
   **Friends boards** show the same scores for one group, joined through an invite link.
 - **Your record and past dailies.** Streaks, averages by game and a four-week calendar. A missed day can be
   played once for practice, off the leaderboard and off the streak.
-- **Milestones.** Seven ladders (days in a row, daily runs, best daily score, final clues right, Lightning
+- **Milestones.** Seven ladders (days in a row, daily runs, best daily score, Final Clues right, Lightning
   Solves, endless streak, questions answered) and four one-off feats, 37 in all. A milestone is kept once
   reached, and a missed day never takes one away. The counts behind them are kept for good in the device's
   saved state (`life`), because only the last 60 daily runs are stored.
@@ -87,8 +106,8 @@ A mobile-first educational arcade. Open it on a phone:
 
 ## The written bank
 
-197 rounds (40 geography, 18 language, 24 estimation, 21 experiments, 17 history, 23 space, 13 Earth, 18 life,
-23 arts), 45 final clues and 3 themed days. Every round was checked against the source linked on its reveal,
+223 rounds (40 geography, 18 language, 24 estimation, 21 experiments, 17 history, 24 space, 15 Earth, 18 life,
+13 nature, 17 arts, 16 built), 83 Final Clues and 3 themed days. Sixty-five of the Final Clues are rated 8 or more out of 10. Every round was checked against the source linked on its reveal,
 which was read on the day the round was written, and each carries a second, longer explanation. Rounds that could
 not be verified were left out. `source/src/shelf.json` lists rounds kept in the files but not dealt.
 
@@ -132,8 +151,9 @@ The repository root is the finished site, served as-is by GitHub Pages. There is
 | --- | --- |
 | `index.html` | page shell, styles, and the link-preview tags |
 | `app.js` | the game, bundled from `source/src` |
-| `bank-geo.js` | geography rounds with their maps, generated by `source/build` |
-| `bank.js`, `bank-more.js` | every other written round and the final clues |
+| `bank-geo.js` | geography rounds, generated by `source/build` |
+| `plates.js` | the drawn map plates for those rounds, loaded beside the game (`splitGeo` in `source/build/lib.js`) |
+| `bank.js`, `bank-more.js` | every other written round and the Final Clues |
 | `deep.js` | the longer explanation for the older rounds |
 | `cities.js` | the tables behind the endless run: cities, countries, capitals, borders, outlines |
 | `config.js` | the site address and the leaderboard database |

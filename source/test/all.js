@@ -1,14 +1,14 @@
 // Plays every round in the bank once in free play (forced by saved state), checking for errors and sane scoring.
 const { open } = require('./lib');
 const path = require('path');
-global.window = global; require(path.join(__dirname, '../dist/bank-geo.js')); require(path.join(__dirname, '../src/bank.js')); require(path.join(__dirname, '../src/bank-more.js'));
+global.window = global; require(path.join(__dirname, '../dist/bank-geo.js')); require(path.join(__dirname, '../dist/plates.js')); require(path.join(__dirname, '../src/bank.js')); require(path.join(__dirname, '../src/bank-more.js'));
 // the game puts each round's options in an id-seeded order when it loads the bank: load the same code so that the indexes here match
 global.localStorage = { getItem: () => null, setItem() {} }; global.matchMedia = () => ({ matches: false }); require('esbuild').buildSync({ entryPoints: [path.join(__dirname, '../src/core.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(__dirname, '.core.cjs'), logLevel: 'error' }); require('./.core.cjs');
 const SHELF = require('../src/shelf.json'), on = a => a.filter(r => !SHELF.includes(r.id));
 const GEO = on(window.OXBOW_GEO), B0 = window.OXBOW_BANK, B = { lang: on(B0.lang), est: on(B0.est), exp: on(B0.exp) };
 B.lang.forEach(r => { r.mode = 'lang'; }); B.est.forEach(r => { r.mode = 'est'; });
 // the newer categories reuse the evidence and estimate screens
-const MORE = ['hist', 'sky', 'earth', 'life', 'arts'].flatMap(m => on(B0[m]).map(r => Object.assign(r, { mode: m })));
+const MORE = ['hist', 'sky', 'earth', 'life', 'arts', 'field', 'built'].flatMap(m => on(B0[m]).map(r => Object.assign(r, { mode: m })));
 const only = process.argv[2] ? process.argv[2].split(',') : null, dark = process.argv.includes('--dark'), reduce = process.argv.includes('--reduce');
 const day = '2026-12-05';
 const seed = (mode, id, sv = {}) => ({ v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [], exp: [] }, daily: {}, free: { mode, id, sv }, view: 'free:' + mode, day });
@@ -49,6 +49,16 @@ const frac = (g, lon, lat) => g.type === 'lin' ? [(lon - g.lw) / (g.le - g.lw), 
     if (only && !only.includes(r.id)) continue;
     const res = await run(r.mode, r, async (T, page) => { await hints(page); await page.locator('.opt').nth(r.correct).click(); await T.dock(); });
     res.T.ok(res.score === 100 - 20 * r.hints.length, 'lang score ' + r.id + ' ' + res.stamp); res.T.ok(await res.T.page.locator('.parts').count() === 1, 'breakdown ' + r.id);
+    fails += await res.T.done();
+  }
+  for (const r of MORE.filter(r => ['sort', 'match', 'spot'].includes(r.engine))) { // the other hands-on rounds, each answered right
+    if (only && !only.includes(r.id)) continue;
+    const res = await run(r.mode, r, async (T, page) => { await hints(page); T.ok(await page.locator('#dock .btn').isDisabled(), 'the lock waits ' + r.id);
+      if (r.engine === 'sort') for (let i = 0; i < r.items.length; i++) await page.locator(`.srtrow[data-i="${i}"] .seg button[data-k="${r.items[i].b}"]`).click();
+      else if (r.engine === 'match') for (let k = 0; k < r.pairs.length; k++) { const l = await page.locator('.mt.sel').getAttribute('data-l'); await page.locator(`.mt[data-r="${l}"]`).click(); }
+      else await page.locator(`.spot [data-z="${r.correct}"]`).first().dispatchEvent('click'); // a part can sit under another one's center, so the tap is sent to the part itself
+      await T.dock(); });
+    res.T.ok(res.score === 100 - 20 * r.hints.length, r.engine + ' score ' + r.id + ' ' + res.stamp);
     fails += await res.T.done();
   }
   for (const r of MORE.filter(r => r.engine === 'order')) { // put in order: tap the items in the right order, then lock
