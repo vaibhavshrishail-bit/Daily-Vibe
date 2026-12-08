@@ -338,3 +338,8 @@ create or replace view public.difficulty with (security_invoker = true) as
          round(avg(r.score)) as avg_score
   from public.ratings r where not r.late group by r.day, r.slot, r.round_id, r.game;
 revoke all on public.difficulty from anon, authenticated;
+
+-- ---------------------------------------------------------------- each round's speed bonus on a shared card (December 8, 2026)
+-- shares.bonuses int[] and new_share2(..., p_bonuses int[]): see the migration "share_round_bonuses". new_share() is unchanged for older
+-- copies of the game except that it clears bonuses when a code is reused.
+alter table public.shares add column if not exists bonuses int[];

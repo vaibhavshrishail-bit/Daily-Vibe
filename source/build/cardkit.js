@@ -13,8 +13,8 @@ const base = `<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;width:$
 <div style="position:absolute;left:84px;top:52px;display:flex;align-items:center;gap:16px">${MARK(60)}<div style="font:400 56px/1 Marcellus;color:#e6c36a;letter-spacing:.04em">Daily Vibe</div></div>
 <div style="position:absolute;left:88px;top:398px;font:600 34px/1.35 'Exo 2';color:#e8f0ea">points in the daily run<br><span style="color:#ff4fa3;font-weight:700">Can you beat it?</span></div>
 <div style="position:absolute;left:${layout.sqX}px;top:${layout.sqY - 42}px;font:600 21px 'Exo 2';letter-spacing:.06em;color:#e6c36a">Round by round</div>
-${key(layout.sqX, 2, '85 or more')}${key(layout.sqX + 138, 1, '40 to 84')}${key(layout.sqX + 262, 0, 'under 40')}${key(layout.sqX + 384, 'd', 'final clue')}</body>`;
-const SETS = { BIG: { font: '400 236px Marcellus', size: 236, chars: '0123456789,?' }, MID: { font: '600 33px "Exo 2"', size: 33, chars: ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz’№−·' }, SMALL: { font: '700 25px "Exo 2"', size: 25, chars: '0123456789+−-,?' } };
+</body>`; // no key to the squares: the line under each score is that round's speed bonus, in italics
+const SETS = { BIG: { font: '400 236px Marcellus', size: 236, chars: '0123456789,?' }, MID: { font: '600 33px "Exo 2"', size: 33, chars: ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz’№−·' }, SMALL: { font: '700 25px "Exo 2"', size: 25, chars: '0123456789+−-,?' }, ITAL: { font: 'italic 600 23px "Exo 2"', size: 23, chars: '0123456789+−-,?' } };
 (async () => {
   const tmp = path.join(ROOT, 'dist/_kit.html'); fs.writeFileSync(tmp, base);
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), page = await browser.newPage({ viewport: { width: W, height: H } });

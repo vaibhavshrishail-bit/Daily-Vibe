@@ -34,7 +34,7 @@ export async function postScore(e) {
 // friends boards: a group is a name and a code; whoever has the code can join and see the group's scores
 export const createGroup = (name, device) => rpc('create_group', { p_name: name, p_device: device });
 // registers the numbers behind a shared result and returns the short code of its link (…/c/<code>/); the card picture is drawn from them
-export const newShare = body => rpc('new_share', body);
+export const newShare = body => rpc('new_share2', body).catch(x => { if (x.status !== 404) throw x; const { p_bonuses, ...old } = body; return rpc('new_share', old); }); // a database without the newer function
 // how hard a daily question felt, 1 to 10; answers with what everyone has said so far
 export const rateRound = body => rpc('rate_round', body);
 export const joinGroup = (code, device) => rpc('join_group', { p_code: code, p_device: device });

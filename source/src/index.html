@@ -506,6 +506,14 @@ input[type=range]::-moz-range-thumb{background:var(--mag);border-color:var(--pap
 .cardview{background:rgba(5,12,15,.95)}
 .cardbtns .btn:first-child{background:#ff4fa3;color:#1c0512}.cardbtns .btn.ghost{color:#e8f0ea;box-shadow:inset 0 0 0 1px #3a6a6a}
 .cardimg canvas{border-radius:16px 4px 16px 4px}
+/* the wager: the two places the score can land */
+.odds{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.odds>div{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--rule);border-radius:var(--leaf);background:var(--sheet)}
+.odds small{font:600 13px/1.2 var(--ui);color:var(--ink2)}.odds b{font:400 34px/1.1 var(--display);font-variant-numeric:tabular-nums}.odds span{font:500 13px/1.2 var(--ui);color:var(--ink2);font-variant-numeric:tabular-nums}
+.odds .win{border-color:var(--ok)}.odds .win b{color:var(--ok)}.odds .lose{border-color:var(--mag)}.odds .lose b{color:var(--mag)}
+.rate>summary{list-style:none;cursor:pointer}.rate>summary::-webkit-details-marker{display:none}.rate>summary h3{display:inline}
+.rate:not([open])>summary h3::after{content:" Change";color:var(--cy);font:600 13px var(--ui);margin-left:8px}
+.nudge{display:flex;flex-direction:column;gap:8px}.nudge .explain{margin:0}
 /* how hard was it: a row of ten for each question */
 .rate{display:flex;flex-direction:column;gap:0}.rate h3{margin-bottom:4px}.rate>.fine{margin:0 0 6px}
 .rq{display:flex;flex-direction:column;gap:7px;padding:11px 0 9px;border-top:1px solid var(--rule)}

@@ -620,12 +620,12 @@ const siteShort = () => (SITE || 'Daily Vibe').replace(/^https?:\/\//, '').repla
 const SHARING = new Set();
 function prepShare(D, place) {
   const k = Object.keys(S.daily).find(q => S.daily[q] === D);
-  if (!k || D.sc || SHARING.has(k) || !(SITE && boardOn()) || D.results.length !== 5 || !D.done) return;
+  if (!k || (D.sc && D.scv === 2) || SHARING.has(k) || !(SITE && boardOn()) || D.results.length !== 5 || !D.done) return; // scv 2: registered with each round's speed bonus
   const total = clamp(Math.round(D.total), 0, 1500), rounds = D.results.map(r => r.score), bonus = D.results.reduce((a, r) => a + (r.bonus || 0), 0);
   SHARING.add(k);
   newShare({ p_device: S.dev, p_day: k, p_n: D.n, p_total: total, p_rounds: rounds, p_bonus: bonus, p_fin: total - rounds.reduce((a, b) => a + b, 0) - bonus, p_detail: pattern(D),
-    p_rank: place ? place.rank : null, p_of: place ? place.total : null, p_streak: D.late ? 0 : dayStreak(), p_late: !!D.late })
-    .then(code => { if (Number.isInteger(code)) { D.sc = `${code}/?k=${Math.random().toString(36).slice(2, 8)}`; save(); } }).catch(() => { /* the plain link still works */ }).finally(() => SHARING.delete(k));
+    p_rank: place ? place.rank : null, p_of: place ? place.total : null, p_streak: D.late ? 0 : dayStreak(), p_late: !!D.late, p_bonuses: D.results.map(r => r.bonus || 0) })
+    .then(code => { if (Number.isInteger(code)) { D.sc = `${code}/?k=${Math.random().toString(36).slice(2, 8)}`; D.scv = 2; save(); } }).catch(() => { /* the plain link still works */ }).finally(() => SHARING.delete(k));
 }
 function shareResult(D, place) {
   const total = clamp(Math.round(D.total), 0, 1500), url = SITE ? (D.sc ? `${SITE}c/${D.sc}` : `${SITE}s/${total}/`) : '';
@@ -640,6 +640,15 @@ function shareCard(D, place) {
   const lines = [...(D.late ? ['Played late, for practice'] : []), ...(place ? [`${ord(place.rank)} of ${place.total} on the day’s board`] : []), ...(streak >= 2 && !D.late ? [`${streak}-day streak`] : [])];
   const total = clamp(Math.round(D.total), 0, 1500);
   showCard({ tag: `№ ${D.n}`, big: fmt(D.total), bigLabel: `points on ${dayLabel(new Date(yy, mm - 1, dd))}`, pattern: pattern(D), lines, site: siteShort() }, shareText(D, place), `Result card for Daily number ${D.n}`, SITE ? (D.sc ? `${SITE}c/${D.sc}` : `${SITE}s/${total}/`) : '', null);
+}
+
+// After a first finished run, in a browser tab: how to keep the game one tap away. Shown until dismissed, never when already installed.
+function installNudge() {
+  const installed = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  if (installed || S.a2hs || !Object.values(S.daily).some(d => d.done)) return null;
+  const box = el('<section class="card nudge"><h3>Keep it one tap away</h3><p class="explain">Add Daily Vibe to your Home Screen: open your browser’s share menu and choose “Add to Home Screen”. It then opens like an app.</p></section>');
+  const b = button('Got it', () => { S.a2hs = 1; save(); box.remove(); }, 'ghost small'); b.style.alignSelf = 'flex-start'; box.append(b);
+  return box;
 }
 
 /* ---------------------------------------------------------------- how hard was it? A 1 to 10 rating for each question of a finished daily.
@@ -657,8 +666,9 @@ function rateBlock(D, key) {
   D.rate ??= {};
   const items = [...D.results.map((r, i) => ({ slot: i, k: String(i + 1), name: MODES[gameOf(r.mode)].name, title: (getRound(r.id) || {}).title || '' })), { slot: D.results.length, k: 'F', name: 'Final clue', title: (getFinal(D.fid) || {}).category || '' }];
   const stat = i => { const st = D.rstat && D.rstat[i]; return D.rate[i] && st && st[0] >= 2 ? `Everyone so far: ${st[1]} from ${st[0]} ratings` : ''; };
-  const box = el(`<section class="card rate" aria-label="Rate the difficulty of each question"><h3>How hard was each question?</h3><p class="fine">Tap a number for each: 1 is no trouble at all, 10 is very hard. It helps set the difficulty of future runs.</p>${items.map(it =>
-    `<div class="rq" data-s="${it.slot}"><p><span class="k">${it.k}</span> <b>${esc(it.name)}</b> <span class="d">${esc(it.title)}</span></p><div class="scale" role="radiogroup" aria-label="${esc(it.name)}: difficulty from 1 to 10">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<button type="button" role="radio" aria-checked="${D.rate[it.slot] === v}" data-v="${v}">${v}</button>`).join('')}</div><p class="avg" aria-live="polite">${esc(stat(it.slot))}</p></div>`).join('')}<p class="fine thanks" aria-live="polite"></p></section>`);
+  const full = Object.keys(D.rate).length >= items.length;
+  const box = el(`<details class="card rate"${full ? '' : ' open'}><summary><h3>${full ? 'Difficulty rated. Thank you.' : 'How hard was each question?'}</h3></summary><p class="fine">Tap a number for each: 1 is no trouble at all, 10 is very hard. It helps set the difficulty of future runs.</p>${items.map(it =>
+    `<div class="rq" data-s="${it.slot}"><p><span class="k">${it.k}</span> <b>${esc(it.name)}</b> <span class="d">${esc(it.title)}</span></p><div class="scale" role="radiogroup" aria-label="${esc(it.name)}: difficulty from 1 to 10">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<button type="button" role="radio" aria-checked="${D.rate[it.slot] === v}" data-v="${v}">${v}</button>`).join('')}</div><p class="avg" aria-live="polite">${esc(stat(it.slot))}</p></div>`).join('')}<p class="fine thanks" aria-live="polite"></p></details>`);
   const thanks = $('.thanks', box), tally = () => { const n = Object.keys(D.rate).length; thanks.textContent = n >= items.length ? 'All six rated. Thank you.' : n ? `${n} of ${items.length} rated.` : ''; };
   const onStat = i => { const p = $(`.rq[data-s="${i}"] .avg`, box); if (p) p.textContent = stat(i); };
   $$('.rq', box).forEach(rq => $$('button', rq).forEach(b => b.addEventListener('click', () => {
@@ -876,15 +886,17 @@ function finalUI(D) {
   const F = getFinal(D.fid), bank = sum(D); D.fs ??= 'wager'; D.wager ??= Math.round(bank / 2 / 5) * 5;
   const parts = [metaRow(`Daily № ${D.n}${D.late ? ', played late' : ''}, final clue`, 'Wager and answer')];
   if (D.fs === 'wager') {
-    parts.push(P('sub', 'The category is'), el(`<h1 class="cat">${esc(F.category)}</h1>`), P('explain', `You have <b>${fmt(bank)}</b> points. Wager any part of them. A right answer adds your wager; a wrong one takes it away.`));
+    parts.push(P('sub', 'The category is'), el(`<h1 class="cat">${esc(F.category)}</h1>`), P('explain', `You have <b>${fmt(bank)}</b> points. You know the category but not the clue. Choose how many points to risk on it, then the clue appears.`));
     const box = el(`<div style="display:flex;flex-direction:column;gap:10px"><div class="readout"><span>${D.wager}</span><small>points wagered</small></div><div class="slide"><button type="button" aria-label="Wager less">−</button><input type="range" id="wager" min="0" max="${bank}" step="5" value="${D.wager}" aria-label="Your wager"><button type="button" aria-label="Wager more">+</button></div><div class="wchips">${[['None', 0], ['Quarter', 0.25], ['Half', 0.5], ['All of it', 1]].map(([n, f]) => `<button type="button" class="btn ghost small" data-f="${f}">${n}</button>`).join('')}</div></div>`);
-    const range = $('input', box), out = $('.readout span', box), set = v => { D.wager = clamp(Math.round(v / 5) * 5, 0, bank); if (v >= bank) D.wager = bank; range.value = D.wager; out.textContent = D.wager; save(); };
+    const odds = el('<div class="odds" aria-live="polite"><div class="win"><small>If you are right</small><b></b><span></span></div><div class="lose"><small>If you are wrong</small><b></b><span></span></div></div>');
+    const showOdds = () => { const [w, l] = $$('.odds > div', odds); $('b', w).textContent = fmt(bank + D.wager); $('span', w).textContent = `${fmt(bank)} + ${fmt(D.wager)}`; $('b', l).textContent = fmt(bank - D.wager); $('span', l).textContent = `${fmt(bank)} − ${fmt(D.wager)}`; };
+    const range = $('input', box), out = $('.readout span', box), set = v => { D.wager = clamp(Math.round(v / 5) * 5, 0, bank); if (v >= bank) D.wager = bank; range.value = D.wager; out.textContent = D.wager; showOdds(); save(); };
     range.addEventListener('input', () => set(+range.value)); const [dn, up] = $$('.slide button', box); dn.addEventListener('click', () => set(D.wager - 5)); up.addEventListener('click', () => set(D.wager + 5));
     $$('.wchips button', box).forEach(b => b.addEventListener('click', () => set(bank * +b.dataset.f)));
-    if (bank > 0) parts.push(box); else { D.wager = 0; parts.push(P('sub', 'Nothing to wager today, so this one is for pride.')); }
+    if (bank > 0) { showOdds(); parts.push(box, odds, P('fine', 'Your day’s score will be one of these two numbers. Strong on this category? Risk more. Not your subject? Risk less, or nothing.')); } else { D.wager = 0; parts.push(P('sub', 'Nothing to wager today, so this one is for pride.')); }
     mount(parts); dock(button('Lock wager and see the clue', () => { D.fs = 'clue'; save(); sfx.pin(); render(); }));
   } else if (D.fs === 'clue') {
-    parts.push(P('sub', `${esc(F.category)}. You wagered <b>${fmt(D.wager)}</b>.`), el(`<p class="clue">${esc(F.clue)}</p>`));
+    parts.push(P('sub', `${esc(F.category)}. You wagered <b>${fmt(D.wager)}</b>${D.wager ? `: right makes your score <b>${fmt(bank + D.wager)}</b>, wrong makes it <b>${fmt(bank - D.wager)}</b>` : ''}.`), el(`<p class="clue">${esc(F.clue)}</p>`));
     const box = el(`<div class="entry"><input id="final-answer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Your answer" placeholder="Your answer" value="${esc(D.ft || '')}"></div>`), i = $('input', box);
     const submit = () => { const t = i.value.trim(); if (!t) return; const ok = matches(t, F.accept); D.fin = { text: t, ok }; D.fs = 'done'; D.total = Math.max(0, bank + (ok ? D.wager : -D.wager)); save(); (ok ? sfx.good : sfx.miss)(); render(); };
     const lock = button('Submit answer', submit); lock.disabled = !i.value.trim();
@@ -935,7 +947,7 @@ function summaryUI(D) {
   const ta = el(`<textarea class="share" id="share-text" readonly aria-label="Result as text">${esc(shareText(D, place))}</textarea>`);
   const more = el('<details class="more"><summary>Other ways to share</summary><div></div></details>');
   $('div', more).append(P('fine', 'The button at the bottom of the screen sends your result as one link. These are for when a link will not do.'), button('Picture of the result', () => shareCard(D, place), 'ghost'), ta, button('Copy as text', () => copyText(ta.value, 'Copied. No answers in it.'), 'ghost'));
-  parts.push(rateBlock(D, key), D.late ? button('Back to the games', () => go('home'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily run unlocks at midnight, your time. Missing a day costs nothing.'), more, el('<h2 class="h1" style="font-size:22px;margin-top:6px">Keep playing</h2>'), runCard(), modeList());
+  parts.push(rateBlock(D, key), D.late ? button('Back to the games', () => go('home'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily run unlocks at midnight, your time. Missing a day costs nothing.'), more, installNudge(), button('More to play: the endless run and single games', () => go('home'), 'ghost'));
   mount(parts); dock(button('Share result', () => shareResult(D, place)));
   if (D.late || !(boardOn() && S.name)) prepShare(D, null);
   // where the score stands today, once it has reached the board
