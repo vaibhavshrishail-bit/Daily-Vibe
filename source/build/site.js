@@ -11,7 +11,7 @@ const BUILD = new Date().toISOString().slice(0, 10) + '.' + srcHash.digest('hex'
 const CSS = /<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(path.join(ROOT, 'src/index.html'), 'utf8'))[1] + '\n#app{visibility:visible!important}';
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/app.js')], bundle: true, minify: true, format: 'iife', target: ['safari15', 'chrome100'], outfile: dist('app.js'), legalComments: 'none', define: { __BUILD__: JSON.stringify(BUILD), __CSS__: JSON.stringify(CSS) } });
 for (const f of fs.readdirSync(path.join(ROOT, 'src/brand'))) fs.copyFileSync(path.join(ROOT, 'src/brand', f), dist(f));
-fs.writeFileSync(dist('manifest.webmanifest'), JSON.stringify({ name: 'Daily Vibe', short_name: 'Daily Vibe', description: 'Five rounds and a wagered final clue: maps, languages, science and mental math.', start_url: './', scope: './', display: 'standalone', background_color: '#07120e', theme_color: '#07120e',
+fs.writeFileSync(dist('manifest.webmanifest'), JSON.stringify({ name: 'Daily Vibe', short_name: 'Daily Vibe', description: 'Five rounds and a wagered final clue: maps, languages, science and mental math.', start_url: './', scope: './', display: 'standalone', background_color: '#030907', theme_color: '#030907',
   icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, null, 1));
 for (const f of ['index.html', 'bank.js', 'bank-more.js', 'deep.js', 'config.js']) fs.copyFileSync(path.join(ROOT, 'src', f), dist(f));
 // The page names its build and asks for its scripts by that build, so a cached page can never run with scripts from another build.
@@ -26,7 +26,7 @@ for (const f of ['index.html', 'bank.js', 'bank-more.js', 'deep.js', 'config.js'
   const cards = path.join(ROOT, 'share'), site = /site:\s*'([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'src/config.js'), 'utf8'))[1];
   if (fs.existsSync(path.join(cards, '1500.png'))) {
     fs.rmSync(dist('s'), { recursive: true, force: true }); fs.mkdirSync(dist('s'));
-    const shell = html.replace(/<style>[\s\S]*?<\/style>/, '<style>html{background:#edf2ee}@media (prefers-color-scheme:dark){html{background:#07120e}}#app{visibility:hidden}</style>').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">');
+    const shell = html.replace(/<style>[\s\S]*?<\/style>/, '<style>html{background:#edf2ee}@media (prefers-color-scheme:dark){html{background:#030907}}#app{visibility:hidden}</style>').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">');
     const strip = h => h.replace(/<title>[^<]*<\/title>\n?/, '').replace(/<meta (?:name="description"|property="og:[^"]+"|name="twitter:[^"]+")[^>]*>\n?/g, '');
     for (let n = 0; n <= 1500; n++) {
       const t = `${n.toLocaleString('en-US')} points on Daily Vibe. Can you beat it?`, d = 'Five rounds and a wagered final clue, the same for everyone each day. Maps, languages, science and mental math.', img = `${site}s/${n}.png`;
@@ -40,7 +40,7 @@ for (const f of ['index.html', 'bank.js', 'bank-more.js', 'deep.js', 'config.js'
   const dbUrl = (/url:\s*'([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'src/config.js'), 'utf8')) || [])[1];
   if (dbUrl && fs.existsSync(path.join(cards, 'cardkit.bin'))) {
     fs.copyFileSync(path.join(cards, 'cardkit.bin'), dist('cardkit.bin')); fs.rmSync(dist('c'), { recursive: true, force: true }); fs.mkdirSync(dist('c'));
-    const shell = html.replace(/<style>[\s\S]*?<\/style>/, '<style>html{background:#07120e}#app{visibility:hidden}</style>').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">');
+    const shell = html.replace(/<style>[\s\S]*?<\/style>/, '<style>html{background:#030907}#app{visibility:hidden}</style>').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">');
     const strip = h => h.replace(/<title>[^<]*<\/title>\n?/, '').replace(/<meta (?:name="description"|property="og:[^"]+"|name="twitter:[^"]+")[^>]*>\n?/g, '');
     const t = 'A Daily Vibe result. Can you beat it?', d = 'Five rounds and a wagered final clue, the same for everyone each day. Maps, languages, science, history, music and mental math.';
     for (let n = 0; n < 3000; n++) {
