@@ -27,7 +27,7 @@ let fails = 0, pages = 0;
     const D = dayWith(ids.map(([id, mode], i) => ({ id, mode, score: i === 4 ? 0 : 100, max: 100, hints: 0, detail: i === 4 ? '305% off' : 'right', pct: i === 4 ? 0 : 1, ...(i === 1 ? { bonus: 50, tier: 'Lightning Solve' } : {}) })), { wager: 580, fin: { text: 'hemoglobin', ok: true }, total: 1030 });
     const T = await open({ state: { ...base(), daily: { '2026-12-08': D } }, date: at(8) }); const { page } = T;
     let t = await T.text();
-    T.ok(await page.locator('.rows.tap button').count() === 6 && /Tap a round to see its question, the answer and the source/.test(t), 'the result screen offers all five rounds and the final clue for review');
+    T.ok(await page.locator('.rows.tap button').count() === 6 && /Tap a round to see its question, the answer and the source/.test(t), 'the result screen offers all five rounds and the Final Clue for review');
     T.ok(/A pilgrim king: right, lightning solve \+50/.test(t) && /Thirty seconds a mile: 305% off/.test(t), 'and its rows still read as before');
     await T.shot('v-summary');
     await page.locator('.rows.tap button').nth(1).click(); await page.waitForTimeout(300); t = await T.text();
@@ -37,12 +37,12 @@ let fails = 0, pages = 0;
     await T.dock(1); await page.waitForTimeout(300); t = await T.text(); T.ok(/round 3 of 5/.test(t) && /Which one is the language of Kolkata/.test(t) && await page.locator('.ev div').count() === 1, 'Next question moves on, and the evidence is shown again');
     await T.dock(0); await page.waitForTimeout(300); T.ok(/round 2 of 5/.test(await T.text()), 'Previous steps back');
     await T.dock(1); await T.dock(1); await T.dock(1); await page.waitForTimeout(300); t = await T.text();
-    T.ok(/round 5 of 5/.test(t) && /The answer:/.test(t) && /305% off/.test(t) && /The quick route/.test(t) && await page.locator('svg.line').count() === 0 && /The final clue/.test(await page.locator('#dock').innerText()), 'the estimate round shows the question, the answer and the working, without a marker for an unknown guess');
+    T.ok(/round 5 of 5/.test(t) && /The answer:/.test(t) && /305% off/.test(t) && /The quick route/.test(t) && await page.locator('svg.line').count() === 0 && /The Final Clue/.test(await page.locator('#dock').innerText()), 'the estimate round shows the question, the answer and the working, without a marker for an unknown guess');
     await T.dock(1); await page.waitForTimeout(300); t = await T.text();
-    T.ok(/final clue/.test(t) && /The category was/.test(t) && (await page.locator('.clue').innerText()).length > 30 && /Answer:/.test(t) && /You wrote: hemoglobin/.test(t) && /wager won/.test(t), 'the final clue page shows the clue, the answer and what was written');
+    T.ok(/Final Clue/.test(t) && /The category was/.test(t) && (await page.locator('.clue').innerText()).length > 30 && /Answer:/.test(t) && /You wrote: hemoglobin/.test(t) && /wager won/.test(t), 'the Final Clue page shows the clue, the answer and what was written');
     await T.shot('v-final');
     await T.dock(1); await page.waitForTimeout(300); T.ok(await page.locator('#share-text').count() === 1 && await page.locator('.rows.tap button').count() === 6, 'and leads back to the result');
-    await page.locator('.rows.tap button').nth(5).click(); await page.waitForTimeout(300); T.ok(/final clue/.test(await T.text()), 'the final clue row opens its own page');
+    await page.locator('.rows.tap button').nth(5).click(); await page.waitForTimeout(300); T.ok(/Final Clue/.test(await T.text()), 'the Final Clue row opens its own page');
     await page.locator('.btn.ghost.small', { hasText: 'Back to the result' }).click(); await page.waitForTimeout(300); T.ok(await page.locator('#share-text').count() === 1, 'the link at the top leads back too');
     fails += await T.done(); }
 
@@ -81,7 +81,7 @@ let fails = 0, pages = 0;
       if (!good) T.ok(false, `review page for ${five[j].id}: ${JSON.stringify(info).slice(0, 200)}`); pages++;
       await page.locator('#dock .btn').last().click();
     }
-    await page.waitForTimeout(140); T.ok(/final clue/.test(await T.text()), `${five.map(r => r.id).join(', ')}: all open`);
+    await page.waitForTimeout(140); T.ok(/Final Clue/.test(await T.text()), `${five.map(r => r.id).join(', ')}: all open`);
     fails += await T.done();
   }
   console.log(fails ? `${fails} FAILED` : `REVIEW: ALL CHECKS PASSED (${pages} round pages opened)`); process.exit(fails ? 1 : 0);

@@ -95,14 +95,20 @@ const deckOf = r => r.mode === 'geo' ? (r.opener ? 'opener' : 'geo') : r.mode;
 // Days already in the ledger keep the games they had. The ring is read five at a time, moving on by a step that shares no factor
 // with the number of games, so the mix of five changes from day to day and any full cycle gives every game five rounds.
 export const GAMES = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts', 'logic', 'earth'];
+export const ROUND_BAND = [4, 8], FINAL_MIN = 8;
 const gcd = (a, b) => b ? gcd(b, a % b) : a, STEP = [5, 3, 7, 11].find(s => gcd(s, GAMES.length) === 1);
 export const ringGames = k => [0, 1, 2, 3, 4].map(j => GAMES[(STEP * k + j) % GAMES.length]);
 export function makeSchedule(seed, ledger = SERVED) {
   const themed = new Set(B.themes.flatMap(t => t.rounds)), served = ledger.flatMap(d => d.rounds).filter(id => ROUND[id]);
   const deck = (list, sd, head) => [...head.filter(id => list.some(r => r.id === id)), ...shuffled(ids(list.filter(r => !themed.has(r.id) && !head.includes(r.id))), sd)];
   const POOL = {};
-  ['opener', 'geo', ...SIDE].forEach((k, i) => { POOL[k] = deck(Object.values(ROUND).filter(r => deckOf(r) === k), seed + i * 7919, served); });
-  const FINALS = deck(B.finals.filter(f => !RESERVE.includes(f.id)), seed + 99991, ledger.map(d => d.final)).map(id => B.finals.find(f => f.id === id));
+  // Difficulty targets, set on December 8, 2026: a daily round is rated 4 to 8 out of 10, and the Final Clue is the hardest question of
+  // the day, about 8.5 on average. Rounds outside that band are not dealt in the daily (days already played keep theirs). Final Clues
+  // rated 8 or more are dealt first; the gentler ones wait until those run out.
+  const inBand = r => { const d = diffOf(r.id, r.mode); return d >= ROUND_BAND[0] && d <= ROUND_BAND[1]; };
+  ['opener', 'geo', ...SIDE].forEach((k, i) => { POOL[k] = deck(Object.values(ROUND).filter(r => deckOf(r) === k && (served.includes(r.id) || inBand(r))), seed + i * 7919, served); });
+  const pick = B.finals.filter(f => !RESERVE.includes(f.id)), hardF = f => (DIFF[f.id] ?? 0) >= FINAL_MIN;
+  const FINALS = [...deck(pick.filter(hardF), seed + 99991, ledger.map(d => d.final)), ...deck(pick.filter(f => !hardF(f)), seed + 99992, ledger.map(d => d.final))].map(id => B.finals.find(f => f.id === id));
   const ptr = Object.fromEntries(Object.keys(POOL).map(k => [k, 0])), plans = [], used = new Set(), usedFinal = new Set(); let turn = 0, themeNo = 0; // turn counts the variety days so far
   const take = keys => { for (const k of keys) while (ptr[k] < POOL[k].length) { const id = POOL[k][ptr[k]++]; if (!used.has(id)) { used.add(id); return id; } } return null; };
   const build = n => {
@@ -192,7 +198,9 @@ export const norm = s => us(String(s).toLowerCase()).normalize('NFD').replace(/[
 function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
 export function matches(guess, accept) {
   const g = norm(guess); if (!g) return false;
-  return accept.some(a => { const t = norm(a); if (g === t) return true; const slack = t.length <= 4 ? 0 : t.length <= 8 ? 1 : 2; if (lev(g, t) <= slack) return true; return t.length >= 5 && (' ' + g + ' ').includes(' ' + t + ' '); });
+  return accept.some(a => { const t = norm(a); if (g === t) return true;
+    if (/^\d+$/.test(t)) { const nums = g.match(/\d+/g) || []; return nums.length === 1 && nums[0] === t; } // a number is never matched loosely: 2061 is not 2062, but “in 2061” is fine
+    const slack = t.length <= 4 ? 0 : t.length <= 8 ? 1 : 2; if (lev(g, t) <= slack) return true; return t.length >= 5 && (' ' + g + ' ').includes(' ' + t + ' '); });
 }
 export const miles = km => km * 0.621371;
 export const offText = km => km < 1 ? 'on the spot' : `${fmt(km < 20 ? km : Math.round(km / (km < 200 ? 1 : km < 2000 ? 10 : 50)) * (km < 200 ? 1 : km < 2000 ? 10 : 50), km < 20 ? 1 : 0)} km (${fmt(miles(km), km < 20 ? 1 : 0)} mi) off`;

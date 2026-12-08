@@ -72,7 +72,7 @@ const tier0 = ms => ms <= 3000 ? ['Lightning Solve', 50] : ms <= 10000 ? ['Sprin
   d = await D(); T.ok(d.results[4].tier && d.results[4].bonus === (d.results[4].score >= 60 ? tier0(Math.max(0, d.results[4].ms - d.results[4].read))[1] : 0), 'round 5 scored under the same rule');
   await page.locator('.report').click(); await page.waitForTimeout(300); T.ok(/Details copied|Could not copy/.test(await page.locator('.toast').innerText().catch(() => '')) && /github\.com\/vaibhavshrishail-bit\/Daily-Vibe\/issues\/new\?title=Question%20fill%3A4%3A4&body=/.test(await page.locator('.reportlink').getAttribute('href')), 'the report link copies the details and offers a ready-made report: ' + (await page.locator('.toast').innerText().catch(() => '')));
   await T.dock();
-  // the final clue is not timed, and the bank it offers includes the bonuses
+  // the Final Clue is not timed, and the bank it offers includes the bonuses
   const bank = d.results.reduce((a, r) => a + r.score + (r.bonus || 0), 0);
   T.ok(new RegExp(`You have ${bank.toLocaleString('en-US')} points`).test(await T.text()) && await page.locator('.clock').count() === 0, `the wager offers the bonus-inclusive total (${bank}) and has no clock`);
   await T.dock(); await page.locator('#final-answer').fill('zzz'); await T.dock(); await T.dock();

@@ -39,6 +39,10 @@ A mobile-first educational arcade. Open it on a phone:
   nearest first, softest first). Credit is for pairs the right way round, scaled so a random order earns nothing: all right 100,
   one neighboring pair swapped 67, two swaps 33. Three computed families reuse tables already in the game (four events in order,
   four planets by one measure, four minerals by hardness), and four written rounds reuse figures checked for other rounds.
+- **Difficulty targets** (set December 8, 2026). A daily round is rated 4 to 8 out of 10, and the Final Clue is the hardest question
+  of the day, about 8.5 on average. `source/src/difficulty.json` holds an estimate for every round and every Final Clue; rounds
+  outside 4 to 8 are held back from the daily, and Final Clues rated 8 or more are dealt first. Twenty-two Final Clues were
+  rewritten to ask for the harder detail of the same checked facts instead of the famous name. Number answers match exactly.
 - **Look.** Gold leads (every main action and every choice you make), phthalo green seconds (the ground, edges, tabs, counters),
   and neon cyan and magenta mark moments (hints, the clock, focus, summit marks, the final clue, a miss). The lines behind the
   page, the hero card, the icon, the link preview and the share picture are contour lines of a generated landscape

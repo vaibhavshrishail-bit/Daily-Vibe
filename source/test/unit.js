@@ -23,7 +23,7 @@ for (const r of [...B.lang, ...B.exp]) ok(r.sources.length >= 1, 'source ' + r.i
 const idsAll = Object.keys(C.ROUND); ok(idsAll.length === [B.geo, ...C.SIDE.map(m => B[m])].flat().length, 'no id collisions across categories'); ok(new Set(idsAll).size === idsAll.length, 'unique ids');
 
 // schedule, 400 days: a written geography round, three written rounds from three other games, and a computed geography round.
-// No written round and no final clue is ever dealt twice. When the written bank is spent, computed rounds take the empty slots.
+// No written round and no Final Clue is ever dealt twice. When the written bank is spent, computed rounds take the empty slots.
 console.log('decks:', Object.entries(C._POOL).map(([k, v]) => k + ' ' + v.length).join(', '));
 const SERVED3 = [['nile-fan', 'tokyo-metro', 'free-throws', 'hoop', 'wakhan', 'f-kailash'], ['africa-equator', 'doubling', 'tank', 'hangul-block', 'nyc-delhi', 'f-eastriver'], ['dover', 'mirror', 'polynesian', 'sun-volume', 'thames', 'f-greenland']];
 SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...p.rounds, p.final.id]) === JSON.stringify(d), 'day ' + (i + 1) + ' stays as it was served'); });
@@ -31,7 +31,7 @@ SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...
   for (let n = 1; n <= 400; n++) {
     const p = C.dailyPlan(n); ok(p.rounds.length === 5 && new Set(p.rounds).size === 5, 'five distinct rounds day ' + n);
     for (const id of p.rounds) { if (C.ROUND[id]) { ok(!usedR.has(id), `written round dealt twice: ${id} day ${n}`); usedR.add(id); lastWritten = n; } else ok(new RegExp(`^fill:${n}:[0-4]$`).test(id), 'a slot without a written round holds that day’s computed round ' + id); }
-    ok(p.final && p.final.id && !usedF.has(p.final.id), `final clue dealt twice: ${p.final && p.final.id} day ${n}`); usedF.add(p.final.id);
+    ok(p.final && p.final.id && !usedF.has(p.final.id), `Final Clue dealt twice: ${p.final && p.final.id} day ${n}`); usedF.add(p.final.id);
     if (p.final.fill) { ok(p.final.id === 'fillfinal:' + n, 'computed final ' + n); firstFillFinal = firstFillFinal || n; } else { ok(p.final.clue && p.final.accept.length, 'plan final day ' + n); ok(!(p.final.avoid || []).some(a => p.rounds.includes(a)), 'final spoiled day ' + n + ' ' + p.final.id); }
     if (p.themed) { themed++; ok(p.rounds.every(id => C.ROUND[id]), 'a themed day is all written ' + n); continue; }
     if (n <= 3) continue;
@@ -51,7 +51,8 @@ SERVED3.forEach((d, i) => { const p = C.dailyPlan(i + 1); ok(JSON.stringify([...
     const written = p.rounds.filter(id => C.ROUND[id]); if (written.length < 4 && !firstGap) firstGap = n;
   }
   console.log('share of daily rounds by game over', variety, 'variety days:', JSON.stringify(share));
-  ok(usedR.size === Object.keys(C.ROUND).length, `every written round is dealt exactly once (${usedR.size} of ${Object.keys(C.ROUND).length})`);
+  { const was = new Set(require('../src/served.json').flatMap(d => d.rounds)), due = Object.keys(C.ROUND).filter(id => was.has(id) || (C.diffOf(id) >= 4 && C.diffOf(id) <= 8));
+  ok(usedR.size === due.length && due.every(id => usedR.has(id)), `every written round rated 4 to 8 is dealt exactly once (${usedR.size} of ${due.length})`); }
   ok(themed === B.themes.length, 'each themed day runs once: ' + themed);
   console.log('daily runway: written rounds last to day', lastWritten, '| first day short of four written rounds:', firstGap, '| first computed final: day', firstFillFinal); }
 ok(JSON.stringify(C.dailyPlan(4).modes) === JSON.stringify(['geo', 'hist', 'lang', 'sky', 'est']) && JSON.stringify(C.dailyPlan(5).modes) === JSON.stringify(['life', 'exp', 'arts', 'geo', 'hist']), 'days 4 and 5 between them use all eight games');
@@ -64,6 +65,15 @@ ok(C.pastRounds(1).length === 0 && C.pastRounds(4).length === 15 && C.pastRounds
 for (const r of Object.values(C.ROUND)) { const t = C.readSecs(r); ok(t >= 2 && t <= 15 && Number.isInteger(t), 'reading time ' + r.id + ' ' + t); }
 ok(C.orderPct([0, 1, 2, 3]) === 1 && Math.abs(C.orderPct([1, 0, 2, 3]) - 2 / 3) < 1e-9 && Math.abs(C.orderPct([1, 0, 3, 2]) - 1 / 3) < 1e-9 && C.orderPct([2, 0, 3, 1]) === 0 && C.orderPct([3, 2, 1, 0]) === 0 && C.orderPct([0, 1, 2, 3, 4]) === 1 && Math.abs(C.orderPct([0, 2, 1, 3, 4]) - 0.8) < 1e-9, 'put-in-order credit: all right 1, one swap 2/3, two swaps 1/3, half the pairs or fewer 0');
 { let sum = 0, n = 0; const perm = (a, k = []) => a.length ? a.forEach((x, i) => perm(a.filter((_, j) => j !== i), [...k, x])) : (sum += C.orderPct(k), n++); perm([0, 1, 2, 3]); ok(n === 24 && sum / n < 0.2, `a random order of four averages ${(sum / n).toFixed(3)} of full credit`); }
+{ // difficulty targets: daily rounds rated 4 to 8, and a Final Clue that is the hardest question of its day, about 8.5 on average
+  const DIFF = require('../src/difficulty.json'), LED = require('../src/served.json').length, fd = [], themedFinals = new Set(B.themes.map(t => t.final.id));
+  ok(B.finals.every(f => typeof DIFF[f.id] === 'number' && DIFF[f.id] >= 4 && DIFF[f.id] <= 10), 'every Final Clue has a difficulty estimate; missing: ' + B.finals.filter(f => typeof DIFF[f.id] !== 'number').map(f => f.id));
+  for (let n = LED + 1; n <= LED + 40; n++) { const p = C.dailyPlan(n); if (p.themed) continue;
+    const rd = p.rounds.filter(id => C.ROUND[id]).map(id => DIFF[id]); ok(rd.every(d => d >= 4 && d <= 8), `day ${n}: written rounds are rated 4 to 8 (${rd.join(' ')})`);
+    if (!p.final.fill && fd.length < 27) { const d = DIFF[p.final.id]; fd.push(d); ok(d >= 8 && d >= Math.max(...rd, 0), `day ${n}: the Final Clue (${p.final.id}, ${d}) is at least as hard as every round that day`); } }
+  const mean = fd.reduce((a, b) => a + b, 0) / fd.length; ok(fd.length === 27 && mean >= 8.4 && mean <= 8.6, `the next ${fd.length} Final Clues average ${mean.toFixed(2)} out of 10`);
+  console.log(`difficulty: the next ${fd.length} Final Clues average ${mean.toFixed(2)}; rounds outside 4 to 8 held back from the daily: ${Object.values(C.ROUND).filter(r => DIFF[r.id] < 4 || DIFF[r.id] > 8).map(r => r.id).join(', ')}`);
+  for (const f of B.finals) ok(C.matches(f.answer, f.accept) && f.accept.every(a => a === a.toLowerCase()), 'the stated answer to ' + f.id + ' is accepted as typed'); }
 ok(C.readSecs({ prompt: 'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen' }) === 4 && C.readSecs({ prompt: 'Short' }) === 2, 'reading time is a quarter of a second a word');
 // every written round and most finals carry a longer story; new-category rounds are complete
 for (const r of Object.values(C.ROUND)) { ok(typeof r.deep === 'string' && r.deep.split(' ').length >= 25, 'longer story ' + r.id); ok(r.deep !== r.explain, 'longer story adds to the explanation ' + r.id); ok(!/undefined|NaN/.test(r.deep), 'clean text ' + r.id); }
@@ -102,12 +112,12 @@ ok(pn('28,800', 'heartbeats') === 28800 && pn('28.8k', 'heartbeats') === 28800 &
 ok(Math.abs(pn('1.6 h', 'blocks') - 96) < 1e-9 && pn('96', 'blocks') === 96, 'hours variant');
 // typed answers
 const acc = id => window.OXBOW_BANK.finals.find(f => f.id === id).accept; // the raw bank, shelved clues included
-ok(C.matches('Indus', acc('f-indus')) && C.matches('what is the Indus River?', acc('f-indus')) && C.matches('the indis', acc('f-indus')) && !C.matches('Ganges', acc('f-indus')) && !C.matches('', acc('f-indus')), 'indus');
+ok(C.matches('Sindhu', acc('f-indus')) && C.matches('the word is sindhu', acc('f-indus')) && !C.matches('Indus', acc('f-indus')) && !C.matches('Hindu', acc('f-indus')) && !C.matches('Ganges', acc('f-indus')) && !C.matches('', acc('f-indus')), 'indus');
 ok(C.matches('Cauvery', acc('f-kaveri')) && C.matches('Kāverī', acc('f-kaveri')) && C.matches('kaveri river', acc('f-kaveri')) && C.matches('Kavery', acc('f-kaveri')) && !C.matches('Krishna', acc('f-kaveri')), 'kaveri spellings');
 ok(C.matches('hemoglobin', acc('f-hemoglobin')) && C.matches('Hemoglobn', acc('f-hemoglobin')) && !C.matches('myoglobin', acc('f-hemoglobin')), 'hemoglobin');
 ok(C.matches('Mt. Kailash', acc('f-kailash')) && C.matches('Kailasa', acc('f-kailash')) && C.matches('mount kailas', acc('f-kailash')) && !C.matches('Everest', acc('f-kailash')), 'kailash');
-ok(C.matches('The Mid-Atlantic Ridge', acc('f-ridge')) && C.matches('mid atlantic ridge', acc('f-ridge')) && C.matches('Hangeul', acc('f-hangul')) && C.matches('한글', acc('f-hangul')) && C.matches('Nieuw Amsterdam', acc('f-amsterdam')) && C.matches('new amsterdam', acc('f-amsterdam')) && !C.matches('New York', acc('f-amsterdam')), 'misc finals');
-ok(C.matches('China', acc('f-china')) && !C.matches('India', acc('f-china')) && !C.matches('Chile', acc('f-china')) && C.matches('fermi', acc('f-fermi')) && C.matches('Enrico Fermi', acc('f-fermi')) && !C.matches('Feynman', acc('f-fermi')), 'short answers stay strict');
+ok(C.matches('The Mid-Atlantic Ridge', acc('f-ridge')) && C.matches('mid atlantic ridge', acc('f-ridge')) && C.matches('King Sejong the Great', acc('f-hangul')) && C.matches('sejong', acc('f-hangul')) && !C.matches('Hangul', acc('f-hangul')) && C.matches('Nieuw Amsterdam', acc('f-amsterdam')) && C.matches('new amsterdam', acc('f-amsterdam')) && !C.matches('New York', acc('f-amsterdam')), 'misc finals');
+ok(C.matches('five', acc('f-china')) && C.matches('5 time zones', acc('f-china')) && !C.matches('four', acc('f-china')) && !C.matches('15', acc('f-china')) && !C.matches('nine zones', acc('f-china')) && C.matches('in 2061', acc('f-halley')) && !C.matches('2062', acc('f-halley')) && !C.matches('1986 and 2061', acc('f-halley')) && C.matches('36 views', acc('f-hokusai')) && C.matches('Thirty-six', acc('f-hokusai')) && !C.matches('35', acc('f-hokusai')) && !C.matches('thirty-five', acc('f-hokusai')) && C.matches('Kibo', acc('f-kilimanjaro')) && !C.matches('Shira', acc('f-kilimanjaro')) && C.matches('the Beas river', acc('f-punjab')) && !C.matches('Ravi', acc('f-punjab')) && C.matches('Yamuna', acc('f-taj')) && !C.matches('Ganges', acc('f-taj')) && C.matches('Rosinante', acc('f-quixote')) && C.matches('Temujin', acc('f-genghis')) && !C.matches('Genghis Khan', acc('f-genghis')) && C.matches('germanium', acc('f-mendeleev')) && !C.matches('gallium', acc('f-mendeleev')) && C.matches('Bernoulli numbers', acc('f-lovelace')) && C.matches('Justinian I', acc('f-hagia')) && !C.matches('Constantine', acc('f-hagia')) && C.matches('fermi', acc('f-fermi')) && C.matches('Enrico Fermi', acc('f-fermi')) && !C.matches('Feynman', acc('f-fermi')), 'short answers stay strict');
 for (const f of [...B.finals, ...B.themes.map(t => t.final)]) { ok(C.matches(f.answer, f.accept), 'final accepts its own answer ' + f.id); ok(!(' ' + C.norm(f.clue) + ' ').includes(' ' + C.norm(f.accept[0]) + ' '), 'clue does not contain its answer as a word ' + f.id); }
 ok(C.offText(38.2).startsWith('38 km (24 mi)') && C.offText(1243).startsWith('1,240 km') && C.offText(0.4) === 'on the spot', 'distance wording ' + C.offText(38.2) + ' / ' + C.offText(1243));
 
@@ -290,7 +300,7 @@ for (let n = 4; n <= 400; n++) { for (const slot of [0, 1, 2, 3, 4]) { const id 
     ok(C.readSecs(r) >= 2, 'reading time for ' + id);
     if (r.engine === 'order') ok(r.items.length === 4 && r.items.every(x => x.t && x.v) && r.hints.length === 2 && r.explain && r.ends.length === 2, 'computed put-in-order round is complete ' + id);
     else if (r.engine === 'lang') ok(r.correct >= 0 && r.correct < r.choices.length && Array.isArray(r.hints) && r.explain, 'computed choice round is complete ' + id); else ok(isFinite(r.answer()) && C.estPct(r, r.answer()) === 1, 'computed estimate round is complete ' + id); }
-  const f = Q.fillFinal('fillfinal:' + n); ok(f && f.clue && f.answer && f.accept.includes(f.answer) && C.matches(f.answer, f.accept) && C.matches(f.answer.toLowerCase(), f.accept) && CAPS.some(c => c[1] === f.answer && f.clue.includes(c[0])), 'computed final clue ' + n); }
+  const f = Q.fillFinal('fillfinal:' + n); ok(f && f.clue && f.answer && f.accept.includes(f.answer) && C.matches(f.answer, f.accept) && C.matches(f.answer.toLowerCase(), f.accept) && CAPS.some(c => c[1] === f.answer && f.clue.includes(c[0])), 'computed Final Clue ' + n); }
 ok(Q.fillRound('fill:x:1') === null && Q.fillRound('q:pin:1') === null && Q.fillFinal('f-kailash') === null, 'other ids are not computed rounds');
 { const kinds = {}; for (let n = 4; n <= 200; n++) { const p = C.dailyPlan(n); if (!p.modes) continue; p.rounds.forEach(id => { if (!C.ROUND[id]) { const r = Q.fillRound(id); kinds[r.mode] = (kinds[r.mode] || 0) + 1; } }); } console.log('computed daily rounds by game over days 4 to 200:', JSON.stringify(kinds)); }
 

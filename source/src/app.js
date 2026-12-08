@@ -546,10 +546,10 @@ const ord = n => { const v = n % 100, s = ['th', 'st', 'nd', 'rd']; return n + (
 // days in a row with a finished daily run, counting back from today (or from yesterday while today is still open)
 const onTime = k => { const D = S.daily[k]; return !!(D && D.done && !D.late); };
 function dayStreak() { let n = 0; const d = new Date(); if (!onTime(dayKey(d))) d.setDate(d.getDate() - 1); while (onTime(dayKey(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
-// a run as six characters: how full each of the five rounds was (0, 1 or 2) and whether the final clue was right. No answers in it.
+// a run as six characters: how full each of the five rounds was (0, 1 or 2) and whether the Final Clue was right. No answers in it.
 const pattern = D => D.results.map(r => band(r.score)).join('') + (D.fin && D.fin.ok ? '1' : '0');
 const okPattern = p => typeof p === 'string' && /^[0-2]{5}[01]$/.test(p);
-const squares = p => okPattern(p) ? `<span class="sq" role="img" aria-label="Round by round: ${[...p.slice(0, 5)].map(c => ['missed', 'partly', 'solid'][c]).join(', ')}; final clue ${p[5] === '1' ? 'right' : 'wrong'}">${[...p.slice(0, 5)].map(c => `<i class="b${c}"></i>`).join('')}<i class="fin b${p[5] === '1' ? 2 : 0}"></i></span>` : '';
+const squares = p => okPattern(p) ? `<span class="sq" role="img" aria-label="Round by round: ${[...p.slice(0, 5)].map(c => ['missed', 'partly', 'solid'][c]).join(', ')}; Final Clue ${p[5] === '1' ? 'right' : 'wrong'}">${[...p.slice(0, 5)].map(c => `<i class="b${c}"></i>`).join('')}<i class="fin b${p[5] === '1' ? 2 : 0}"></i></span>` : '';
 function nextRunIn() { const now = new Date(), m = Math.max(1, Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; }
 function copyText(t, done = 'Copied') {
   const fallback = () => { const ta = el('<textarea readonly style="position:fixed;left:-999px;top:0"></textarea>'); ta.value = t; document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* ignore */ } ta.remove(); toast(ok ? done : 'Could not copy here. Select the text and copy it.'); };
@@ -628,7 +628,7 @@ function drawCard(o) {
     if (o.foot) T(o.foot, 84, 430 + o.list.length * 128 + 10, `600 40px ${UI}`, DIM);
   } else {
     T(o.big, W / 2, 620, `400 ${o.big.length > 4 ? 250 : 310}px ${DISP}`, GOLD, 'center'); T(o.bigLabel, W / 2, 704, `600 46px ${UI}`, DIM, 'center');
-    if (okPattern(o.pattern)) { // five squares and the final clue's diamond
+    if (okPattern(o.pattern)) { // five squares and the Final Clue's diamond
       const s = 104, gap = 26, total = 5 * (s + gap) + s, x0 = (W - total) / 2, y0 = 780;
       [...o.pattern.slice(0, 5)].forEach((ch, i) => { const px = x0 + i * (s + gap); x.fillStyle = GOLD; if (ch === '2') x.fillRect(px, y0, s, s); else if (ch === '1') x.fillRect(px, y0, s / 2, s); x.lineWidth = 6; x.strokeStyle = GOLD; x.strokeRect(px + 3, y0 + 3, s - 6, s - 6); });
       const cx = x0 + 5 * (s + gap) + s / 2, cy = y0 + s / 2, r = s * 0.52; x.beginPath(); x.moveTo(cx, cy - r); x.lineTo(cx + r, cy); x.lineTo(cx, cy + r); x.lineTo(cx - r, cy); x.closePath(); x.lineWidth = 6; x.strokeStyle = MAG; x.stroke(); if (o.pattern[5] === '1') { x.fillStyle = MAG; x.fill(); }
@@ -740,7 +740,7 @@ function sendRatings(D, key, onStat) {
 }
 function rateBlock(D, key) {
   D.rate ??= {};
-  const items = [...D.results.map((r, i) => ({ slot: i, k: String(i + 1), name: MODES[gameOf(r.mode)].name, title: (getRound(r.id) || {}).title || '' })), { slot: D.results.length, k: 'F', name: 'Final clue', title: (getFinal(D.fid) || {}).category || '' }];
+  const items = [...D.results.map((r, i) => ({ slot: i, k: String(i + 1), name: MODES[gameOf(r.mode)].name, title: (getRound(r.id) || {}).title || '' })), { slot: D.results.length, k: 'F', name: 'Final Clue', title: (getFinal(D.fid) || {}).category || '' }];
   const stat = i => { const st = D.rstat && D.rstat[i]; return D.rate[i] && st && st[0] >= 2 ? `Everyone so far: ${st[1]} from ${st[0]} ratings` : ''; };
   const full = Object.keys(D.rate).length >= items.length;
   const box = el(`<details class="card rate"${full ? '' : ' open'}><summary><h3>${full ? 'Difficulty rated. Thank you.' : 'How hard was each question?'}</h3></summary><p class="fine">Tap a number for each: 1 is no trouble at all, 10 is very hard. It helps set the difficulty of future runs.</p>${items.map(it =>
@@ -793,7 +793,7 @@ function boardUI() {
   const unit = BV.mode === 'daily' ? 'points' : 'solid rounds in a row';
   const list = el('<div class="board" aria-live="polite"></div>'); parts.push(list);
   const own = () => mine == null ? '' : `<p class="fine">Your ${BV.mode === 'daily' ? 'score' : 'best streak'} on this device: <b>${fmt(mine)}</b>.</p>`;
-  const explain = (BV.mode === 'daily' ? 'Everyone plays the same five rounds and final clue. Your score posts once, when you finish.' : 'The longest run of solid rounds (60 points or more) in the endless run that day.');
+  const explain = (BV.mode === 'daily' ? 'Everyone plays the same five rounds and Final Clue. Your score posts once, when you finish.' : 'The longest run of solid rounds (60 points or more) in the endless run that day.');
   const invite = () => { const b = button('Invite friends', () => { const t = inviteText(G); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else copyText(t, 'Invite copied. Paste it to your friends.'); }, 'small'); b.style.alignSelf = 'flex-start'; return b; };
   const empty = msg => { list.innerHTML = `<div class="nobody"><p class="explain">${msg}</p><p class="sub">${esc(explain)}</p>${own()}</div>`; if (G) $('.nobody', list).append(invite()); if (isToday && mine == null) { const b = button(BV.mode === 'daily' ? 'Play today’s run' : 'Start the endless run', () => go(BV.mode === 'daily' ? 'daily' : 'run'), 'small'); b.style.alignSelf = 'flex-start'; $('.nobody', list).append(b); } };
   const fill = data => {
@@ -881,7 +881,7 @@ function nameUI(to) {
     S.name = v; save(); queueToday(); render();
   };
   input.addEventListener('input', () => { err.hidden = true; }); input.addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
-  mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">Welcome to Daily Vibe</h1>'), P('explain', 'A five-round run each day with a wagered final clue, the same for everyone. Then an endless run and ten single games: maps, languages, space, the Earth, science, history, music, logic and mental math.'),
+  mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">Welcome to Daily Vibe</h1>'), P('explain', 'A five-round run each day with a wagered Final Clue, the same for everyone. Then an endless run and ten single games: maps, languages, space, the Earth, science, history, music, logic and mental math.'),
     box, P('fine', `Your scores in ${going} go on the leaderboard under this name, and anyone who opens the leaderboard can see it. No account and no email. You can change the name later.`)]);
   if (boardOn()) { const have = el('<button type="button" class="linkb">Played on another phone? Bring your progress here</button>'); have.addEventListener('click', () => { moveUI(true); header(); }); view.append(have); }
   dock(button(to === 'run' ? 'Start the endless run' : to.startsWith('free:') ? 'Start playing' : 'Start today’s run', start));
@@ -899,8 +899,8 @@ function render() {
 const speedRules = () => SPEED.map(t => `+${t[1]} within ${t[0]} seconds`).join(', ');
 function startUI(D) {
   const parts = [tabs('daily'), metaRow(`Daily № ${D.n}`, dayLabel()), el('<h1 class="h1">Today’s run</h1>'),
-    P('explain', 'Five rounds from five different games, then a final clue with a wager. Everyone gets the same run today.'),
-    el(`<div class="card"><h3>Speed bonus</h3><ul class="speedtiers">${SPEED.map(t => `<li><b>+${t[1]}</b> <span>${esc(t[2])}</span> <span>within ${t[0]} seconds</span></li>`).join('')}<li><b>+0</b> <span>Slow Solve</span> <span>after 30 seconds</span></li></ul><p class="fine">Every question begins with reading time: a quarter of a second for every word on screen. It counts down beside the answer button, and the clock starts at 0:00 only when it runs out. The bonus needs 60 points or more on the round. The final clue has no clock.</p></div>`)];
+    P('explain', 'Five rounds from five different games, then a Final Clue with a wager. Everyone gets the same run today.'),
+    el(`<div class="card"><h3>Speed bonus</h3><ul class="speedtiers">${SPEED.map(t => `<li><b>+${t[1]}</b> <span>${esc(t[2])}</span> <span>within ${t[0]} seconds</span></li>`).join('')}<li><b>+0</b> <span>Slow Solve</span> <span>after 30 seconds</span></li></ul><p class="fine">Every question begins with reading time: a quarter of a second for every word on screen. It counts down beside the answer button, and the clock starts at 0:00 only when it runs out. The bonus needs 60 points or more on the round. The Final Clue has no clock.</p></div>`)];
   mount(parts); dock(button('Start the clock', () => { D.go = 1; save(); render(); }));
 }
 function speedNote(D) {
@@ -927,7 +927,7 @@ function tick() {
   if (c.dataset.t === 'read' && !reading) c.classList.add('go');
   c.firstChild.textContent = text; c.lastChild.textContent = reading ? 'to read' : `+${t[1]}`; c.dataset.t = reading ? 'read' : t[1];
 }
-// a past day's run, opened late for practice: same rounds and final clue, no clock, no leaderboard, no streak
+// a past day's run, opened late for practice: same rounds and Final Clue, no clock, no leaderboard, no streak
 const dateOf = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 function dailyFor(k) {
   if (!S.daily[k]) { const n = dayNo(dateOf(k)), plan = dailyPlan(n); S.daily[k] = { n, rounds: plan.rounds, fid: plan.final.id, themed: plan.themed, speed: false, late: true, idx: 0, cur: {}, results: [], done: false }; save(); }
@@ -938,7 +938,7 @@ function dailyUI(D = daily()) {
   if (D.idx >= 5) return finalUI(D);
   if (D.speed && !D.go) { if (D.idx === 0 && !D.cur.r && !D.cur.t) return startUI(D); D.go = 1; }
   const r = getRound(D.rounds[D.idx]);
-  play(r, { sv: D.cur, left: `Daily № ${D.n}${D.late ? ', played late' : ''}, round ${D.idx + 1} of 5`, save, nextLabel: D.idx === 4 ? 'On to the final clue' : 'Next round',
+  play(r, { sv: D.cur, left: `Daily № ${D.n}${D.late ? ', played late' : ''}, round ${D.idx + 1} of 5`, save, nextLabel: D.idx === 4 ? 'On to the Final Clue' : 'Next round',
     commit: res => {
       if (D.speed) { const ms = Math.round(D.cur.t || 0), read = readSecs(r) * 1000, t = speedTier(Math.max(0, ms - read)); res.ms = ms; res.read = read; res.tier = t[2]; res.bonus = res.score >= SOLID ? t[1] : 0; if (res.bonus) toast(`${t[2]}: +${t[1]}`); }
       res.said = saidOf(D.cur); D.results[D.idx] = res; lifeRound(res, D.late); checkBadges(); save(); header(); queueMicrotask(() => { tick(); speedNote(D); });
@@ -963,10 +963,10 @@ function freeUI(mode) {
   play(r, { sv: S.free.sv, left: `${MODES[mode].short}, question ${fmt(S.free.no || S.fn[mode] || 1)}`, save, nextLabel: 'Next question', commit: res => { lifeRound(res); checkBadges(); save(); }, next: () => { S.free = null; save(); render(); } });
 }
 
-/* ---------------------------------------------------------------- final clue with a wager */
+/* ---------------------------------------------------------------- Final Clue with a wager */
 function finalUI(D) {
   const F = getFinal(D.fid), bank = sum(D); D.fs ??= 'wager'; D.wager ??= Math.round(bank / 2 / 5) * 5;
-  const parts = [metaRow(`Daily № ${D.n}${D.late ? ', played late' : ''}, final clue`, 'Wager and answer')];
+  const parts = [metaRow(`Daily № ${D.n}${D.late ? ', played late' : ''}, Final Clue`, 'Wager and answer')];
   if (D.fs === 'wager') {
     parts.push(P('sub', 'The category is'), el(`<h1 class="cat">${esc(F.category)}</h1>`), P('explain', `You have <b>${fmt(bank)}</b> points. You know the category but not the clue. Choose how many points to risk on it, then the clue appears.`));
     const box = el(`<div style="display:flex;flex-direction:column;gap:10px"><div class="readout"><span>${D.wager}</span><small>points wagered</small></div><div class="slide"><button type="button" aria-label="Wager less">−</button><input type="range" id="wager" min="0" max="${bank}" step="5" value="${D.wager}" aria-label="Your wager"><button type="button" aria-label="Wager more">+</button></div><div class="wchips">${[['None', 0], ['Quarter', 0.25], ['Half', 0.5], ['All of it', 1]].map(([n, f]) => `<button type="button" class="btn ghost small" data-f="${f}">${n}</button>`).join('')}</div></div>`);
@@ -995,7 +995,7 @@ function finalUI(D) {
 
 /* ---------------------------------------------------------------- result and share text (no answers in it) */
 const SQ = ['□', '◧', '■'];
-// four lines at most: the day and score, a square per round with a diamond for the final clue, standing and streak, and the address
+// four lines at most: the day and score, a square per round with a diamond for the Final Clue, standing and streak, and the address
 function shareText(D, place) {
   const streak = dayStreak(), speed = D.results.reduce((a, r) => a + (r.bonus || 0), 0);
   const bits = [...(D.late ? ['played late, for practice'] : []), ...(place ? [`${ord(place.rank)} of ${fmt(place.total)}`] : []), ...(streak >= 2 && !D.late ? [`${streak}-day streak`] : []), ...(speed ? [`speed bonus +${speed}`] : []), ...(D.fin.appeal ? ['final counted on appeal'] : [])];
@@ -1023,8 +1023,8 @@ function summaryUI(D) {
   const rank = el(`<p class="rankline" aria-live="polite">${place ? esc(rankText(place)) : ''}</p>`); parts.push(rank, el(`<div class="bigsq">${squares(pattern(D))}</div>`));
   if (D.late) parts.push(P('sub', 'Played late, for practice. This run is not on the leaderboard and does not count toward your streak.'));
   else { const fresh = reachedOn(key); if (fresh.length) parts.push(el(`<p class="earned"><b>${fresh.length === 1 ? 'Milestone reached' : 'Milestones reached'}</b> ${esc(fresh.map(cap1).join('. '))}.</p>`)); }
-  if (D.themed) parts.push(P('sub', 'These five rounds shared a thread, named in the final clue.'));
-  const rows = el(`<ol class="rows tap">${D.results.map((r, i) => `<li><button type="button" data-i="${i}" aria-label="Round ${i + 1}: see the question and the answer"><span class="k">${i + 1}</span> <span>${MODES[r.mode].name}<br><span class="d">${esc((getRound(r.id) || {}).title || '')}: ${esc(r.detail)}${r.hints ? `, ${r.hints} hint${r.hints > 1 ? 's' : ''}` : ''}${r.bonus ? `, ${esc(r.tier.toLowerCase())} +${r.bonus}` : ''}</span></span> <span class="v">${r.score + (r.bonus || 0)}</span></button></li>`).join('')}<li><button type="button" data-i="${D.results.length}" aria-label="Final clue: see the clue and the answer"><span class="k">F</span> <span>Final clue<br><span class="d">wagered ${fmt(D.wager)}, ${D.fin.ok ? 'right' : 'wrong'}</span></span> <span class="v">${D.fin.ok ? '+' : '−'}${fmt(D.wager)}</span></button></li></ol>`);
+  if (D.themed) parts.push(P('sub', 'These five rounds shared a thread, named in the Final Clue.'));
+  const rows = el(`<ol class="rows tap">${D.results.map((r, i) => `<li><button type="button" data-i="${i}" aria-label="Round ${i + 1}: see the question and the answer"><span class="k">${i + 1}</span> <span>${MODES[r.mode].name}<br><span class="d">${esc((getRound(r.id) || {}).title || '')}: ${esc(r.detail)}${r.hints ? `, ${r.hints} hint${r.hints > 1 ? 's' : ''}` : ''}${r.bonus ? `, ${esc(r.tier.toLowerCase())} +${r.bonus}` : ''}</span></span> <span class="v">${r.score + (r.bonus || 0)}</span></button></li>`).join('')}<li><button type="button" data-i="${D.results.length}" aria-label="Final Clue: see the clue and the answer"><span class="k">F</span> <span>Final Clue<br><span class="d">wagered ${fmt(D.wager)}, ${D.fin.ok ? 'right' : 'wrong'}</span></span> <span class="v">${D.fin.ok ? '+' : '−'}${fmt(D.wager)}</span></button></li></ol>`);
   $$('button', rows).forEach(b => b.addEventListener('click', () => reviewUI(D, +b.dataset.i)));
   parts.push(P('sub', 'Tap a round to see its question, the answer and the source.'), rows);
   const ta = el(`<textarea class="share" id="share-text" readonly aria-label="Result as text">${esc(shareText(D, place))}</textarea>`);
@@ -1070,14 +1070,14 @@ function homeUI() {
   checkBadges();
   const D = S.daily[today()], n = dayNo();
   const parts = [tabs('home'), el('<h1 class="h1">Games</h1>')];
-  const card = el(`<div class="today"><p class="n">Daily № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a final clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily № ${SPEED_FROM}.`}`}</p></div>`);
+  const card = el(`<div class="today"><p class="n">Daily № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a Final Clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily № ${SPEED_FROM}.`}`}</p></div>`);
   card.append(button(D && D.done ? 'See today’s result' : D && D.idx > 0 ? 'Pick up where you left off' : 'Start today’s run', () => go('daily')));
   parts.push(card, runCard(), el('<h2 class="h1" style="font-size:22px">Single games</h2>'), modeList());
   parts.push(...recordBlock(), ...badgeBlock(), ...pastBlock());
   const tog = el('<div class="toggles"></div>');
   const t1 = button(S.mute ? 'Sound: off' : 'Sound: on', () => { S.mute = !S.mute; save(); render(); if (!S.mute) sfx.pin(); }, 'ghost small'), t2 = button(S.calm ? 'Motion: reduced' : 'Motion: on', () => { S.calm = !S.calm; save(); render(); }, 'ghost small');
   t1.setAttribute('aria-pressed', String(!S.mute)); t2.setAttribute('aria-pressed', String(!S.calm)); tog.append(t1, t2, button('How to play', () => { howUI(null); header(); }, 'ghost small'), button('Add to Home Screen', () => { a2hsUI(); header(); }, 'ghost small')); if (boardOn()) tog.append(button('Move to another phone', () => { moveUI(); header(); }, 'ghost small'));
-  const counts = Object.keys(MODES).map(m => `${BANK[m].length} ${MODES[m].short.toLowerCase()}`).join(', ') + ` and ${BANK.finals.length + BANK.themes.length} final clues`;
+  const counts = Object.keys(MODES).map(m => `${BANK[m].length} ${MODES[m].short.toLowerCase()}`).join(', ') + ` and ${BANK.finals.length + BANK.themes.length} Final Clues`;
   parts.push(el('<h2 class="h1" style="font-size:22px">Settings</h2>'), tog, P('fine', 'Scoring: every round is worth 100. A hint costs 20. Pins lose points with distance, estimates with how far off they land, and a second guess after a benchmark scores at 80%. In the endless run, a round of 60 or more keeps your streak going.'), P('fine', `Speed bonus, in the daily run from Daily № ${SPEED_FROM}: a round answered solidly (60 or more) earns ${speedRules()}, counted from the end of the reading time, a quarter of a second per word, which is shown counting down before the clock starts. Neither runs while the game is off screen.`), P('fine', `The daily and the single games draw on these written rounds: ${counts}.`), P('fine', QUICK.count ? `The endless run uses none of them. It draws on ${fmt(QUICK.count.total)} computed questions: ${fmt(QUICK.count.pin)} cities to pin, ${fmt(QUICK.count.ns)} north-or-south pairs, ${fmt(QUICK.count.km)} distances, ${fmt(QUICK.count.near)} which-is-closer questions, ${fmt(QUICK.count.area)} country-size pairs, ${fmt(QUICK.count.shape)} outlines, ${fmt(QUICK.count.cap)} capitals and ${fmt(QUICK.count.bd)} borders, plus four-option versions, ${QUICK.templates.length} kinds of calculation with fresh numbers each time, and the computed questions of the six other games. It starts with well-known cities and wide margins, and tightens after 5 and 15 solid rounds in a row. This device has been asked ${fmt(S.asked.length)} so far, and none is asked twice.` : 'The endless run uses computed questions only.'), P('fine', 'What is kept, and where. On this device: your progress, your name and a random id for this device. On the leaderboard, only if you play with a name: that name, your scores, each daily run’s round pattern, the device id (never shown to anyone) and a one-day fingerprint of your network, used only to stop one network flooding a board. No account, no email, no tracking, no advertising.'), P('fine', 'How the computed questions are kept accurate: city positions come from Natural Earth and were each matched to the GeoNames gazetteer; a country is used only if its listed area agrees with the area of its mapped outline; a capital or a border is used only where two datasets agree, and countries whose capital is moving or whose borders are disputed are left out; a comparison is asked only when the gap is far wider than any error in the data; and every answer is recalculated a second way before the game is published.'), P('fine', `Each written round was checked against the source linked on its reveal. Satellite views are NASA Blue Marble and NOAA relief imagery; maps are drawn from Natural Earth data. Progress is saved in this browser only.`));
   mount(parts); dock();
 }
@@ -1091,7 +1091,7 @@ const estWords = r => { // the estimate screen's own wording for a value, for us
   return { ans, exact: inp.type === 'range' ? `${f(ans, 0)}%` : unit(minus(f(ans, r.digits ?? 0))), show: v => inp.type === 'range' ? inp.buckets[v].label : unit(minus(f(v, Number.isInteger(v) ? 0 : 1))) };
 };
 function reviewUI(D, i, fromGames) {
-  const n = D.results.length, isF = i >= n, where = `Daily № ${D.n}, ${isF ? 'final clue' : `round ${i + 1} of ${n}`}`;
+  const n = D.results.length, isF = i >= n, where = `Daily № ${D.n}, ${isF ? 'Final Clue' : `round ${i + 1} of ${n}`}`;
   const back = fromGames ? () => go('home') : () => render(), backLabel = fromGames ? 'Back to the games' : 'Back to the result';
   const exit = button(backLabel, back, 'ghost small'); exit.style.alignSelf = 'flex-start';
   const parts = [tabs(fromGames || D.late ? 'home' : 'daily')], asked = t => el(`<h1 class="prompt">${esc(t)}</h1>`);
@@ -1153,7 +1153,7 @@ function reviewUI(D, i, fromGames) {
     parts.push(...deepBlock(r), sourcesBlock(r));
   }
   mount(parts); view.classList.add('review');
-  dock(i > 0 ? button('Previous', () => reviewUI(D, i - 1, fromGames), 'ghost nb') : null, isF ? button(backLabel, back) : button(i === n - 1 ? 'The final clue' : 'Next question', () => reviewUI(D, i + 1, fromGames)));
+  dock(i > 0 ? button('Previous', () => reviewUI(D, i - 1, fromGames), 'ghost nb') : null, isF ? button(backLabel, back) : button(i === n - 1 ? 'The Final Clue' : 'Next question', () => reviewUI(D, i + 1, fromGames)));
   if (after) queueMicrotask(after);
 }
 
@@ -1199,11 +1199,11 @@ function howUI(to) {
   const label = to === 'run' ? 'Start the endless run' : to && to.startsWith('free:') ? 'Start playing' : to ? 'Start today’s run' : 'Back to the games';
   const steps = ['Five rounds, each from a different game. A round is worth 100 points, and a hint costs 20.',
     `A solid answer inside ${SPEED[SPEED.length - 1][0]} seconds earns a speed bonus of up to ${SPEED[0][1]}.`,
-    'Then one final clue. You see its category, wager any part of your score, and answer. Right adds the wager. Wrong takes it away.',
+    'Then one Final Clue. You see its category, wager any part of your score, and answer. Right adds the wager. Wrong takes it away.',
     'Your result shares as a row of squares. It never gives away an answer.'];
   const sq = c => `<span class="sq"><i class="${c}"></i></span>`;
   mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">How to play</h1>'), notesList(steps),
-    el(`<div class="card legend"><h3>Reading the squares</h3><ul><li>${sq('b2')} <span>85 points or more</span></li><li>${sq('b1')} <span>40 to 84 points</span></li><li>${sq('b0')} <span>Under 40</span></li><li>${sq('fin b2')} <span>The final clue, filled when you get it right</span></li></ul></div>`),
+    el(`<div class="card legend"><h3>Reading the squares</h3><ul><li>${sq('b2')} <span>85 points or more</span></li><li>${sq('b1')} <span>40 to 84 points</span></li><li>${sq('b0')} <span>Under 40</span></li><li>${sq('fin b2')} <span>The Final Clue, filled when you get it right</span></li></ul></div>`),
     P('fine', 'Everyone gets the same run each day, and a new one unlocks at midnight, your time. Miss a day and nothing is lost. The endless run and the single games are open any time.')]);
   dock(button(label, () => { S.how = 1; save(); if (to) render(); else go('home'); }));
 }
@@ -1214,14 +1214,14 @@ const TRACKS = [
   { id: 'days', name: 'Days in a row', steps: [3, 7, 14, 30, 60, 100], val: L => L.sm, now: L => `Best ${fmt(L.sm)}`, goal: s => `${s} days in a row` },
   { id: 'runs', name: 'Daily runs', steps: [1, 10, 25, 50, 100], val: L => L.runs, now: L => fmt(L.runs), goal: s => s === 1 ? 'your first daily run' : `${s} daily runs` },
   { id: 'top', name: 'Best daily score', steps: [600, 800, 1000, 1200, 1400], val: L => L.top, now: L => fmt(L.top), goal: s => `${fmt(s)} points in a daily run` },
-  { id: 'fin', name: 'Final clues right', steps: [1, 5, 25, 50], val: L => L.fin, now: L => fmt(L.fin), goal: s => s === 1 ? 'a final clue answered right' : `${s} final clues right` },
+  { id: 'fin', name: 'Final Clues right', steps: [1, 5, 25, 50], val: L => L.fin, now: L => fmt(L.fin), goal: s => s === 1 ? 'a Final Clue answered right' : `${s} Final Clues right` },
   { id: 'light', name: 'Lightning Solves', steps: [1, 10, 50, 100], val: L => L.light, now: L => fmt(L.light), goal: s => s === 1 ? 'a Lightning Solve' : `${s} Lightning Solves` },
   { id: 'chain', name: 'Endless streak', steps: [5, 10, 25, 50, 100], val: () => S.best.streak || 0, now: () => `Best ${fmt(S.best.streak || 0)}`, goal: s => `${s} solid rounds in a row in the endless run` },
   { id: 'qs', name: 'Questions answered', steps: [50, 250, 1000, 5000], val: L => L.qs, now: L => fmt(L.qs), goal: s => `${fmt(s)} questions answered` },
 ];
 const FEATS = [
   { id: 'sweep', name: 'Clean sweep', how: 'Five full squares in one daily run', val: L => L.sweep },
-  { id: 'allin', name: 'All in', how: 'Wager every point on the final clue and win', val: L => L.allin },
+  { id: 'allin', name: 'All in', how: 'Wager every point on the Final Clue and win', val: L => L.allin },
   { id: 'eight', name: 'Every game', how: 'Answer a question in every one of the games', val: L => Object.keys(MODES).every(m => L.games[m] > 0) },
   { id: 'board', name: 'Good company', how: 'Join or start a friends board', val: () => S.groups.length > 0 },
 ];

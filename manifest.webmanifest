@@ -1,7 +1,7 @@
 {
  "name": "Daily Vibe",
  "short_name": "Daily Vibe",
- "description": "Five rounds and a wagered final clue: maps, languages, science and mental math.",
+ "description": "Five rounds and a wagered Final Clue: maps, languages, science and mental math.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
