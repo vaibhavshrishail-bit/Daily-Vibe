@@ -1,4 +1,4 @@
-// Process of Elimination: every puzzle is solved again here with separate code, by trying every possibility, and must have exactly one
+// Process Of Elimination: every puzzle is solved again here with separate code, by trying every possibility, and must have exactly one
 // answer, the one the round marks as correct. Also checks the wording basics and the spread of answers.
 const path = require('path'), esbuild = require('esbuild'), ROOT = path.join(__dirname, '..');
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/logic.js')], bundle: true, format: 'cjs', platform: 'node', outfile: path.join(ROOT, 'test/.logic.cjs'), logLevel: 'error' });

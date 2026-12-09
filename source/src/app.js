@@ -265,6 +265,14 @@ function geoUI(r, ctx) {
   draw();
 }
 const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+// Titles and badge names carry a capital on every word. A word that brings its own capitals or a digit is left as written (pH, 3D),
+// and a heading that is a sentence or a question, ending in a period or a question mark, is left alone.
+const tcWord = w => /^[a-z]+[A-Z]/.test(w) || /\d/.test(w) ? w : w.replace(/^([“‘("']*)(\p{Ll})/u, (m, p, c) => p + c.toUpperCase());
+const tc = s => String(s).split(/(\s+|-)/).map(tcWord).join('');
+function titleCase(root) {
+  const hs = root.matches && root.matches('h1, h2, h3') ? [root] : root.querySelectorAll ? [...root.querySelectorAll('h1, h2, h3')] : [];
+  for (const h of hs) { if (h.matches('.verdict, .prompt') || /[.?!]\s*$/.test(h.textContent)) continue; for (const n of h.childNodes) if (n.nodeType === 3) { const t = tc(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; } }
+}
 function geoVerdict(r, res) {
   const A = r.answer, kind = r.kind;
   if (kind === 'choice') return (res.pct ? 'Correct: ' : 'It was: ') + A.choices[A.correct];
@@ -588,7 +596,7 @@ function pinUI(r, ctx) {
    None of the written rounds is dealt, so the run never overlaps the daily. Each device keeps a record of what it has been asked,
    and nothing on that record is asked again. Nothing is lost by stopping: the run waits where you left it. */
 const SOLID = 60; // a round at or above this keeps the streak going
-const ROTA = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts', 'logic', 'earth', 'built']; // Field Guide has written rounds only, so it is not in the endless run // the endless run takes the games strictly in turn, so each gets an equal share
+const ROTA = ['geo', 'hist', 'lang', 'ideas', 'sky', 'est', 'life', 'matter', 'exp', 'arts', 'logic', 'world', 'earth', 'built']; // Field Guide has written rounds only, so it is not in the endless run // the endless run takes the games strictly in turn, so each gets an equal share
 const ASKED = new Set(S.asked);
 function runDeal() {
   const R = S.run; let got = null;
@@ -832,7 +840,7 @@ function statsUI() {
   if (miss.length) { const list = el(`<ol class="rows tap">${miss.slice(0, 6).map((m, n) => `<li><button type="button" data-n="${n}" aria-label="See the question and the answer"><span class="k">${m.diff}</span> <span>${esc(MODES[gameOf(m.r.mode)].name)}<br><span class="d">Daily № ${m.d.n}: ${esc((getRound(m.r.id) || {}).title || '')}</span></span><span class="v">${m.r.score}</span></button></li>`).join('')}</ol>`);
     $$('button', list).forEach(b => b.addEventListener('click', () => { const m = miss[+b.dataset.n]; reviewUI(m.d, m.i, true); }));
     parts.push(el('<h2 class="h1" style="font-size:22px">Your hardest misses</h2>'), P('sub', 'Rounds under 60 points, hardest first. The number on the left is the difficulty out of 10. Tap one to see it again.'), list); }
-  mount(parts); dock(button('Back to the games', () => go('home')));
+  mount(parts); dock(button('Back', () => go('me')));
 }
 
 /* ---------------------------------------------------------------- how hard was it? A 1 to 10 rating for each question of a finished daily.
@@ -871,13 +879,25 @@ function settleJoin() {
   joinGroup(code, S.dev).then(name => { S.groups = [...S.groups.filter(g => g.code !== code), { code, name: String(name || 'Friends') }]; BV.grp = code; toast(`You joined ${name}`); }, x => { toast(/no such group/.test(x.reason || '') ? 'That invite link is no longer valid.' : /full|too many/.test(x.reason || '') ? 'That board cannot take more players.' : 'Could not join the board. Try the link again later.'); if (!x.reason) return 'keep'; })
     .then(keep => { if (keep !== 'keep') delete S.join; settleJoin.busy = false; save(); if (S.view === 'board') render(); });
 }
+// The player's own section of the Leaderboard tab: badges, record, stats, past runs and settings. Nothing here is a game.
+function personalParts() {
+  const parts = [...badgeBlock(), ...recordBlock()];
+  if (Object.values(S.daily).some(d => d.results && d.results.length)) parts.push(button('Your stats: every game, your speed, your misses', () => { statsUI(); header(); }, 'ghost'));
+  parts.push(...pastBlock());
+  const tog = el('<div class="toggles"></div>');
+  const t1 = button(S.mute ? 'Sound: off' : 'Sound: on', () => { S.mute = !S.mute; save(); render(); if (!S.mute) sfx.pin(); }, 'ghost small'), t2 = button(S.calm ? 'Motion: reduced' : 'Motion: on', () => { S.calm = !S.calm; save(); render(); }, 'ghost small');
+  t1.setAttribute('aria-pressed', String(!S.mute)); t2.setAttribute('aria-pressed', String(!S.calm)); tog.append(t1, t2, button('How to play', () => { howUI(null); header(); }, 'ghost small'), button('Add to Home Screen', () => { a2hsUI(); header(); }, 'ghost small')); if (boardOn()) tog.append(button('Move to another phone', () => { moveUI(); header(); }, 'ghost small'));
+  parts.push(el('<h2 class="h1" style="font-size:22px">Settings</h2>'), tog);
+  return parts;
+}
 function boardUI() {
   checkBadges();
   const d = new Date(); d.setDate(d.getDate() - BV.back); const day = dayKey(d), n = dayNo(d), isToday = BV.back === 0;
-  const head = el(`<div class="bhead"><h1 class="h1">Leaderboard</h1>${isToday && BV.mode === 'daily' ? `<span>Next run in ${nextRunIn()}</span>` : ''}</div>`);
+  const me = S.view === 'me', head = el(`<div class="bhead"><h1 class="h1">${me ? 'Personal' : 'Leaderboard'}</h1>${!me && isToday && BV.mode === 'daily' ? `<span>Next run in ${nextRunIn()}</span>` : ''}</div>`);
   const parts = [tabs('board'), head];
   const seg = el('<div class="seg" role="group" aria-label="Which board"></div>');
-  [['daily', 'Daily run'], ['endless', 'Endless streak']].forEach(([m, label]) => { const b = el(`<button type="button" aria-pressed="${BV.mode === m}">${label}</button>`); b.addEventListener('click', () => { BV.mode = m; render(); }); seg.append(b); });
+  [['daily', 'Daily Run'], ['endless', 'Endless Streak'], ['me', 'Personal']].forEach(([m, label]) => { const b = el(`<button type="button" aria-pressed="${me ? m === 'me' : BV.mode === m}">${label}</button>`); b.addEventListener('click', () => { if (m === 'me') return go('me'); BV.mode = m; go('board'); }); seg.append(b); });
+  if (me) { parts.push(seg, ...personalParts()); mount(parts); dock(); return; }
   const step = el(`<div class="step"><button type="button" class="icon" aria-label="Previous day"${n <= 1 ? ' disabled' : ''}>‹</button><span>${isToday ? 'Today' : dayLabel(d)}, Daily № ${n}</span><button type="button" class="icon" aria-label="Next day"${isToday ? ' disabled' : ''}>›</button></div>`);
   const [prev, next] = $$('button', step); prev.addEventListener('click', () => { BV.back++; render(); }); next.addEventListener('click', () => { BV.back = Math.max(0, BV.back - 1); render(); });
   parts.push(seg, step);
@@ -984,7 +1004,7 @@ function header() {
     pts.innerHTML = `${fmt(D.done ? D.total : sum(D))}<small>pts</small>`;
   } else if (S.view === 'run' && S.run) pts.innerHTML = `${S.run.streak}<small>streak</small>`;
   else pts.textContent = '';
-  $('#menu').setAttribute('aria-label', S.view === 'home' ? 'Back to today’s run' : 'Games and settings');
+  $('#menu').setAttribute('aria-label', S.view === 'home' ? 'Back to today’s run' : 'Games');
   const snd = $('#snd'); snd.setAttribute('aria-pressed', String(S.mute)); snd.setAttribute('aria-label', S.mute ? 'Sound is off. Turn sound on' : 'Sound is on. Turn sound off');
   snd.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${S.mute ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'}</svg>`;
   document.documentElement.classList.toggle('calm', !!S.calm);
@@ -1008,9 +1028,9 @@ function nameUI(to) {
 function render() {
   if (S.day !== today()) { S.day = today(); S.view = 'daily'; save(); }
   const v = S.view || 'daily';
-  if (!S.name && v !== 'home' && v !== 'board') { nameUI(v); header(); return; }
-  if (!S.how && v !== 'home' && v !== 'board') { howUI(v); header(); return; }
-  if (v === 'home') homeUI(); else if (v === 'board') boardUI(); else if (v === 'late' && S.late && S.late < today()) dailyUI(dailyFor(S.late)); else if (v === 'run') runUI(); else if (v.startsWith('free:')) freeUI(v.slice(5)); else { S.view = 'daily'; dailyUI(); }
+  if (!S.name && v !== 'home' && v !== 'board' && v !== 'me') { nameUI(v); header(); return; }
+  if (!S.how && v !== 'home' && v !== 'board' && v !== 'me') { howUI(v); header(); return; }
+  if (v === 'home') homeUI(); else if (v === 'board' || v === 'me') boardUI(); else if (v === 'late' && S.late && S.late < today()) dailyUI(dailyFor(S.late)); else if (v === 'run') runUI(); else if (v.startsWith('free:')) freeUI(v.slice(5)); else { S.view = 'daily'; dailyUI(); }
   header();
 }
 /* Speed bonus (daily run only). A solid answer, 60 points or more, earns extra for being quick. Each round opens with its reading
@@ -1142,7 +1162,7 @@ function summaryUI(D) {
   const rank = el(`<p class="rankline" aria-live="polite">${place ? esc(rankText(place)) : ''}</p>`); parts.push(rank, el(`<div class="bigsq">${squares(pattern(D))}</div>`));
   if (Object.keys(D.rate || {}).length < D.results.length + 1) { const b = button('Rate today’s questions: it takes 30 seconds', () => { const r = $('.rate', view); if (r) { r.open = true; r.scrollIntoView({ block: 'start', behavior: S.calm ? 'auto' : 'smooth' }); } }, 'ghost small ratenudge'); parts.push(b); }
   if (D.late) parts.push(P('sub', 'Played late, for practice. This run is not on the leaderboard and does not count toward your streak.'));
-  else { const fresh = reachedOn(key); if (fresh.length) parts.push(el(`<div class="earned"><div class="mrow">${reachedOn(key, true).join('')}</div><b>${fresh.length === 1 ? 'Badge earned' : 'Badges earned'}</b> ${esc(fresh.map(cap1).join('. '))}.</div>`)); }
+  else { const fresh = reachedOn(key); if (fresh.length) parts.push(el(`<div class="earned"><div class="mrow">${reachedOn(key, true).join('')}</div><b>${fresh.length === 1 ? 'Badge Earned' : 'Badges Earned'}</b> ${esc(fresh.join('. '))}.</div>`)); }
   if (D.themed) parts.push(P('sub', 'These five rounds shared a thread, named in the Final Clue.'));
   const rows = el(`<ol class="rows tap">${D.results.map((r, i) => `<li><button type="button" data-i="${i}" aria-label="Round ${i + 1}: see the question and the answer"><span class="k">${i + 1}</span> <span>${MODES[r.mode].name}<br><span class="d">${esc((getRound(r.id) || {}).title || '')}: ${esc(r.detail)}${r.hints ? `, ${r.hints} hint${r.hints > 1 ? 's' : ''}` : ''}${r.bonus ? `, ${esc(r.tier.toLowerCase())} +${r.bonus}` : ''}</span></span> <span class="v">${r.score + (r.bonus || 0)}</span></button></li>`).join('')}<li><button type="button" data-i="${D.results.length}" aria-label="Final Clue: see the clue and the answer"><span class="k">F</span> <span>Final Clue<br><span class="d">wagered ${fmt(D.wager)}, ${D.fin.ok ? 'right' : 'wrong'}</span></span> <span class="v">${D.fin.ok ? '+' : '−'}${fmt(D.wager)}</span></button></li></ol>`);
   $$('button', rows).forEach(b => b.addEventListener('click', () => reviewUI(D, +b.dataset.i)));
@@ -1150,7 +1170,7 @@ function summaryUI(D) {
   const ta = el(`<textarea class="share" id="share-text" readonly aria-label="Result as text">${esc(shareText(D, place))}</textarea>`);
   const more = el('<details class="more"><summary>Other ways to share</summary><div></div></details>');
   $('div', more).append(P('fine', 'The button at the bottom of the screen sends your result as one link. These are for when a link will not do.'), button('Picture of the result', () => shareCard(D, place), 'ghost'), ta, button('Copy as text', () => copyText(ta.value, 'Copied. No answers in it.'), 'ghost'));
-  parts.push(rateBlock(D, key), D.late ? button('Back to the games', () => go('home'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily run unlocks at midnight, your time. Missing a day costs nothing.'), more, installNudge(), button('More to play: the endless run and single games', () => go('home'), 'ghost'));
+  parts.push(rateBlock(D, key), D.late ? button('Back', () => go('me'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily run unlocks at midnight, your time. Missing a day costs nothing.'), more, installNudge(), button('More to play: the endless run and single games', () => go('home'), 'ghost'));
   mount(parts); dock(button('Share result', () => shareResult(D, place)));
   if (D.late || !(boardOn() && S.name)) prepShare(D, null);
   // where the score stands today, once it has reached the board
@@ -1193,13 +1213,6 @@ function homeUI() {
   const card = el(`<div class="today"><p class="n">Daily № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a Final Clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily № ${SPEED_FROM}.`}`}</p></div>`);
   card.append(button(D && D.done ? 'See today’s result' : D && D.idx > 0 ? 'Pick up where you left off' : 'Start today’s run', () => go('daily')));
   parts.push(card, runCard(), el('<h2 class="h1" style="font-size:22px">Single games</h2>'), modeList());
-  if (Object.values(S.daily).some(d => d.results && d.results.length)) parts.push(button('Your stats: every game, your speed, your misses', () => { statsUI(); header(); }, 'ghost'));
-  parts.push(...recordBlock(), ...badgeBlock(), ...pastBlock());
-  const tog = el('<div class="toggles"></div>');
-  const t1 = button(S.mute ? 'Sound: off' : 'Sound: on', () => { S.mute = !S.mute; save(); render(); if (!S.mute) sfx.pin(); }, 'ghost small'), t2 = button(S.calm ? 'Motion: reduced' : 'Motion: on', () => { S.calm = !S.calm; save(); render(); }, 'ghost small');
-  t1.setAttribute('aria-pressed', String(!S.mute)); t2.setAttribute('aria-pressed', String(!S.calm)); tog.append(t1, t2, button('How to play', () => { howUI(null); header(); }, 'ghost small'), button('Add to Home Screen', () => { a2hsUI(); header(); }, 'ghost small')); if (boardOn()) tog.append(button('Move to another phone', () => { moveUI(); header(); }, 'ghost small'));
-  const counts = Object.keys(MODES).map(m => `${BANK[m].length} ${MODES[m].short.toLowerCase()}`).join(', ') + ` and ${BANK.finals.length + BANK.themes.length} Final Clues`;
-  parts.push(el('<h2 class="h1" style="font-size:22px">Settings</h2>'), tog, P('fine', 'Scoring: every round is worth 100. A hint costs 20. Pins lose points with distance, estimates with how far off they land, and a second guess after a benchmark scores at 80%. In the endless run, a round of 60 or more keeps your streak going.'), P('fine', `Speed bonus, in the daily run from Daily № ${SPEED_FROM}: a round answered solidly (60 or more) earns ${speedRules()}, counted from the end of the reading time, a quarter of a second per word, which is shown counting down before the clock starts. Neither runs while the game is off screen.`), P('fine', `The daily and the single games draw on these written rounds: ${counts}.`), P('fine', QUICK.count ? `The endless run uses none of them. It draws on ${fmt(QUICK.count.total)} computed questions: ${fmt(QUICK.count.pin)} cities to pin, ${fmt(QUICK.count.ns)} north-or-south pairs, ${fmt(QUICK.count.km)} distances, ${fmt(QUICK.count.near)} which-is-closer questions, ${fmt(QUICK.count.area)} country-size pairs, ${fmt(QUICK.count.shape)} outlines, ${fmt(QUICK.count.cap)} capitals and ${fmt(QUICK.count.bd)} borders, plus four-option versions, ${QUICK.templates.length} kinds of calculation with fresh numbers each time, and the computed questions of the six other games. It starts with well-known cities and wide margins, and tightens after 5 and 15 solid rounds in a row. This device has been asked ${fmt(S.asked.length)} so far, and none is asked twice.` : 'The endless run uses computed questions only.'), P('fine', 'What is kept, and where. On this device: your progress, your name and a random id for this device. On the leaderboard, only if you play with a name: that name, your scores, each daily run’s round pattern, the device id (never shown to anyone) and a one-day fingerprint of your network, used only to stop one network flooding a board. No account, no email, no tracking, no advertising.'), P('fine', 'How the computed questions are kept accurate: city positions come from Natural Earth and were each matched to the GeoNames gazetteer; a country is used only if its listed area agrees with the area of its mapped outline; a capital or a border is used only where two datasets agree, and countries whose capital is moving or whose borders are disputed are left out; a comparison is asked only when the gap is far wider than any error in the data; and every answer is recalculated a second way before the game is published.'), P('fine', `Each written round was checked against the source linked on its reveal. Satellite views are NASA Blue Marble and NOAA relief imagery; maps are drawn from Natural Earth data. Progress is saved in this browser only.`));
   mount(parts); dock();
 }
 
@@ -1213,7 +1226,7 @@ const estWords = r => { // the estimate screen's own wording for a value, for us
 };
 function reviewUI(D, i, fromGames) {
   const n = D.results.length, isF = i >= n, where = `Daily № ${D.n}, ${isF ? 'Final Clue' : `round ${i + 1} of ${n}`}`;
-  const back = fromGames ? () => go('home') : () => render(), backLabel = fromGames ? 'Back to the games' : 'Back to the result';
+  const back = fromGames ? () => go('me') : () => render(), backLabel = fromGames ? 'Back' : 'Back to the result';
   const exit = button(backLabel, back, 'ghost small'); exit.style.alignSelf = 'flex-start';
   const parts = [tabs(fromGames || D.late ? 'home' : 'daily')], asked = t => el(`<h1 class="prompt">${esc(t)}</h1>`);
   let after = null;
@@ -1320,12 +1333,12 @@ function moveUI(arriving) {
   input.addEventListener('keydown', e => { if (e.key === 'Enter') look.click(); });
   takeBox.append(look);
   parts.push(...(arriving ? [takeBox] : [give, takeBox]));
-  mount(parts); dock(button(arriving ? 'Back' : 'Back to the games', () => (arriving ? render() : go('home'))));
+  mount(parts); dock(button('Back', () => (arriving ? render() : go('me'))));
 }
 
 /* ---------------------------------------------------------------- how to play: shown once, after the name and before the first game */
 function howUI(to) {
-  const label = to === 'run' ? 'Start the endless run' : to && to.startsWith('free:') ? 'Start playing' : to ? 'Start today’s run' : 'Back to the games';
+  const label = to === 'run' ? 'Start the endless run' : to && to.startsWith('free:') ? 'Start playing' : to ? 'Start today’s run' : 'Back';
   const steps = ['Five rounds, each from a different game. A round is worth 100 points, and a hint costs 20.',
     `A solid answer inside ${SPEED[SPEED.length - 1][0]} seconds earns a speed bonus of up to ${SPEED[0][1]}.`,
     'Then one Final Clue. You see its category, wager any part of your score, and answer. Right adds the wager. Wrong takes it away.',
@@ -1334,7 +1347,7 @@ function howUI(to) {
   mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">How to play</h1>'), notesList(steps),
     el(`<div class="card legend"><h3>Reading the squares</h3><ul><li>${sq('b2')} <span>85 points or more</span></li><li>${sq('b1')} <span>40 to 84 points</span></li><li>${sq('b0')} <span>Under 40</span></li><li>${sq('fin b2')} <span>The Final Clue, filled when you get it right</span></li></ul></div>`),
     P('fine', 'Everyone gets the same run each day, and a new one unlocks at midnight, your time. Miss a day and nothing is lost. The endless run and the single games are open any time.')]);
-  dock(button(label, () => { S.how = 1; save(); if (to) render(); else go('home'); }));
+  dock(button(label, () => { S.how = 1; save(); if (to) render(); else go('me'); }));
 }
 
 /* ---------------------------------------------------------------- the hall of badges: ladders to climb, a ladder for every game,
@@ -1357,25 +1370,25 @@ const BICON = {
   bolt5: '<circle cx="17" cy="17" r="13"/><path d="M18.500 7l-7 10h5l-1.500 9 8-11h-5z"/>',
 };
 const TRACKS = [
-  { id: 'days', name: 'Days in a row', steps: [3, 7, 14, 30, 60, 100], val: L => L.sm, now: L => `Best ${fmt(L.sm)}`, goal: s => `${s} days in a row` },
-  { id: 'runs', name: 'Daily runs', steps: [1, 10, 25, 50, 100], val: L => L.runs, now: L => fmt(L.runs), goal: s => s === 1 ? 'your first daily run' : `${s} daily runs` },
-  { id: 'top', name: 'Best daily score', steps: [600, 800, 1000, 1200, 1400], val: L => L.top, now: L => fmt(L.top), goal: s => `${fmt(s)} points in a daily run` },
-  { id: 'fin', name: 'Final Clues right', steps: [1, 5, 25, 50], val: L => L.fin, now: L => fmt(L.fin), goal: s => s === 1 ? 'a Final Clue answered right' : `${s} Final Clues right` },
+  { id: 'days', name: 'Days In A Row', steps: [3, 7, 14, 30, 60, 100], val: L => L.sm, now: L => `Best ${fmt(L.sm)}`, goal: s => `${s} days in a row` },
+  { id: 'runs', name: 'Daily Runs', steps: [1, 10, 25, 50, 100], val: L => L.runs, now: L => fmt(L.runs), goal: s => s === 1 ? 'your first daily run' : `${s} daily runs` },
+  { id: 'top', name: 'Best Daily Score', steps: [600, 800, 1000, 1200, 1400], val: L => L.top, now: L => fmt(L.top), goal: s => `${fmt(s)} points in a daily run` },
+  { id: 'fin', name: 'Final Clues Right', steps: [1, 5, 25, 50], val: L => L.fin, now: L => fmt(L.fin), goal: s => s === 1 ? 'a Final Clue answered right' : `${s} Final Clues right` },
   { id: 'hard', name: 'Hard Final Clues', steps: [1, 5, 15, 40], val: L => L.hard || 0, now: L => fmt(L.hard || 0), goal: s => s === 1 ? `a Final Clue rated ${FINAL_MIN} or harder answered right` : `${s} Final Clues rated ${FINAL_MIN} or harder answered right` },
   { id: 'light', name: 'Lightning Solves', steps: [1, 10, 50, 100], val: L => L.light, now: L => fmt(L.light), goal: s => s === 1 ? 'a Lightning Solve' : `${s} Lightning Solves` },
-  { id: 'chain', name: 'Endless streak', steps: [5, 10, 25, 50, 100], val: () => S.best.streak || 0, now: () => `Best ${fmt(S.best.streak || 0)}`, goal: s => `${s} solid rounds in a row in the endless run` },
-  { id: 'qs', name: 'Questions answered', steps: [50, 250, 1000, 5000], val: L => L.qs, now: L => fmt(L.qs), goal: s => `${fmt(s)} questions answered` },
+  { id: 'chain', name: 'Endless Streak', steps: [5, 10, 25, 50, 100], val: () => S.best.streak || 0, now: () => `Best ${fmt(S.best.streak || 0)}`, goal: s => `${s} solid rounds in a row in the endless run` },
+  { id: 'qs', name: 'Questions Answered', steps: [50, 250, 1000, 5000], val: L => L.qs, now: L => fmt(L.qs), goal: s => `${fmt(s)} questions answered` },
 ].map(t => ({ ...t, icon: BICON[t.id] }));
 // a ladder for every game, counted in questions answered there
 const GAME_TRACKS = Object.keys(MODES).map(m => ({ id: 'g-' + m, game: m, name: MODES[m].name, label: MODES[m].short || MODES[m].name, icon: ICON[m], steps: [5, 25, 100, 250], val: L => L.games[m] || 0, now: L => fmt(L.games[m] || 0), goal: s => `${s} questions answered in ${MODES[m].name}` }));
 const LADDERS = [...TRACKS, ...GAME_TRACKS];
 const FEATS = [
-  { id: 'sweep', name: 'Five full squares', how: 'Score a full square on all five rounds of one daily run', val: L => L.sweep },
-  { id: 'allin', name: 'Full wager won', how: 'Wager every point on the Final Clue and answer it right', val: L => L.allin },
-  { id: 'nohint', name: 'No hints used', how: 'Finish a daily run without taking a hint', val: L => L.nohint },
+  { id: 'sweep', name: 'Five Full Squares', how: 'Score a full square on all five rounds of one daily run', val: L => L.sweep },
+  { id: 'allin', name: 'Full Wager Won', how: 'Wager every point on the Final Clue and answer it right', val: L => L.allin },
+  { id: 'nohint', name: 'No Hints Used', how: 'Finish a daily run without taking a hint', val: L => L.nohint },
   { id: 'bolt5', name: 'Five Lightning Solves', how: 'Five Lightning Solves in one daily run', val: L => L.bolt5 },
-  { id: 'eight', name: 'Every game played', how: 'Answer a question in every one of the games', val: L => Object.keys(MODES).every(m => L.games[m] > 0) },
-  { id: 'board', name: 'Friends board joined', how: 'Join or start a friends board', val: () => S.groups.length > 0 },
+  { id: 'eight', name: 'Every Game Played', how: 'Answer a question in every one of the games', val: L => Object.keys(MODES).every(m => L.games[m] > 0) },
+  { id: 'board', name: 'Friends Board Joined', how: 'Join or start a friends board', val: () => S.groups.length > 0 },
 ].map(f => ({ ...f, icon: BICON[f.id] }));
 const BADGE_TOTAL = LADDERS.reduce((a, t) => a + t.steps.length, 0) + FEATS.length;
 const METALS = ['bronze', 'silver', 'gold', 'jade', 'onyx'], METAL_NAME = { bronze: 'bronze', silver: 'silver', gold: 'gold', jade: 'jade', onyx: 'onyx', aurora: 'neon' };
@@ -1437,19 +1450,19 @@ function lifeInit() {
 // marks anything newly earned; says so, with the medal, unless asked to be quiet
 function checkBadges(quiet) {
   const L = S.life, when = quiet ? 'before' : today(), got = [];
-  for (const t of LADDERS) { const v = t.val(L); let top = -1; t.steps.forEach((s, i) => { if (v >= s && !S.badges[`${t.id}:${s}`]) { S.badges[`${t.id}:${s}`] = when; top = i; } }); if (top >= 0) got.push({ title: cap1(t.goal(t.steps[top])), svg: ladderMedal(t, top) }); }
+  for (const t of LADDERS) { const v = t.val(L); let top = -1; t.steps.forEach((s, i) => { if (v >= s && !S.badges[`${t.id}:${s}`]) { S.badges[`${t.id}:${s}`] = when; top = i; } }); if (top >= 0) got.push({ title: tc(t.goal(t.steps[top])), svg: ladderMedal(t, top) }); }
   for (const f of FEATS) if (f.val(L) && !S.badges[f.id]) { S.badges[f.id] = when; got.push({ title: f.name, svg: featMedal(f) }); }
   if (!got.length) return; save(); if (quiet) return;
   const show = () => { // never talk over another note: wait until the screen is clear
     if ($('.toast', document)) return setTimeout(show, 500);
-    const t = el(`<div class="toast wide won" role="status">${got[0].svg}<div><b>${got.length === 1 ? 'Badge earned' : got.length + ' badges earned'}</b><span>${esc(got.slice(0, 2).map(g => g.title).join(', '))}${got.length > 2 ? ' and more' : ''}</span></div></div>`);
+    const t = el(`<div class="toast wide won" role="status">${got[0].svg}<div><b>${got.length === 1 ? 'Badge Earned' : got.length + ' Badges Earned'}</b><span>${esc(got.slice(0, 2).map(g => g.title).join(', '))}${got.length > 2 ? ' and more' : ''}</span></div></div>`);
     document.body.append(t); setTimeout(() => t.remove(), 3600);
   }; show();
 }
 // what was earned on one day, the highest step of each ladder only: its words and its medals
 function reachedOn(day, medals) {
   const out = [];
-  for (const t of LADDERS) { const i = t.steps.reduce((a, s, j) => S.badges[`${t.id}:${s}`] === day ? j : a, -1); if (i >= 0) out.push(medals ? ladderMedal(t, i) : t.goal(t.steps[i])); }
+  for (const t of LADDERS) { const i = t.steps.reduce((a, s, j) => S.badges[`${t.id}:${s}`] === day ? j : a, -1); if (i >= 0) out.push(medals ? ladderMedal(t, i) : tc(t.goal(t.steps[i]))); }
   for (const f of FEATS) if (S.badges[f.id] === day) out.push(medals ? featMedal(f) : f.name);
   return out;
 }
@@ -1460,7 +1473,7 @@ function badgeSheet(b, from) {
   const top = lad ? `<h3>${esc(b.name)}</h3><p>${esc(b.now(L))}${rankOf(b) ? `, ${METAL_NAME[metalOf(rankOf(b) - 1, b.steps.length)]} badge` : ''}</p>` : `<h3>${esc(b.name)}</h3><p>${esc(b.how)}.</p>`;
   const prog = lad ? (next ? `<div class="prog" role="img" aria-label="${fmt(Math.min(v, next))} of ${fmt(next)}"><i style="width:${(100 * clamp(v / next, 0, 1)).toFixed(1)}%"></i></div><p class="nx">Next: ${esc(b.goal(next))}. You are at ${fmt(v)}.</p>` : '<p class="nx" style="margin-top:14px">Every step earned.</p>')
     : `<p class="nx" style="margin-top:14px">${haveB(b.id) ? 'Earned' + (S.badges[b.id] === 'before' ? ' earlier.' : ' ' + whenText(S.badges[b.id]) + '.') : 'Not earned yet.'}</p>`;
-  const steps = lad ? `<ol>${b.steps.map((s, i) => { const d = S.badges[`${b.id}:${s}`]; return `<li class="${d ? '' : 'off'}">${d ? medal({ icon: b.icon, metal: metalOf(i, b.steps.length) }) : medal({ icon: b.icon, locked: true })}<span>${esc(cap1(b.goal(s)))}</span><em>${d ? whenText(d) : ''}</em></li>`; }).join('')}</ol>` : '';
+  const steps = lad ? `<ol>${b.steps.map((s, i) => { const d = S.badges[`${b.id}:${s}`]; return `<li class="${d ? '' : 'off'}">${d ? medal({ icon: b.icon, metal: metalOf(i, b.steps.length) }) : medal({ icon: b.icon, locked: true })}<span>${esc(tc(b.goal(s)))}</span><em>${d ? whenText(d) : ''}</em></li>`; }).join('')}</ol>` : '';
   const wrap = el(`<div class="sheetwrap" role="dialog" aria-modal="true" aria-label="${esc(b.name)}"><div class="sheet"><div class="top">${lad ? ladderMedal(b) : featMedal(b)}<div>${top}</div></div>${prog}${steps}</div></div>`);
   const close = () => { wrap.remove(); document.removeEventListener('keydown', key); if (from && from.isConnected) from.focus(); }, key = e => { if (e.key === 'Escape') close(); };
   const done = button('Close', close, 'ghost'); wrap.firstChild.append(done); if (!lad) done.style.marginTop = '16px';
@@ -1472,12 +1485,13 @@ function badgeBlock() {
   const cell = (b, label, line) => { const on = b.steps ? rankOf(b) > 0 : haveB(b.id); by[b.id] = b;
     return `<button type="button" class="mdl${on ? ' on' : ''}" data-b="${b.id}" aria-label="${esc(b.name)}: ${on ? 'earned' : 'not earned yet'}${line ? ', ' + esc(line) : ''}">${b.steps ? ladderMedal(b) : featMedal(b)}<b>${esc(label)}</b>${line ? `<span>${esc(line)}</span>` : ''}</button>`; };
   const far = t => { const next = t.steps.find(s => !haveB(`${t.id}:${s}`)); return next ? `${fmt(Math.min(t.val(L), next))} / ${fmt(next)}` : 'Complete'; };
-  const hall = el(`<div class="hall"><h3>Ladders</h3><div class="cells">${TRACKS.map(t => cell(t, t.name, far(t))).join('')}</div><h3>One-time badges</h3><div class="cells">${FEATS.map(f => cell(f, f.name, '')).join('')}</div><h3>Games</h3><div class="cells">${GAME_TRACKS.map(t => cell(t, t.label, far(t))).join('')}</div></div>`);
+  const hall = el(`<div class="hall"><h3>Ladders</h3><div class="cells">${TRACKS.map(t => cell(t, t.name, far(t))).join('')}</div><h3>One-Time Badges</h3><div class="cells">${FEATS.map(f => cell(f, f.name, '')).join('')}</div><h3>Games</h3><div class="cells">${GAME_TRACKS.map(t => cell(t, t.label, far(t))).join('')}</div></div>`);
   hall.addEventListener('click', e => { const c = e.target.closest('.mdl'); if (c) badgeSheet(by[c.dataset.b], c); });
-  return [el('<h2 class="h1" style="font-size:22px">Hall of Badges</h2>'), P('sub', `${got} of ${BADGE_TOTAL} earned. Tap a badge to see its ladder.`), hall, P('fine', 'A badge is kept once earned. Missing a day never takes one away.')];
+  return [el('<h2 class="h1" style="font-size:22px">Hall Of Badges</h2>'), P('sub', `${got} of ${BADGE_TOTAL} earned. Tap a badge to see its ladder.`), hall, P('fine', 'A badge is kept once earned. Missing a day never takes one away.')];
 }
 
 /* ---------------------------------------------------------------- boot */
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) titleCase(n); }).observe(document.body, { childList: true, subtree: true }); titleCase(document.body); // every heading, as it arrives
 $('#home').addEventListener('click', () => go(S.view === 'home' ? 'daily' : 'home'));
 $('#menu').addEventListener('click', () => go(S.view === 'home' ? 'daily' : 'home'));
 $('#snd').addEventListener('click', () => { S.mute = !S.mute; save(); header(); if (!S.mute) sfx.pin(); });

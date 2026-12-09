@@ -3,15 +3,15 @@ const { open } = require('./lib');
 (async () => {
   const T = await open(); const { page, ok } = T;
   // ---- a new visitor names themselves before anything is played
-  ok(/Welcome to Daily Vibe/.test(await T.text()) && /Your leaderboard name/.test(await T.text()) && await page.locator('.plate, .opt, .globe').count() === 0, 'a new visitor sees the name screen first, with no round behind it');
+  ok(/Welcome To Daily Vibe/.test(await T.text()) && /Your Leaderboard Name/.test(await T.text()) && await page.locator('.plate, .opt, .globe').count() === 0, 'a new visitor sees the name screen first, with no round behind it');
   ok(!(await T.state()).daily || Object.keys((await T.state()).daily).length === 0, 'no run starts before the name is given');
   await T.dock(); ok(!(await T.state()).name && /Type a name to start/.test(await T.text()), 'a blank name is refused');
   await T.shot('d00-name');
   await page.locator('.tabs button', { hasText: 'Games' }).click(); await page.waitForTimeout(300); ok(/Games/.test(await T.text()), 'the Games tab can still be opened without a name');
-  await page.locator('.today.run .btn').click(); await page.waitForTimeout(300); ok(/Welcome to Daily Vibe/.test(await T.text()) && /Start the endless run/.test(await page.locator('#dock').innerText()) && !(await T.state()).run, 'the endless run asks for the name first too');
+  await page.locator('.today.run .btn').click(); await page.waitForTimeout(300); ok(/Welcome To Daily Vibe/.test(await T.text()) && /Start the endless run/.test(await page.locator('#dock').innerText()) && !(await T.state()).run, 'the endless run asks for the name first too');
   await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(300);
   await page.locator('#player-name').fill('  Vaibhav   S  '); await T.dock(); ok((await T.state()).name === 'Vaibhav S', 'the name is saved, trimmed: ' + (await T.state()).name);
-  ok(/How to play/.test(await T.text()) && await page.locator('.notes li').count() === 4 && await page.locator('.plate, .opt, .globe').count() === 0 && Object.keys((await T.state()).daily).length === 0, 'a new player reads how to play before the first round');
+  ok(/How To Play/.test(await T.text()) && await page.locator('.notes li').count() === 4 && await page.locator('.plate, .opt, .globe').count() === 0 && Object.keys((await T.state()).daily).length === 0, 'a new player reads how to play before the first round');
   await T.shot('d00-how'); await T.dock(); ok((await T.state()).how === 1, 'and sees it once');
   let s = await T.state(); const D0 = Object.values(s.daily)[0];
   console.log('plan:', D0.rounds.join(', '), '| final', D0.fid);
@@ -46,7 +46,7 @@ const { open } = require('./lib');
   ok((await page.locator('.readout span').innerText()) === '36', 'fine-tune button steps the slider'); await T.shot('d06-est');
   await T.dock(); st = await page.locator('.stamp').innerText(); sc = parseInt(st); console.log('  round 3 stamp:', st.replace(/\n/g, ' ')); ok(sc > 50 && sc < 100, 'near miss earns most of the points'); ok(/quick route/i.test(await T.text()), 'mental route shown'); await T.shot('d07-est-reveal'); await T.dock();
   // ---- round 4: experiment, right then wrong
-  ok(/Call the Experiment/.test(await T.text()), 'round 4 is an experiment'); await T.shot('d08-exp');
+  ok(/Call The Experiment/.test(await T.text()), 'round 4 is an experiment'); await T.shot('d08-exp');
   await page.locator('.opt').nth(1).click(); await T.dock(); ok(/Correct: /.test(await T.text()) && /Change one thing/.test(await T.text()), 'first outcome shown, then the variable change'); await T.shot('d09-exp-mid');
   await T.reload(); ok(/Change one thing/.test(await T.text()), 'refresh keeps the experiment at its second prediction');
   await page.locator('.opts').last().locator('.opt').nth(1).click(); await T.dock(); ok(parseInt(await page.locator('.stamp').innerText()) === 50 && await page.locator('.pair figure').count() === 2, 'one of two called, outcomes side by side'); ok(/Assumes:/.test(await T.text()), 'assumptions stated'); await T.shot('d10-exp-reveal'); await T.dock();
@@ -81,12 +81,13 @@ const { open } = require('./lib');
   await page.locator('details.more summary').click(); await page.waitForTimeout(200);
   await page.locator('#view .btn').filter({ hasText: 'Copy as text' }).click(); await page.waitForTimeout(300); ok(await page.locator('.toast').count() === 1, 'copy gives feedback: ' + (await page.locator('.toast').innerText().catch(() => '')));
   // ---- map room and free play
-  await page.locator('#home').click(); await page.waitForTimeout(300); ok(/Games/.test(await T.text()) && /Finished with 0 points/.test(await T.text()) && /Your record/.test(await T.text()) && /1 daily run/.test((await page.locator('.tiles').innerText()).replace(/\s+/g, ' ')), 'map room shows the finished daily and the record'); await T.shot('d19-home');
+  await page.locator('#home').click(); await page.waitForTimeout(300); ok(/Games/.test(await T.text()) && /Finished with 0 points/.test(await T.text()) && !/Your Record|Settings|Hall Of Badges/.test(await T.text()) && await page.locator('.fine').count() === 0, 'the Games tab shows the finished daily and nothing but games');
+  await page.locator('.tabs button', { hasText: 'Leaderboard' }).click(); await page.waitForTimeout(300); await page.locator('.seg button', { hasText: 'Personal' }).click(); await page.waitForTimeout(300); ok(/Personal/.test(await T.text()) && /Your Record/.test(await T.text()) && /Hall Of Badges/.test(await T.text()) && /Settings/.test(await T.text()) && /1 daily run/.test((await page.locator('.tiles').innerText()).replace(/\s+/g, ' ')), 'the record, badges and settings are in the Personal section of the Leaderboard tab'); await page.locator('#home').click(); await page.waitForTimeout(300); await T.shot('d19-home');
   ok((await page.locator('.mode em').allInnerTexts()).every(t => /questions$|^Fresh numbers|^\d+ questions, arriving through the daily$/.test(t)), 'every single game says how many questions it has');
   await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); const f1 = (await T.state()).free; ok(f1 && f1.id.startsWith('q:') && /Geography, question 1/.test(await T.text()), 'on day 1 a single game deals a computed question, never a round from the daily: ' + (f1 && f1.id));
   await page.locator('#menu').click(); await page.waitForTimeout(300);
   // next day: a new run, nothing lost for the gap
-  await page.clock.setFixedTime(new Date(2026, 11, 8, 9, 0, 0)); await T.reload(); ok(/Daily № 4/.test(await T.text()) && /Today’s run/.test(await T.text()) && /Start the clock/.test(await page.locator('#dock').innerText()), 'three days later opens Daily № 4 with no penalty, waiting at its start screen');
+  await page.clock.setFixedTime(new Date(2026, 11, 8, 9, 0, 0)); await T.reload(); ok(/Daily № 4/.test(await T.text()) && /Today’s Run/.test(await T.text()) && /Start the clock/.test(await page.locator('#dock').innerText()), 'three days later opens Daily № 4 with no penalty, waiting at its start screen');
   await T.dock(); ok(/Daily № 4, round 1 of 5/.test(await T.text()), 'and starts on round 1');
   // single games on day 4: only rounds from days 1 to 3
   await page.locator('#menu').click(); await page.waitForTimeout(300); const labels = await page.locator('.mode em').allInnerTexts(); ok(labels.length === 15 && labels.every(t => /questions$|^Fresh numbers|^\d+ questions, arriving through the daily$/.test(t)), 'the game tiles: ' + labels.join(' | '));

@@ -237,6 +237,143 @@ function bwmRound(id, ix) {
   const s = wSpaced(ix); if (!s) return null; const pairs = ix.map(i => [cap1(WORKS[i][0]), wy(WORKS[i][1])]);
   return matching(id, 'built', { title: 'Four works, four dates', tag: 'Timeline', prompt: 'Match each to its date.', pairs, hints: [`${pairs[0][0]}: ${pairs[0][1]}.`, `${pairs[1][0]}: ${pairs[1][1]}.`], explain: s.map(i => `${wy(WORKS[i][1])}: ${WORKS[i][0]}`).join('; ') + '.', sources: wSrc(...ix) });
 }
+/* ---- computed questions for Matter of Fact, Big Ideas and Wide World (December 9, 2026). Each table was read on the Wikipedia page
+   its source names, on December 8 or 9, 2026; the questions only rearrange those rows, or do arithmetic on the numbers shown. */
+const spotting = (id, mode, o) => ({ id, mode, engine: 'spot', quick: true, ...o });
+const SRC_EL = WP('List of chemical elements', 'List_of_chemical_elements'), SRC_SYM = WP('Chemical symbol', 'Chemical_symbol');
+// name, symbol, atomic number and, where the symbol does not come from the English name, the name it does come from
+export const ELEMENTS = [['Hydrogen', 'H', 1], ['Helium', 'He', 2], ['Lithium', 'Li', 3], ['Beryllium', 'Be', 4], ['Boron', 'B', 5], ['Carbon', 'C', 6], ['Nitrogen', 'N', 7], ['Oxygen', 'O', 8], ['Fluorine', 'F', 9], ['Neon', 'Ne', 10], ['Sodium', 'Na', 11, 'natrium'],
+  ['Magnesium', 'Mg', 12], ['Aluminum', 'Al', 13], ['Silicon', 'Si', 14], ['Phosphorus', 'P', 15], ['Sulfur', 'S', 16], ['Chlorine', 'Cl', 17], ['Argon', 'Ar', 18], ['Potassium', 'K', 19, 'kalium'], ['Calcium', 'Ca', 20], ['Titanium', 'Ti', 22], ['Chromium', 'Cr', 24],
+  ['Iron', 'Fe', 26, 'ferrum'], ['Nickel', 'Ni', 28], ['Copper', 'Cu', 29, 'cuprum'], ['Zinc', 'Zn', 30], ['Silver', 'Ag', 47, 'argentum'], ['Tin', 'Sn', 50, 'stannum'], ['Iodine', 'I', 53], ['Tungsten', 'W', 74, 'wolfram'], ['Platinum', 'Pt', 78], ['Gold', 'Au', 79, 'aurum'],
+  ['Mercury', 'Hg', 80, 'hydrargyrum'], ['Lead', 'Pb', 82, 'plumbum'], ['Radon', 'Rn', 86], ['Uranium', 'U', 92]];
+export const EL_COMMON = ['Hydrogen', 'Helium', 'Carbon', 'Nitrogen', 'Oxygen', 'Neon', 'Sodium', 'Magnesium', 'Aluminum', 'Silicon', 'Sulfur', 'Chlorine', 'Potassium', 'Calcium', 'Iron', 'Copper', 'Silver', 'Gold', 'Mercury', 'Lead', 'Uranium'].map(n => ELEMENTS.findIndex(e => e[0] === n));
+function elcRound(id, i, k) { // which element has this symbol
+  const E = ELEMENTS[i]; if (!E || !(k >= 0 && k < 5)) return null;
+  return base(id, 'matter', { title: 'Symbol to element', tag: 'Elements', prompt: `Which element has the symbol ${E[1]}?`, ...four(id, E[0], ELEMENTS.filter((x, j) => j !== i).map(x => x[0])),
+    hints: [E[3] ? `The symbol comes from ${E[3]}, an older name for the element.` : 'The letters of the symbol are in the element’s English name, in order.'], partsTitle: E[0], parts: [{ n: 'Symbol', en: E[1] }, { n: 'Atomic number', en: String(E[2]) }],
+    explain: `${E[0]}: symbol ${E[1]}${E[3] ? `, from ${E[3]}` : ''}, atomic number ${E[2]}.`, sources: [SRC_EL, ...(E[3] ? [SRC_SYM] : [])] });
+}
+function eloRound(id, ix) {
+  const s = ix.slice().sort((a, b) => ELEMENTS[a][2] - ELEMENTS[b][2]), E = k => ELEMENTS[s[k]];
+  return ordered(id, 'matter', { title: 'Four elements in order', tag: 'Atomic numbers', prompt: 'Put these four elements in order of atomic number, lowest first.', ends: ['Lowest number', 'Highest number'], items: s.map(k => ({ t: ELEMENTS[k][0], v: String(ELEMENTS[k][2]) })),
+    hints: [`The lowest of the four is ${E(0)[0].toLowerCase()}.`, `The highest is ${E(3)[0].toLowerCase()}, number ${E(3)[2]}.`], explain: `In order: ${s.map(k => `${ELEMENTS[k][0].toLowerCase()} (${ELEMENTS[k][2]})`).join(', ')}.`, sources: [SRC_EL] });
+}
+function elmRound(id, ix) {
+  const pairs = ix.map(i => [ELEMENTS[i][0], ELEMENTS[i][1]]);
+  return matching(id, 'matter', { title: 'Four elements, four symbols', tag: 'Elements', prompt: 'Match each element to its symbol.', pairs, hints: [`${pairs[0][0]} is ${pairs[0][1]}.`, `${pairs[1][0]} is ${pairs[1][1]}.`], explain: pairs.map(p => `${p[0]} is ${p[1]}`).join('; ') + '.', sources: [SRC_EL] });
+}
+function elxRound(id, ix) { // five symbols: from the English name, or from another one
+  const items = ix.map(i => ({ t: `${ELEMENTS[i][0]} (${ELEMENTS[i][1]})`, b: ELEMENTS[i][3] ? 1 : 0, v: ELEMENTS[i][3] ? `from ${ELEMENTS[i][3]}` : 'from the English name' })); if (!twoSided(items)) return null;
+  const odd = ix.filter(i => ELEMENTS[i][3]);
+  return sorting(id, 'matter', { title: 'Where the symbol comes from', tag: 'Elements', prompt: 'Does each symbol come from the element’s English name, or from another name for it?', bins: ['From the English name', 'From another name'], short: ['English name', 'Another name'], items,
+    hints: [`${odd.length} of the five ${odd.length === 1 ? 'comes' : 'come'} from another name.`, `${ELEMENTS[odd[0]][0]} is ${ELEMENTS[odd[0]][1]}, from ${ELEMENTS[odd[0]][3]}.`],
+    explain: `From another name: ${odd.map(i => `${ELEMENTS[i][0].toLowerCase()} (${ELEMENTS[i][1]}, from ${ELEMENTS[i][3]})`).join(', ')}. The rest take the letters of their English names.`, sources: [SRC_EL, SRC_SYM] });
+}
+const SRC_GODS = WP('Twelve Olympians', 'Twelve_Olympians');
+// Greek name, Roman name, and what the page gives the god charge of (left empty where this game does not ask it)
+export const GODS = [['Zeus', 'Jupiter', 'the sky and thunder'], ['Hera', 'Juno', ''], ['Poseidon', 'Neptune', 'the sea, earthquakes and horses'], ['Demeter', 'Ceres', 'the harvest and the seasons'], ['Artemis', 'Diana', 'the hunt and the Moon'], ['Ares', 'Mars', 'war'],
+  ['Athena', 'Minerva', 'wisdom, handicraft and warfare'], ['Hephaestus', 'Vulcan', 'blacksmithing, fire and volcanoes'], ['Aphrodite', 'Venus', 'love and beauty'], ['Hermes', 'Mercury', 'messengers, travel and commerce'], ['Hestia', 'Vesta', '']];
+export const GOD_REALM = GODS.map((g, i) => g[2] ? i : -1).filter(i => i >= 0);
+function gdrRound(id, i, k) {
+  const G = GODS[i]; if (!G || !(k >= 0 && k < 6)) return null;
+  return base(id, 'ideas', { title: 'Greek name, Roman name', tag: 'Mythology', prompt: `The Greeks called this god ${G[0]}. What did the Romans call ${G[0]}?`, ...four(id, G[1], GODS.filter((x, j) => j !== i).map(x => x[1])), hints: G[2] ? [`${G[0]} had charge of ${G[2]}.`] : [],
+    partsTitle: 'The same god', parts: [{ n: 'Greek', en: G[0] }, { n: 'Roman', en: G[1] }], explain: `${G[1]}. The Greek ${G[0]} and the Roman ${G[1]} are counterparts.`, sources: [SRC_GODS] });
+}
+function gdmRound(id, ix) {
+  const pairs = ix.map(i => [GODS[i][0], GODS[i][1]]);
+  return matching(id, 'ideas', { title: 'Four gods, two names each', tag: 'Mythology', prompt: 'Match each Greek god to the Roman name.', pairs, hints: [`${pairs[0][0]} is ${pairs[0][1]}.`, `${pairs[1][0]} is ${pairs[1][1]}.`], explain: pairs.map(p => `${p[0]} is ${p[1]}`).join('; ') + '.', sources: [SRC_GODS] });
+}
+function gddRound(id, ix) {
+  if (ix.some(i => !GODS[i][2])) return null; const pairs = ix.map(i => [GODS[i][0], cap1(GODS[i][2])]);
+  return matching(id, 'ideas', { title: 'What each god had charge of', tag: 'Mythology', prompt: 'Match each Greek god to what he or she had charge of.', pairs, hints: [`${pairs[0][0]}: ${GODS[ix[0]][2]}.`, `${pairs[1][0]}: ${GODS[ix[1]][2]}.`], explain: ix.map(i => `${GODS[i][0]} had ${GODS[i][2]}`).join('; ') + '.', sources: [SRC_GODS] });
+}
+const SRC_72 = WP('Rule of 72', 'Rule_of_72');
+export const CMP_R = [3, 4, 5, 6, 7, 8, 10, 12], CMP_N = [10, 15, 20, 25, 30];
+export const cmpValue = (r, n) => 1000 * (1 + r / 100) ** n;
+function cmpRound(id, r, n) { // 1,000 left to grow with interest on interest; the wrong answers include the sum without it
+  if (!CMP_R.includes(r) || !CMP_N.includes(n)) return null; const v = cmpValue(r, n), ten = x => Math.round(x / 10) * 10, right = ten(v), simple = 1000 + 10 * r * n; if (right < simple * 1.1) return null;
+  const rs = seeded(id), opts = shuffle([fmt(right), fmt(simple), ...shuffle([fmt(ten(v * 1.5)), fmt(1000 + 5 * r * n), fmt(ten(v * 0.75))], rs).slice(0, 2)], rs); if (new Set(opts).size !== 4) return null; // the sum without interest on interest is always one of the four
+  return base(id, 'ideas', { title: 'Interest on interest', tag: 'Money', prompt: `You put 1,000 into an account that pays ${r}% a year and leave it alone, interest and all. About how much is in it after ${n} years?`,
+    choices: opts.map(t => ({ t })), correct: opts.indexOf(fmt(right)), hints: [`With no interest on the interest, it would be ${fmt(simple)}. The real figure is higher.`, `At ${r}% a year, money doubles about every ${num(+(72 / r).toFixed(1))} years.`],
+    partsTitle: 'The sum', parts: [{ n: 'Each year', en: `× ${(1 + r / 100).toFixed(2)}` }, { n: `After ${n} years`, en: fmt(Math.round(v)) }, { n: 'Without interest on interest', en: fmt(simple) }],
+    explain: `About ${fmt(right)}. Multiplying 1,000 by ${(1 + r / 100).toFixed(2)} once for each of the ${n} years gives ${fmt(Math.round(v))}. Interest on the first 1,000 alone would give only ${fmt(simple)}.`, sources: [SRC_72] });
+}
+const SRC_PH = WP('Timeline of Western philosophers', 'Timeline_of_Western_philosophers');
+// name, year of birth as the timeline lists it (BC below zero), and whether the timeline marks it "c."
+export const THINKERS = [['Thales', -624, 1], ['Pythagoras', -580, 1], ['Socrates', -470, 1], ['Plato', -427, 1], ['Aristotle', -384, 1], ['Epicurus', -341, 1], ['Seneca', -4, 1], ['Marcus Aurelius', 121], ['Augustine of Hippo', 354, 1], ['Thomas Aquinas', 1221, 1],
+  ['Niccolò Machiavelli', 1469], ['Thomas Hobbes', 1588], ['René Descartes', 1596], ['Baruch Spinoza', 1632], ['John Locke', 1632], ['David Hume', 1711], ['Jean-Jacques Rousseau', 1712], ['Immanuel Kant', 1724], ['Mary Wollstonecraft', 1759], ['Georg Hegel', 1770],
+  ['John Stuart Mill', 1806], ['Karl Marx', 1818], ['Friedrich Nietzsche', 1844], ['Ludwig Wittgenstein', 1889], ['Simone de Beauvoir', 1908]];
+export const PGAP = 25, PH_PIVOTS = [1, 1500, 1750];
+const py = T => (T[2] ? 'around ' : '') + (T[1] < 0 ? `${-T[1]} BC` : T[1] < 1000 ? `AD ${T[1]}` : T[1]);
+const pSpaced = ix => { const s = ix.slice().sort((a, b) => THINKERS[a][1] - THINKERS[b][1]); for (let k = 1; k < s.length; k++) if (THINKERS[s[k]][1] - THINKERS[s[k - 1]][1] < PGAP) return null; return s; };
+function phfRound(id, i, j) {
+  const A = THINKERS[i], B = THINKERS[j]; if (Math.abs(A[1] - B[1]) < PGAP) return null; const aFirst = A[1] < B[1], W = aFirst ? A : B, L = aFirst ? B : A;
+  return base(id, 'ideas', { title: 'Who was born first', tag: 'Philosophers', prompt: 'Which of these two thinkers was born first?', ...two(A[0], B[0], aFirst), hints: [`The later of the two was born ${py(L)}.`], partsTitle: 'Born', parts: [{ n: String(py(A)), en: A[0] }, { n: String(py(B)), en: B[0] }],
+    explain: `${W[0]}, born ${py(W)}. ${L[0]} was born ${py(L)}.`, sources: [SRC_PH] });
+}
+function phoRound(id, ix) {
+  const s = pSpaced(ix); if (!s) return null; const T = k => THINKERS[s[k]];
+  return ordered(id, 'ideas', { title: 'Four thinkers in order', tag: 'Philosophers', prompt: 'Put these four thinkers in order of birth, earliest first.', ends: ['Born first', 'Born last'], items: s.map(k => ({ t: THINKERS[k][0], v: String(py(THINKERS[k])) })),
+    hints: [`The earliest was born ${py(T(0))}, the latest ${py(T(3))}.`, `The earliest is ${T(0)[0]}.`], explain: `In order: ${s.map(k => `${THINKERS[k][0]} (born ${py(THINKERS[k])})`).join('; ')}.`, sources: [SRC_PH] });
+}
+function phsRound(id, piv, ix) {
+  if (!PH_PIVOTS.includes(piv) || ix.some(i => Math.abs(THINKERS[i][1] - piv) < PGAP)) return null; const items = ix.map(i => ({ t: THINKERS[i][0], b: THINKERS[i][1] < piv ? 0 : 1, v: String(py(THINKERS[i])) })); if (!twoSided(items)) return null;
+  const when = piv === 1 ? 'the year 1' : String(piv), early = ix.filter(i => THINKERS[i][1] < piv);
+  return sorting(id, 'ideas', { title: `Before or after ${when}`, tag: 'Philosophers', prompt: `Was each of these thinkers born before ${when}, or after?`, bins: [`Born before ${when}`, `Born after ${when}`], short: ['Before', 'After'], items,
+    hints: [`${early.length} of the five ${early.length === 1 ? 'was' : 'were'} born before ${when}.`, `${THINKERS[early[0]][0]} was born ${py(THINKERS[early[0]])}.`], explain: ix.map(i => `${THINKERS[i][0]}: ${py(THINKERS[i])}`).join('; ') + '.', sources: [SRC_PH] });
+}
+// the name as it reads after "the flag of", bands upright (v) or level (h), the colors from the pole or from the top, width over height, and the page read
+export const FLAGS = [['Ireland', 'v', ['green', 'white', 'orange'], 2, 'Flag_of_Ireland'], ['Ivory Coast', 'v', ['orange', 'white', 'green'], 1.5, 'Flag_of_Ireland'], ['Italy', 'v', ['green', 'white', 'red'], 1.5, 'Flag_of_Italy'], ['France', 'v', ['blue', 'white', 'red'], 1.5, 'Flag_of_France'],
+  ['Belgium', 'v', ['black', 'yellow', 'red'], 15 / 13, 'Flag_of_Belgium'], ['Germany', 'h', ['black', 'red', 'gold'], 5 / 3, 'Flag_of_Germany'], ['the Netherlands', 'h', ['red', 'white', 'blue'], 1.5, 'Flag_of_the_Netherlands'], ['Russia', 'h', ['white', 'blue', 'red'], 1.5, 'Flag_of_Russia'],
+  ['Hungary', 'h', ['red', 'white', 'green'], 2, 'Flag_of_Hungary'], ['Bulgaria', 'h', ['white', 'green', 'red'], 5 / 3, 'Flag_of_Bulgaria'], ['Lithuania', 'h', ['yellow', 'green', 'red'], 5 / 3, 'Flag_of_Lithuania'], ['Estonia', 'h', ['blue', 'black', 'white'], 11 / 7, 'Flag_of_Estonia']];
+const FCOL = { green: '#1a9a5c', white: '#ffffff', orange: '#f08a2e', red: '#cf2f3a', blue: '#2456a6', black: '#1b1b1b', yellow: '#f2c230', gold: '#f2c230' }; // shades are approximate; the order and the shape are what was read
+const flagWords = F => `three ${F[1] === 'v' ? 'upright' : 'level'} bands: ${F[2][0]} ${F[1] === 'v' ? 'at the pole' : 'on top'}, then ${F[2][1]}, then ${F[2][2]}`, flagSrc = (...ix) => [...new Set(ix.map(i => FLAGS[i][4]))].map(sl => WP(sl.replace(/_/g, ' '), sl));
+const flagDraw = (F, key, x, y) => { const w = +(60 * F[3]).toFixed(1), off = 'style="pointer-events:none"';
+  return `<path class="ln" ${off} d="M${x - 4} ${y - 6}V${y + 78}"/>` + F[2].map((c, i) => F[1] === 'v' ? `<rect ${off} x="${+(x + i * w / 3).toFixed(1)}" y="${y}" width="${+(w / 3).toFixed(1)}" height="60" fill="${FCOL[c]}"/>` : `<rect ${off} x="${x}" y="${y + i * 20}" width="${w}" height="20" fill="${FCOL[c]}"/>`).join('') + `<rect data-z="${key}" class="frame" x="${x}" y="${y}" width="${w}" height="60"/>`; };
+function flgRound(id, t, a, b) { // three flags drawn in their true shapes; tap the one named
+  if (new Set([t, a, b]).size !== 3 || !(a < b)) return null; const show = [t, a, b].sort((x, y) => x - y), keys = ['a', 'b', 'c'], at = [[24, 18], [190, 18], [24, 118]], T = FLAGS[t];
+  const figure = `<svg viewBox="0 0 340 200" role="img" aria-label="Three flags, each on a pole at its left: ${show.map(i => flagWords(FLAGS[i])).join('; ')}">${show.map((i, k) => flagDraw(FLAGS[i], keys[k], at[k][0], at[k][1])).join('')}</svg>`;
+  return spotting(id, 'world', { title: 'Find the flag', tag: 'Flags', prompt: `Three real flags, each with its pole on the left. Tap the flag of ${T[0]}.`, figure, correct: keys[show.indexOf(t)], zones: show.map((i, k) => ({ k: keys[k], t: cap1(FLAGS[i][0]), en: flagWords(FLAGS[i]) })),
+    hints: [`Its bands are ${T[1] === 'v' ? 'upright' : 'level'}.`, `Its ${T[1] === 'v' ? 'band at the pole' : 'top band'} is ${T[2][0]}.`], partsTitle: 'The three flags', explain: `The flag of ${T[0]} has ${flagWords(T)}.`, sources: flagSrc(...show) });
+}
+function flwRound(id, t, k) {
+  const T = FLAGS[t]; if (!T || !(k >= 0 && k < 6)) return null;
+  return base(id, 'world', { title: 'Whose flag', tag: 'Flags', prompt: `Which country’s flag has ${flagWords(T)}?`, ...four(id, cap1(T[0]), FLAGS.filter((x, j) => j !== t).map(x => cap1(x[0]))), hints: [], partsTitle: 'The flag', parts: [{ n: cap1(T[0]), en: flagWords(T) }],
+    explain: `${cap1(T[0])}. Its flag has ${flagWords(T)}.`, sources: flagSrc(t) });
+}
+const SRC_BERRY = WP('Berry (botany)', 'Berry_(botany)'), SRC_CX = WP('Columbian exchange', 'Columbian_exchange'), SRC_OLY = WP('List of Olympic Games host cities', 'List_of_Olympic_Games_host_cities');
+export const BERRIES = [['Banana', 1], ['Grape', 1], ['Tomato', 1], ['Eggplant', 1], ['Cucumber', 1], ['Pumpkin', 1], ['Watermelon', 1], ['Chili pepper', 1], ['Persimmon', 1], ['Blueberry', 1], ['Cranberry', 1],
+  ['Strawberry', 0, 'an accessory fruit'], ['Raspberry', 0, 'an aggregate of small fruits'], ['Blackberry', 0, 'an aggregate of small fruits'], ['Mulberry', 0, 'a multiple fruit']];
+function brsRound(id, ix) {
+  const items = ix.map(i => ({ t: BERRIES[i][0], b: BERRIES[i][1] ? 0 : 1, v: BERRIES[i][1] ? 'a berry' : BERRIES[i][2] })); if (!twoSided(items)) return null; const not = ix.filter(i => !BERRIES[i][1]);
+  return sorting(id, 'world', { title: 'True berries', tag: 'Food', prompt: 'To a botanist, a berry is a fleshy fruit that grows from the single ovary of one flower, with no stone inside. Which of these are berries?', bins: ['A true berry', 'Not a berry'], short: ['Berry', 'Not a berry'], items,
+    hints: [`${not.length} of the five ${not.length === 1 ? 'is' : 'are'} not berries.`, `${BERRIES[not[0]][0]} is ${BERRIES[not[0]][2]}, not a berry.`], explain: `Not berries: ${not.map(i => `${BERRIES[i][0].toLowerCase()} (${BERRIES[i][2]})`).join(', ')}. The others all are.`, sources: [SRC_BERRY] });
+}
+// crops the page lists as carried from the Americas (0) or to them from the Old World (1)
+export const CROPS = [['Maize', 0], ['Potato', 0], ['Tomato', 0], ['Cacao', 0], ['Chili pepper', 0], ['Cassava', 0], ['Peanut', 0], ['Pineapple', 0], ['Pumpkin', 0], ['Sunflower', 0], ['Sweet potato', 0], ['Tobacco', 0], ['Avocado', 0], ['Papaya', 0],
+  ['Wheat', 1], ['Rice', 1], ['Coffee', 1], ['Sugarcane', 1], ['Citrus fruit', 1], ['Apple', 1], ['Onion', 1], ['Olive', 1], ['Banana', 1], ['Grape', 1]];
+function crsRound(id, ix) {
+  const items = ix.map(i => ({ t: CROPS[i][0], b: CROPS[i][1], v: CROPS[i][1] ? 'from the Old World' : 'from the Americas' })); if (!twoSided(items)) return null; const am = ix.filter(i => !CROPS[i][1]);
+  return sorting(id, 'world', { title: 'Crops and continents', tag: 'Food', prompt: 'Before ships began crossing the Atlantic in 1492, each of these crops grew on only one side of it. Which side did each come from?', bins: ['From the Americas', 'From Europe, Asia or Africa'], short: ['Americas', 'Old World'], items,
+    hints: [`${am.length} of the five ${am.length === 1 ? 'comes' : 'come'} from the Americas.`, `${CROPS[am[0]][0]} is one from the Americas.`], explain: `From the Americas: ${am.map(i => CROPS[i][0].toLowerCase()).join(', ')}. From the Old World: ${ix.filter(i => CROPS[i][1]).map(i => CROPS[i][0].toLowerCase()).join(', ')}.`, sources: [SRC_CX] });
+}
+// cities that have held the Summer Olympic Games exactly once, with the year
+export const HOSTS = [['St. Louis', 1904], ['Stockholm', 1912], ['Antwerp', 1920], ['Amsterdam', 1928], ['Berlin', 1936], ['Helsinki', 1952], ['Melbourne', 1956], ['Rome', 1960], ['Mexico City', 1968], ['Munich', 1972], ['Montreal', 1976], ['Moscow', 1980], ['Seoul', 1988],
+  ['Barcelona', 1992], ['Atlanta', 1996], ['Sydney', 2000], ['Beijing', 2008], ['Rio de Janeiro', 2016]];
+function olfRound(id, i, j) {
+  const A = HOSTS[i], B = HOSTS[j], aFirst = A[1] < B[1], W = aFirst ? A : B, L = aFirst ? B : A;
+  return base(id, 'world', { title: 'Which Games came first', tag: 'Sport', prompt: 'Each of these cities has held the Summer Olympics once. Which held them first?', ...two(A[0], B[0], aFirst), hints: [`The later of the two held them in ${L[1]}.`], partsTitle: 'The years', parts: [{ n: String(A[1]), en: A[0] }, { n: String(B[1]), en: B[0] }],
+    explain: `${W[0]}, in ${W[1]}. ${L[0]} followed in ${L[1]}.`, sources: [SRC_OLY] });
+}
+function oloRound(id, ix) {
+  const s = ix.slice().sort((a, b) => HOSTS[a][1] - HOSTS[b][1]);
+  return ordered(id, 'world', { title: 'Four Summer Games in order', tag: 'Sport', prompt: 'Each of these cities has held the Summer Olympics once. Put them in order, earliest Games first.', ends: ['Earliest', 'Latest'], items: s.map(k => ({ t: HOSTS[k][0], v: String(HOSTS[k][1]) })),
+    hints: [`They run from ${HOSTS[s[0]][1]} to ${HOSTS[s[3]][1]}.`, `The earliest: ${HOSTS[s[0]][0]}.`], explain: `In order: ${s.map(k => `${HOSTS[k][0]} (${HOSTS[k][1]})`).join(', ')}.`, sources: [SRC_OLY] });
+}
+function olmRound(id, ix) {
+  const pairs = ix.map(i => [HOSTS[i][0], String(HOSTS[i][1])]);
+  return matching(id, 'world', { title: 'Four host cities, four years', tag: 'Sport', prompt: 'Each of these cities has held the Summer Olympics once. Match each to its year.', pairs, hints: [`${pairs[0][0]}: ${pairs[0][1]}.`, `${pairs[1][0]}: ${pairs[1][1]}.`], explain: pairs.map(p => `${p[0]} in ${p[1]}`).join('; ') + '.', sources: [SRC_OLY] });
+}
 const C_KMS = 299792.458;
 function plxRound(id, kind, i) {
   const P = PLANETS[i], E = PLANETS[2]; if (!P) return null;
@@ -484,12 +621,17 @@ function expRound(id, tpl, n) {
 }
 
 /* ================================================================ the register: ids, lists and counts */
-export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', bwf: 'built', bwo: 'built', bwm: 'built', ord4: 'hist', evs: 'hist', evm: 'hist', exom: 'lang', plo: 'sky', pls: 'sky', mohso: 'earth', mohss: 'earth', sun: 'earth', sun4: 'earth', dayl: 'earth', solar: 'earth', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'earth', mohs4: 'earth', quake: 'earth',
+export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', bwf: 'built', bwo: 'built', bwm: 'built', elc: 'matter', elo: 'matter', elm: 'matter', elx: 'matter', gdr: 'ideas', gdm: 'ideas', gdd: 'ideas', cmp: 'ideas', phf: 'ideas', pho: 'ideas', phs: 'ideas', flg: 'world', flw: 'world', brs: 'world', crs: 'world', olf: 'world', olo: 'world', olm: 'world', ord4: 'hist', evs: 'hist', evm: 'hist', exom: 'lang', plo: 'sky', pls: 'sky', mohso: 'earth', mohss: 'earth', sun: 'earth', sun4: 'earth', dayl: 'earth', solar: 'earth', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'earth', mohs4: 'earth', quake: 'earth',
   codon: 'life', aa: 'life', dna: 'life', charg: 'life', abo: 'life', don: 'life', rec: 'life', punn: 'life', vent: 'life', card: 'life', mag: 'life', grow: 'life', hw: 'life',
   key: 'arts', deg: 'arts', degm: 'arts', iv: 'arts', semi: 'arts', triad: 'arts', beat: 'arts', bar: 'arts', metre: 'arts', foot: 'arts', hex: 'arts', mixl: 'arts', paper: 'arts', exp: 'exp', ...Object.fromEntries(LOGIC.map(k => [k, 'logic'])) };
 const range = n => Array.from({ length: n }, (_, i) => i), pairs = n => range(n).flatMap(i => range(n).filter(j => j > i).map(j => [i, j])), quads = n => { const out = []; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) out.push([a, b, c, d]); return out; };
 // every id of a family, in a fixed order. The two families too large to list (era4, sun4) are drawn at random instead.
 const LISTS = {
+  elc: () => ELEMENTS.flatMap((e, i) => range(5).map(k => `q:elc:${i}:${k}`)), elo: () => quads(EL_COMMON.length).map(x => `q:elo:${x.map(k => EL_COMMON[k]).join(':')}`), elm: () => quads(EL_COMMON.length).map(x => `q:elm:${x.map(k => EL_COMMON[k]).join(':')}`),
+  gdr: () => GODS.flatMap((g, i) => range(6).map(k => `q:gdr:${i}:${k}`)), gdm: () => quads(GODS.length).map(x => `q:gdm:${x.join(':')}`), gdd: () => quads(GOD_REALM.length).map(x => `q:gdd:${x.map(k => GOD_REALM[k]).join(':')}`),
+  cmp: () => CMP_R.flatMap(r => CMP_N.map(n => `q:cmp:${r}:${n}`)), phf: () => pairs(THINKERS.length).map(p => `q:phf:${p.join(':')}`), pho: () => quads(THINKERS.length).map(x => `q:pho:${x.join(':')}`),
+  flg: () => FLAGS.flatMap((f, t) => pairs(FLAGS.length).filter(p => !p.includes(t)).map(p => `q:flg:${t}:${p.join(':')}`)), flw: () => FLAGS.flatMap((f, t) => range(6).map(k => `q:flw:${t}:${k}`)), brs: () => quints(BERRIES.length).map(x => `q:brs:${x.join(':')}`),
+  olf: () => pairs(HOSTS.length).map(p => `q:olf:${p.join(':')}`), olo: () => quads(HOSTS.length).map(x => `q:olo:${x.join(':')}`), olm: () => quads(HOSTS.length).map(x => `q:olm:${x.join(':')}`),
   ...Object.fromEntries(LOGIC.map(k => [k, () => logicIds(k)])),
   exo: () => EXL.flatMap(l => EXIDX[l].map(i => `q:exo:${l}:${i}`)), exol: () => EXO.flatMap((r, i) => Object.keys(r[1]).filter(EXOL).map(l => `q:exol:${i}:${l}`)),
   day: () => Object.keys(WORDS.days).flatMap(l => range(7).map(k => `q:day:${l}:${k}`)), mon: () => Object.keys(WORDS.months).flatMap(l => range(12).map(k => `q:mon:${l}:${k}`)), script: () => WORDS.own.map((o, i) => `q:script:${i}`),
@@ -521,6 +663,24 @@ export function moreRound(id) {
     case 'first': return v.length === 2 && sortedIdx(v, E) && firstOK(N[0], N[1]) ? firstRound(id, N[0], N[1]) : null;
     case 'era4': return v.length === 4 && sortedIdx(v, E) ? era4Round(id, N) : null;
     case 'ord4': return v.length === 4 && sortedIdx(v, E) ? ord4Round(id, N) : null;
+    case 'elc': return v.length === 2 && v.every(int) && N[0] < ELEMENTS.length ? elcRound(id, N[0], N[1]) : null;
+    case 'elo': return v.length === 4 && sortedIdx(v, ELEMENTS.length) ? eloRound(id, N) : null;
+    case 'elm': return v.length === 4 && sortedIdx(v, ELEMENTS.length) ? elmRound(id, N) : null;
+    case 'elx': return v.length === 5 && sortedIdx(v, ELEMENTS.length) ? elxRound(id, N) : null;
+    case 'gdr': return v.length === 2 && v.every(int) && N[0] < GODS.length ? gdrRound(id, N[0], N[1]) : null;
+    case 'gdm': return v.length === 4 && sortedIdx(v, GODS.length) ? gdmRound(id, N) : null;
+    case 'gdd': return v.length === 4 && sortedIdx(v, GODS.length) ? gddRound(id, N) : null;
+    case 'cmp': return v.length === 2 && v.every(int) ? cmpRound(id, N[0], N[1]) : null;
+    case 'phf': return v.length === 2 && sortedIdx(v, THINKERS.length) ? phfRound(id, N[0], N[1]) : null;
+    case 'pho': return v.length === 4 && sortedIdx(v, THINKERS.length) ? phoRound(id, N) : null;
+    case 'phs': return v.length === 6 && int(a) && sortedIdx(v.slice(1), THINKERS.length) ? phsRound(id, +a, N.slice(1)) : null;
+    case 'flg': return v.length === 3 && v.every(int) && N.every(k => k < FLAGS.length) ? flgRound(id, N[0], N[1], N[2]) : null;
+    case 'flw': return v.length === 2 && v.every(int) && N[0] < FLAGS.length ? flwRound(id, N[0], N[1]) : null;
+    case 'brs': return v.length === 5 && sortedIdx(v, BERRIES.length) ? brsRound(id, N) : null;
+    case 'crs': return v.length === 5 && sortedIdx(v, CROPS.length) ? crsRound(id, N) : null;
+    case 'olf': return v.length === 2 && sortedIdx(v, HOSTS.length) ? olfRound(id, N[0], N[1]) : null;
+    case 'olo': return v.length === 4 && sortedIdx(v, HOSTS.length) ? oloRound(id, N) : null;
+    case 'olm': return v.length === 4 && sortedIdx(v, HOSTS.length) ? olmRound(id, N) : null;
     case 'bwf': return v.length === 2 && sortedIdx(v, WORKS.length) ? bwfRound(id, N[0], N[1]) : null;
     case 'bwo': return v.length === 4 && sortedIdx(v, WORKS.length) ? bwoRound(id, N) : null;
     case 'bwm': return v.length === 4 && sortedIdx(v, WORKS.length) ? bwmRound(id, N) : null;
@@ -572,7 +732,7 @@ export function moreRound(id) {
   return null;
 }
 const pickN = (rnd, n, k) => { const s = new Set(); while (s.size < k && n >= k) s.add(rnd(n)); return [...s].sort((x, y) => x - y); };
-const DRAW = { evm: rnd => `q:evm:${pickN(rnd, EV.length, 4).join(':')}`, evs: rnd => `q:evs:${PIVOTS[rnd(PIVOTS.length)]}:${pickN(rnd, EV.length, 5).join(':')}`,
+const DRAW = { elx: rnd => `q:elx:${pickN(rnd, ELEMENTS.length, 5).join(':')}`, phs: rnd => `q:phs:${PH_PIVOTS[rnd(PH_PIVOTS.length)]}:${pickN(rnd, THINKERS.length, 5).join(':')}`, crs: rnd => `q:crs:${pickN(rnd, CROPS.length, 5).join(':')}`, evm: rnd => `q:evm:${pickN(rnd, EV.length, 4).join(':')}`, evs: rnd => `q:evs:${PIVOTS[rnd(PIVOTS.length)]}:${pickN(rnd, EV.length, 5).join(':')}`,
   exom: rnd => { const L = Object.keys(EXM).filter(l => EXM[l].length >= 8), l = L[rnd(L.length)], pool = EXM[l]; return `q:exom:${l}:${pickN(rnd, pool.length, 4).map(k => pool[k]).sort((x, y) => x - y).join(':')}`; } };
 // one question of a family that has not been asked on this device; rnd(k) gives a whole number below k
 export function moreNext(fam, asked, rnd) {

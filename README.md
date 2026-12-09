@@ -17,16 +17,17 @@ A mobile-first educational arcade. Open it on a phone:
 - **Speed bonus** (from Daily № 3). A solid answer, 60 points or more, earns +50 within 3 seconds, +30 within 10
   and +10 within 30, counted from the end of the reading time, a quarter of a second per word on screen. The reading time
   counts down beside the answer button, and the visible clock starts at 0:00 only when it runs out.
-- **Endless run.** Eleven games strictly in turn, an equal share each (the four games with written questions only sit this out). Computed questions only, so it never overlaps the daily: city pins, farther north or south,
+- **Endless run.** Fourteen games strictly in turn, an equal share each (Field Guide, which has written questions only, sits this out). Computed questions only, so it never overlaps the daily: city pins, farther north or south,
   distances, which is closer, country sizes, outlines, capitals, borders and 21 kinds of calculation. It starts
   on well-known cities with wide margins and two options, and tightens after 5 and 15 solid rounds in a row.
   Each device keeps a record of what it has been asked and is never asked the same question twice.
 - **Single games.** Fifteen games playable on their own. Each first offers written rounds that have already run in
   a daily, then its own computed questions, all outside the daily: Geography 3.9 million, Restless Earth 28,837, Night Sky 977,
-  Body of Evidence 4,621, Time Detective 4,531, Language Detective 3,023, Process of Elimination 1,623, Art of the Matter 752,
-  Call the Experiment 479, Built World (computed from a table of sixteen dated works), and Close Enough with fresh numbers every
-  time. Field Guide, Big Ideas, Matter of Fact and Wide World have written questions only: they arrive through the daily and
-  can be replayed afterwards.
+  Body Of Evidence 4,621, Time Detective 4,531, Language Detective 3,023, Process Of Elimination 1,623, Art Of The Matter 752,
+  Call The Experiment 479, Built World (computed from a table of sixteen dated works), and Close Enough with fresh numbers every
+  time. Big Ideas, Matter Of Fact and Wide World gained computed questions on December 9, 2026 (elements and their symbols;
+  Greek and Roman gods, compound interest, philosophers in order; flags drawn in their true shapes, berries, crops, Olympic
+  host cities). Field Guide has written questions only: they arrive through the daily and can be replayed afterwards.
 - **Leaderboard.** A daily board and an endless-streak board.
 - **Sharing a result is one tap.** The finished run has one button, Share result, fixed at the bottom of the screen.
   It opens the phone's share sheet with one link, which arrives as a card showing the score, the squares and each
@@ -46,8 +47,8 @@ A mobile-first educational arcade. Open it on a phone:
   outside 4 to 8 are held back from the daily, and Final Clues rated 8 or more are dealt first. Twenty-two Final Clues were
   rewritten to ask for the harder detail of the same checked facts instead of the famous name. Number answers match exactly.
 - **Fifteen games.** Field Guide (animals, plants, deep time) and Built World (bridges, canals, towers, inventions) joined on
-  December 8, 2026, and later the same day Big Ideas (myths, beliefs, money, government), Matter of Fact (chemistry and
-  everyday physics) and Wide World (flags, food, sport, words, records). Body of Evidence gained the mind, Art of the Matter
+  December 8, 2026, and later the same day Big Ideas (myths, beliefs, money, government), Matter Of Fact (chemistry and
+  everyday physics) and Wide World (flags, food, sport, words, records). Body Of Evidence gained the mind, Art Of The Matter
   gained painting, literature and film, and Time Detective gained explorers. The daily reads five games at a time from a ring
   of fifteen, stepping by seven. A game with written questions only never takes the day's computed slot, and when its deck
   runs dry (the three newest hold 8 to 10 questions each, about a month of dailies) its place goes to a game outside that
@@ -76,7 +77,7 @@ A mobile-first educational arcade. Open it on a phone:
   only inform are flat, and typing fields are sunk. The slowest speed tier is named Slow Solve.
 - **App icon and Home Screen.** The icon is the initials DV in gold on phthalo green, with a neon rim light (`source/build/brand.js` draws every
   size); the same monogram is the mark in the page header. Settings has an Add to Home Screen walkthrough worded for the browser in use; a web page cannot open that sheet itself on an iPhone.
-- **Process of Elimination** joined on December 8, 2026: logic puzzles with one provable answer (who did it, the order of
+- **Process Of Elimination** joined on December 8, 2026: logic puzzles with one provable answer (who did it, the order of
   four runners, four boxes on the scales, whose pet, a number from its clues, days of the week). Each puzzle is built from the number
   in its id and kept only if trying every possibility leaves exactly one answer; `source/test/unit3.js` solves all 1,623 again with
   separate code. Every logic question is computed, so in the daily the logic slot is that day's computed slot.
@@ -88,11 +89,11 @@ A mobile-first educational arcade. Open it on a phone:
 - **Hints.** Every round with hints has two: the first helps and leaves the question hard, the second helps a great deal without
   stating the answer. The button to take one sits under the question and in the button bar beside the answer button.
 - **Final Clue.** The wager screen shows the two scores the day can end on, updating as the wager moves.
-- **Moving to another phone.** Games, Settings, "Move to another phone" gives a ten-character code good for 14 days
+- **Moving to another phone.** Leaderboard, Personal, Settings, "Move to another phone" gives a ten-character code good for 14 days
   (`save_backup`); typing it on another phone brings the saved progress and the leaderboard identity across (`load_backup`).
 - **Review.** Each row of a finished run opens that question again: what was asked, the answer, what the player
   said (kept with the result from December 8, 2026), the explanation and the source. Finished past days offer the
-  same from the Games tab.
+  same from the Personal section.
 - **How hard was it?** The result screen asks for a 1 to 10 difficulty rating of each of the six questions, one
   tap each. Ratings are saved on the device and sent through `rate_round` to the `ratings` table (one row per
   device, day and slot; rating again replaces). The `difficulty` view gives one line per question for reading the
@@ -102,11 +103,18 @@ A mobile-first educational arcade. Open it on a phone:
   **Friends boards** show the same scores for one group, joined through an invite link.
 - **Your record and past dailies.** Streaks, averages by game and a four-week calendar. A missed day can be
   played once for practice, off the leaderboard and off the streak.
-- **Hall of Badges** (December 9, 2026; it replaces the milestone list and its four cards). 103 badges, each a struck medal:
+- **Where things are** (December 9, 2026). The Games tab holds only games: today's run, the endless run and the fifteen single
+  games, with no notes beneath. Everything about the player is in the Leaderboard tab under a third switch, Personal, beside
+  Daily Run and Endless Streak: the Hall Of Badges, the record, the stats page, past dailies and Settings (sound, motion, how
+  to play, Add to Home Screen, move to another phone). Screens opened from there return there.
+- **Capitals.** Badge names, game names and headings carry a capital on every word. Headings are capitalized as they are put on
+  the page (`titleCase` in `source/src/app.js`); a heading that is a sentence or a question is left alone, and so is a word
+  that brings its own capitals or a digit (pH, iPhone).
+- **Hall Of Badges** (December 9, 2026; it replaces the milestone list and its four cards). 103 badges, each a struck medal:
   eight ladders (days in a row, daily runs, best daily score, Final Clues right, hard Final Clues right, Lightning Solves,
   endless streak, questions answered), a four-step ladder for each of the fifteen games (5, 25, 100 and 250 questions
-  answered there), and six one-time badges on a compass star, named for what was done (five full squares, full wager won, no
-  hints used, five Lightning Solves, every game played, friends board joined). The metal shows the step: bronze, silver, gold, jade, onyx, and a neon-rimmed medal for the top of a ladder. An
+  answered there), and six one-time badges on a compass star, named for what was done (Five Full Squares, Full Wager Won, No
+  Hints Used, Five Lightning Solves, Every Game Played, Friends Board Joined). The metal shows the step: bronze, silver, gold, jade, onyx, and a neon-rimmed medal for the top of a ladder. An
   empty socket is a badge not yet earned. Each cell shows the distance to the next step; tapping one opens its ladder with
   the day each step was earned. Earning one shows the medal, and the day's result lists the medals earned that day. A badge
   is kept once earned. A device whose counts predate the hall gets the newer counts from its saved runs, marked quietly.

@@ -66,18 +66,18 @@ export const MODES = {
   geo: { name: 'Geography Detective', short: 'Geography', blurb: 'Satellite views, river traces and map fragments. Pin it, pick it or drag the line.' },
   lang: { name: 'Language Detective', short: 'Language', blurb: 'Decode a phrase from a few examples, or find the detail that names a script.' },
   est: { name: 'Close Enough', short: 'Close Enough', blurb: 'Estimate first, then see the quickest route to the neighborhood.' },
-  exp: { name: 'Call the Experiment', short: 'Experiment', blurb: 'Predict the result of an experiment. Some then change one thing and ask again.' },
+  exp: { name: 'Call The Experiment', short: 'Experiment', blurb: 'Predict the result of an experiment. Some then change one thing and ask again.' },
   hist: { name: 'Time Detective', short: 'History', blurb: 'History and timelines. Place the moment, or work out which came first.' },
   sky: { name: 'Night Sky', short: 'Space', blurb: 'Stars, planets, the Moon and the spacecraft sent out to meet them.' },
   earth: { name: 'Restless Earth', short: 'Earth', blurb: 'Oceans, seasons, weather, rocks and earthquakes.' },
   field: { name: 'Field Guide', short: 'Nature', blurb: 'Animals, plants and deep time: who does what, and how we know.' },
   built: { name: 'Built World', short: 'Built', blurb: 'Bridges, canals, towers and the inventions that changed things.' },
-  life: { name: 'Body of Evidence', short: 'Life', blurb: 'Life science, the human body and the mind: blood, genes, cells and breath.' },
-  matter: { name: 'Matter of Fact', short: 'Matter', blurb: 'Chemistry and everyday physics: elements, atoms, heat and what things are made of.' },
-  arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry, painting, stories and the screen.' },
+  life: { name: 'Body Of Evidence', short: 'Life', blurb: 'Life science, the human body and the mind: blood, genes, cells and breath.' },
+  matter: { name: 'Matter Of Fact', short: 'Matter', blurb: 'Chemistry and everyday physics: elements, atoms, heat and what things are made of.' },
+  arts: { name: 'Art Of The Matter', short: 'Arts', blurb: 'Music, poetry, painting, stories and the screen.' },
   ideas: { name: 'Big Ideas', short: 'Ideas', blurb: 'Myths, beliefs, money and how countries are run.' },
   world: { name: 'Wide World', short: 'World', blurb: 'Flags, food, sport, words and records.' },
-  logic: { name: 'Process of Elimination', short: 'Logic', blurb: 'A few clues and one answer that can be proved. No outside facts needed.' },
+  logic: { name: 'Process Of Elimination', short: 'Logic', blurb: 'A few clues and one answer that can be proved. No outside facts needed.' },
 };
 
 /* ---------------------------------------------------------------- dates and the daily plan */
@@ -117,7 +117,7 @@ const deckOf = r => r.mode === 'geo' ? (r.opener ? 'opener' : 'geo') : r.mode;
 // Field Guide and Built World joined on December 8, 2026, and Big Ideas, Matter of Fact and Wide World later the same day.
 // The games with written rounds only are kept apart in this list, so that no day's five holds more than two of them.
 export const GAMES = ['geo', 'hist', 'lang', 'ideas', 'sky', 'est', 'life', 'matter', 'exp', 'arts', 'logic', 'world', 'earth', 'field', 'built'];
-export const NOFILL = ['field', 'ideas', 'matter', 'world']; // games with written rounds only: they never take the day's computed slot
+export const NOFILL = ['field']; // games with written rounds only: they never take the day's computed slot
 export const ROUND_BAND = [4, 8], FINAL_MIN = 8;
 const gcd = (a, b) => b ? gcd(b, a % b) : a, STEP = [5, 3, 7, 11].find(s => gcd(s, GAMES.length) === 1);
 export const ringGames = k => [0, 1, 2, 3, 4].map(j => GAMES[(STEP * k + j) % GAMES.length]);

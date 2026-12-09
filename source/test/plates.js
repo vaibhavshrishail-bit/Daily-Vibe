@@ -12,7 +12,7 @@ const result = (id, mode) => ({ id, mode, score: 60, max: 100, hints: 0, detail:
       setup: page => page.route('**/plates.js*', async r => { asked++; await new Promise(f => setTimeout(f, 2500)); return r.continue(); }) }); const { page } = T;
     let a = await page.evaluate(() => ({ wait: !!document.querySelector('.platewait'), plate: !!document.querySelector('.plate'), tabs: document.querySelectorAll('.tabs button').length, clock: !!document.querySelector('.clock'), plates: !!window.OXBOW_PLATES, rounds: window.OXBOW_GEO.length }));
     T.ok(a.wait && !a.plate && a.tabs === 3 && !a.clock && !a.plates && a.rounds >= 40, `before the plates arrive the game is up and the round waits, with no clock running (${JSON.stringify(a)})`);
-    T.ok(/Loading the map/.test(await T.text()), 'and it says what it is waiting for');
+    T.ok(/Loading The Map/.test(await T.text()), 'and it says what it is waiting for');
     await T.shot('p-wait');
     await page.waitForTimeout(2600);
     a = await page.evaluate(() => ({ wait: !!document.querySelector('.platewait'), plate: (document.querySelector('.plate svg') || { innerHTML: '' }).innerHTML.length, prompt: (document.querySelector('.prompt') || {}).innerText || '' }));

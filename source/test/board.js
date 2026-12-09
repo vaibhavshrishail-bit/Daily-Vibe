@@ -205,7 +205,7 @@ let fails = 0;
   { const s = base(); s.daily[DAY] = finished({ done: true }); s.name = 'sh1thead'; s.dev = '11111111-2222-4333-8444-555555555555'; s.out = [{ mode: 'daily', day: DAY, score: 640, detail: '212211' }]; s.view = 'board';
     const T = await open({ anon: true, state: s, config }); const { page } = T; await page.waitForTimeout(900);
     let st = await T.state(); T.ok(st.name === '' && st.out.length === 1 && !db.rows.some(r => /sh1t/.test(r.name)), 'a refused name is cleared and the score waits');
-    await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(300); T.ok(/Welcome to Daily Vibe/.test(await T.text()), 'and the name screen comes back');
+    await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(300); T.ok(/Welcome To Daily Vibe/.test(await T.text()), 'and the name screen comes back');
     await page.locator('#player-name').fill('Fuckface'); await T.dock(); T.ok(!(await T.state()).name && /That name is not allowed/.test(await T.text()), 'an offensive name is refused on the spot');
     await page.locator('#player-name').fill('Akshit'); await T.dock(); await page.waitForTimeout(700); st = await T.state(); T.ok(st.name === 'Akshit' && st.out.length === 0 && db.rows.some(r => r.name === 'Akshit' && r.score === 640), 'a real name that merely contains a rude word is accepted, and the waiting score posts');
     T.errs.splice(0, T.errs.length, ...T.errs.filter(e => !/400/.test(e))); fails += await T.done();
@@ -228,16 +228,16 @@ let fails = 0;
     fails += await T2.done(); }
 
   // ---- moving to another phone with a transfer code
-  { const s = { ...base(), name: 'Vaibhav S', how: 1, view: 'home', daily: { [DAY]: finished({ done: true }) }, life: { runs: 1, top: 640, fin: 1, light: 0, qs: 5, sm: 1, sn: 1, sl: DAY, sweep: 0, allin: 0, games: { geo: 2 } }, badges: { 'runs:1': 'before' } };
+  { const s = { ...base(), name: 'Vaibhav S', how: 1, view: 'me', daily: { [DAY]: finished({ done: true }) }, life: { runs: 1, top: 640, fin: 1, light: 0, qs: 5, sm: 1, sn: 1, sl: DAY, sweep: 0, allin: 0, games: { geo: 2 } }, badges: { 'runs:1': 'before' } };
     const T = await open({ anon: true, state: s, config }); const { page } = T; const dev = (await T.state()).dev;
     await page.locator('.toggles .btn', { hasText: 'Move to another phone' }).click(); await page.waitForTimeout(300);
-    T.ok(/Move to another phone/.test(await T.text()) && await page.locator('.move').count() === 2, 'Settings opens the transfer screen, with a way out and a way in');
+    T.ok(/Move To Another Phone/.test(await T.text()) && await page.locator('.move').count() === 2, 'Settings opens the transfer screen, with a way out and a way in');
     await page.locator('.move .btn', { hasText: 'Get a transfer code' }).click(); await page.waitForTimeout(500);
     T.ok((await page.locator('.move .code').innerText()).trim() === 'AB12C D34EF' && db.saved && db.saved.p_device === dev && db.saved.p_payload.name === 'Vaibhav S' && db.saved.p_payload.dev === dev && db.saved.p_payload.badges['runs:1'] === 'before' && Object.keys(db.saved.p_payload.daily).length === 1, 'a code is shown, and the copy that went up holds the name, the device id, the runs and the milestones');
     await T.shot('m-give'); fails += await T.done();
     // the other phone: nothing saved yet
     const T2 = await open({ anon: true, state: { ...base(), view: 'daily' }, config }); const p2 = T2.page; const other = (await T2.state()).dev;
-    T2.ok(/Welcome to Daily Vibe/.test(await T2.text()) && other !== dev, 'a new phone starts at the name screen, with a device id of its own');
+    T2.ok(/Welcome To Daily Vibe/.test(await T2.text()) && other !== dev, 'a new phone starts at the name screen, with a device id of its own');
     await p2.locator('.linkb', { hasText: 'Bring your progress here' }).click(); await p2.waitForTimeout(300);
     await p2.locator('#move-code').fill('0000000000'); await p2.locator('.move .btn', { hasText: 'Find my progress' }).click(); await p2.waitForTimeout(500);
     T2.ok(/No progress was found under that code/.test(await T2.text()), 'a wrong code says so');
@@ -247,7 +247,7 @@ let fails = 0;
     await p2.locator('.move .btn', { hasText: 'Bring it to this phone' }).click(); await p2.waitForTimeout(1200);
     const st2 = await T2.state();
     T2.ok(st2.name === 'Vaibhav S' && st2.dev === dev && st2.daily[DAY] && st2.daily[DAY].total === 640 && st2.badges['runs:1'] === 'before' && st2.life.runs === 1, 'after one tap the new phone has the name, the same place on the leaderboard, the run and the milestones');
-    T2.ok(/Games/.test(await T2.text()) && /Your record/.test(await T2.text()) && !/Welcome to Daily Vibe/.test(await T2.text()), 'and opens on the Games tab, with no name to type');
+    T2.ok(/Games/.test(await T2.text()) && /Single Games/.test(await T2.text()) && !/Welcome To Daily Vibe/.test(await T2.text()), 'and opens on the Games tab, with no name to type');
     fails += await T2.done(); }
 
   server.close();

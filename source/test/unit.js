@@ -302,12 +302,14 @@ const CAPS = window.OXBOW_CAPS, BORD = window.OXBOW_BORD;
 
 // ---- the daily run's computed round and computed final: fixed by the day, and always playable
 for (let n = 4; n <= 400; n++) { for (const slot of [0, 1, 2, 3, 4]) { const id = `fill:${n}:${slot}`, r = Q.fillRound(id), again = Q.fillRound(id);
-    ok(r && r.id === id && r.fill && C.MODES[r.mode] && ['lang', 'est', 'order', 'sort', 'match'].includes(r.engine) && r.prompt && JSON.stringify(r.choices || r.given || r.items || r.pairs) === JSON.stringify(again.choices || again.given || again.items || again.pairs), 'computed daily round ' + id);
+    ok(r && r.id === id && r.fill && C.MODES[r.mode] && ['lang', 'est', 'order', 'sort', 'match', 'spot'].includes(r.engine) && r.prompt && JSON.stringify(r.choices || r.given || r.items || r.pairs || r.figure) === JSON.stringify(again.choices || again.given || again.items || again.pairs || again.figure), 'computed daily round ' + id);
     ok(C.readSecs(r) >= 2, 'reading time for ' + id);
     if (r.engine === 'sort') ok(r.items.length === 5 && r.bins.length === 2 && r.hints.length === 2 && r.explain, 'computed sorting round is complete ' + id);
     else if (r.engine === 'match') ok(r.pairs.length === 4 && r.hints.length === 2 && r.explain, 'computed matching round is complete ' + id);
     else if (r.engine === 'order') ok(r.items.length === 4 && r.items.every(x => x.t && x.v) && r.hints.length === 2 && r.explain && r.ends.length === 2, 'computed put-in-order round is complete ' + id);
-    else if (r.engine === 'lang') ok(r.correct >= 0 && r.correct < r.choices.length && Array.isArray(r.hints) && r.explain, 'computed choice round is complete ' + id); else ok(isFinite(r.answer()) && C.estPct(r, r.answer()) === 1, 'computed estimate round is complete ' + id); }
+    else if (r.engine === 'lang') ok(r.correct >= 0 && r.correct < r.choices.length && Array.isArray(r.hints) && r.explain, 'computed choice round is complete ' + id);
+    else if (r.engine === 'spot') ok(r.zones.length >= 3 && r.zones.some(z => z.k === r.correct) && r.hints.length === 2 && r.explain && r.figure.includes(`data-z="${r.correct}"`), 'computed tap-the-drawing round is complete ' + id);
+    else ok(isFinite(r.answer()) && C.estPct(r, r.answer()) === 1, 'computed estimate round is complete ' + id); }
   const f = Q.fillFinal('fillfinal:' + n); ok(f && f.clue && f.answer && f.accept.includes(f.answer) && C.matches(f.answer, f.accept) && C.matches(f.answer.toLowerCase(), f.accept) && CAPS.some(c => c[1] === f.answer && f.clue.includes(c[0])), 'computed Final Clue ' + n); }
 ok(Q.fillRound('fill:x:1') === null && Q.fillRound('q:pin:1') === null && Q.fillFinal('f-kailash') === null, 'other ids are not computed rounds');
 { const kinds = {}; for (let n = 4; n <= 200; n++) { const p = C.dailyPlan(n); if (!p.modes) continue; p.rounds.forEach(id => { if (!C.ROUND[id]) { const r = Q.fillRound(id); kinds[r.mode] = (kinds[r.mode] || 0) + 1; } }); } console.log('computed daily rounds by game over days 4 to 200:', JSON.stringify(kinds)); }

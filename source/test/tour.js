@@ -14,9 +14,10 @@ const base = { v: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: [],
   // games tab with some history, the endless run, an estimate, a choice round and its reveal
   const life = { runs: 12, top: 1040, fin: 7, light: 3, qs: 131, sm: 9, sn: 4, sl: '2026-12-07', sweep: 0, allin: 1, games: { geo: 30, hist: 14, lang: 15, sky: 14, est: 16, life: 14, exp: 14, arts: 14 } };
   const badges = Object.fromEntries(['days:3', 'days:7', 'runs:1', 'runs:10', 'top:600', 'top:800', 'top:1000', 'fin:1', 'fin:5', 'light:1', 'chain:5', 'chain:10', 'qs:50', 'allin', 'eight'].map(k => [k, 'before']));
-  T = await open({ state: { ...base, view: 'home', life, badges, best: { streak: 12 } }, dark, date: new Date(2026, 11, 8, 10, 0, 0) }); await snap(T, '4games');
-  await T.page.locator('h2', { hasText: 'Hall of Badges' }).evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 70)); await snap(T, '5miles'); await T.page.evaluate(() => window.scrollBy(0, 560)); await snap(T, '5miles2');
-  await T.page.evaluate(() => window.scrollTo(0, 620)); await snap(T, '5games2'); await T.page.evaluate(() => window.scrollTo(0, 0));
+  T = await open({ state: { ...base, view: 'home', life, badges, best: { streak: 12 } }, dark, date: new Date(2026, 11, 8, 10, 0, 0) }); await snap(T, '4games'); await T.page.evaluate(() => window.scrollTo(0, 620)); await snap(T, '5games2');
+  await T.page.locator('.tabs button', { hasText: 'Leaderboard' }).click(); await T.page.waitForTimeout(300); await T.page.locator('.seg button', { hasText: 'Personal' }).click(); await T.page.waitForTimeout(300);
+  await T.page.locator('h2', { hasText: 'Hall Of Badges' }).evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 70)); await snap(T, '5miles'); await T.page.evaluate(() => window.scrollBy(0, 560)); await snap(T, '5miles2');
+  await T.page.evaluate(() => window.scrollTo(0, 0));
   const play = async (id, name) => { await T.page.evaluate(i => { const s = JSON.parse(localStorage.getItem('dailyvibe.v1')); s.view = 'run'; s.run = { n: 3, d: 3, pts: 240, streak: 3, q: 3, recent: [], cur: { id: i, no: 4, sv: {} } }; localStorage.setItem('dailyvibe.v1', JSON.stringify(s)); }, id); await T.reload(); await snap(T, name); };
   await play('q:n4:3:40:90:150', '6choice'); await T.page.locator('.opt').nth(1).click(); await snap(T, '7picked'); await T.dock(); await snap(T, '8reveal');
   await T.browser.close();

@@ -1,8 +1,8 @@
-// Your record and past dailies at iPhone size: stats, the four-week calendar, and a missed day played late for practice.
+// Your Record and past dailies at iPhone size: stats, the four-week calendar, and a missed day played late for practice.
 const { open } = require('./lib');
 const R = (list) => list.map(([id, mode, score]) => ({ id, mode, score, max: 100, hints: 0, detail: 'on the spot' }));
 const done = (n, rounds, total, ok = true) => ({ n, rounds: rounds.map(r => r[0]), idx: 5, results: R(rounds), fid: 'f-kailash', fs: 'done', fin: { ok, text: 'x' }, wager: 100, total, themed: false, done: true });
-const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [], exp: [] }, free: null, view: 'home', day: '2026-12-09', best: { streak: 7 },
+const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [], exp: [] }, free: null, view: 'me', day: '2026-12-09', best: { streak: 7 },
   daily: { '2026-12-05': done(1, [['nile-fan', 'geo', 100], ['tokyo-metro', 'lang', 80], ['free-throws', 'est', 96], ['hoop', 'exp', 100], ['wakhan', 'geo', 64]], 640), '2026-12-07': done(3, [['dover', 'geo', 90], ['mirror', 'exp', 100], ['polynesian', 'lang', 0], ['sun-volume', 'est', 70], ['thames', 'geo', 40]], 200, false) } };
 // answers whatever round is on screen, without caring whether it is right
 async function answer(T) {
@@ -32,10 +32,10 @@ async function answer(T) {
   st = await T.state(); const L = st.daily['2026-12-08'];
   T.ok(L.done && L.late && /Played late, for practice/.test(await T.text()) && /Tue, Dec 8/.test(await T.text()) && st.out.length === 0 && !st.sent['2026-12-08|daily'], 'the late result is shown as practice and nothing is queued for the leaderboard');
   T.ok(/played late, for practice/.test(await page.locator('#share-text').inputValue()), 'its share text says it was played late'); await T.shot('r-late');
-  await page.locator('#view .btn', { hasText: 'Back to the games' }).click(); await page.waitForTimeout(400);
+  await page.locator('#view .btn', { hasText: /^Back$/ }).click(); await page.waitForTimeout(400);
   const t2 = (await page.locator('.tiles div').allInnerTexts()).map(t => t.replace(/\s+/g, ' '));
   T.ok(t2[0] === '2 daily runs' && t2[1] === '0 day streak' && await page.locator('.cal i.late').count() === 1 && await page.locator('.cal i.on').count() === 2, 'a late run changes neither the count nor the streak, and shows as a ring on the calendar');
   T.ok(/played late/.test((await page.locator('.rows.past li').first().innerText())) && await page.locator('.rows.past .btn').count() === 1, 'the day now shows as played late, and cannot be played again');
-  await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(400); T.ok(/Today’s run/.test(await T.text()) && /Daily № 5/.test(await T.text()), 'today’s own run is still waiting at its start');
+  await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(400); T.ok(/Today’s Run/.test(await T.text()) && /Daily № 5/.test(await T.text()), 'today’s own run is still waiting at its start');
   const f = await T.done(); console.log(f ? `${f} FAILED` : 'RECORD AND PAST DAILIES: ALL CHECKS PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

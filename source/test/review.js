@@ -40,7 +40,7 @@ let fails = 0, pages = 0;
     await T.dock(1); await page.waitForTimeout(300); t = await T.text(); T.ok(/round 3 of 5/.test(t) && /Which one is the language of Kolkata/.test(t) && await page.locator('.ev div').count() === 1, 'Next question moves on, and the evidence is shown again');
     await T.dock(0); await page.waitForTimeout(300); T.ok(/round 2 of 5/.test(await T.text()), 'Previous steps back');
     await T.dock(1); await T.dock(1); await T.dock(1); await page.waitForTimeout(300); t = await T.text();
-    T.ok(/round 5 of 5/.test(t) && /The answer:/.test(t) && /305% off/.test(t) && /The quick route/.test(t) && await page.locator('svg.line').count() === 0 && /The Final Clue/.test(await page.locator('#dock').innerText()), 'the estimate round shows the question, the answer and the working, without a marker for an unknown guess');
+    T.ok(/round 5 of 5/.test(t) && /The answer:/.test(t) && /305% off/.test(t) && /The Quick Route/.test(t) && await page.locator('svg.line').count() === 0 && /The Final Clue/.test(await page.locator('#dock').innerText()), 'the estimate round shows the question, the answer and the working, without a marker for an unknown guess');
     await T.dock(1); await page.waitForTimeout(300); t = await T.text();
     T.ok(/Final Clue/.test(t) && /The category was/.test(t) && (await page.locator('.clue').innerText()).length > 30 && /Answer:/.test(t) && /You wrote: hemoglobin/.test(t) && /wager won/.test(t), 'the Final Clue page shows the clue, the answer and what was written');
     await T.shot('v-final');
@@ -54,7 +54,7 @@ let fails = 0, pages = 0;
     const mk = (id, said, extra = {}) => { const [r, mode] = pick(id); return { ...result(r, mode, said), ...extra }; };
     const mirror = pick('mirror')[0], poly = pick('polynesian')[0];
     const D3 = dayWith([mk('dover', { g: [2.6, 50.3] }), mk('mirror', { a1: (mirror.q1.correct + 1) % mirror.q1.choices.length, a2: mirror.q2.correct }, { detail: '1 of 2', score: 50, hints: 0 }), mk('polynesian', { g: 1 }, { score: 0, pct: 0 }), mk('sun-volume', { g1: 1.2 }, { detail: '7.3% off', hints: 0 }), mk('thames', { g: [-1.2, 51.4] })], { n: 3, fid: 'f-greenland' });
-    const T = await open({ state: { ...base(), view: 'home', daily: { '2026-12-07': D3 } }, date: at(8) }); const { page } = T;
+    const T = await open({ state: { ...base(), view: 'me', daily: { '2026-12-07': D3 } }, date: at(8) }); const { page } = T;
     T.ok(await page.locator('.rows.past .linkb').count() === 1, 'a finished past day offers “See the questions”');
     await page.locator('.rows.past .linkb').click(); await page.waitForTimeout(300); let t = await T.text();
     T.ok(/Daily № 3, round 1 of 5/.test(t) && await page.locator('.plate .ov .pin').count() === 1 && await page.locator('.plate .ov .tgt').count() === 1 && /Pin: your guess/.test(t) && /Strait of Dover/.test(t), 'a map round shows the pin that was placed and the answer');
@@ -68,7 +68,7 @@ let fails = 0, pages = 0;
     T.ok(/You said: 1\.2 million/.test(t) && await page.locator('svg.line').count() === 1 && /you 1\.2/.test(await page.locator('svg.line').textContent()), 'an estimate shows the number given, on the line: ' + (t.match(/You said: [^\n]*/) || [''])[0]);
     await T.shot('v-est');
     await T.dock(1); await page.waitForTimeout(300); t = await T.text(); T.ok(/round 5 of 5/.test(t) && /Thames Head/.test(t) && await page.locator('.plate').count() === 1 && await page.locator('.globe').count() === 0, 'a globe round is reviewed on its map');
-    await T.dock(1); await T.dock(1); await page.waitForTimeout(300); T.ok(/Single games/.test(await T.text()), 'from a past day, the last button leads back to the Games tab');
+    await T.dock(1); await T.dock(1); await page.waitForTimeout(300); T.ok(/Past Dailies/.test(await T.text()) && /Personal/.test(await T.text()), 'from a past day, the last button leads back to the Personal section');
     fails += await T.done(); }
 
   // ---- every round in the bank, five to a run, each opened as a review page with an answer kept

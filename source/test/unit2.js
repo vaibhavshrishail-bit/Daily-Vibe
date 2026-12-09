@@ -16,7 +16,8 @@ for (const fam of Object.keys(M.FAMILY).filter(f => M.FAMILY[f] !== 'logic')) { 
   for (const id of list) {
     const r = Q.quickRound(id); if (!r) { ok(false, id + ' does not build'); continue; }
     ok(r.id === id && r.mode === M.FAMILY[fam] && r.prompt && r.title && Array.isArray(r.sources) && r.sources.length && r.sources.every(s => s && s.t && /^https:\/\//.test(s.u)), id + ' has a prompt, a title and sources');
-    if (r.engine === 'lang') { const t = r.choices.map(c => c.t); ok(t.length >= 2 && t.length <= 4 && new Set(t).size === t.length && r.correct >= 0 && r.correct < t.length && typeof r.explain === 'string' && r.explain.length > 10, id + ' has distinct options and one right answer: ' + t.join(' | ')); if (!['first', 'pl', 'mohs', 'bwf'].includes(fam)) ok(t.length === 4, id + ' offers four options'); }
+    if (r.engine === 'lang') { const t = r.choices.map(c => c.t); ok(t.length >= 2 && t.length <= 4 && new Set(t).size === t.length && r.correct >= 0 && r.correct < t.length && typeof r.explain === 'string' && r.explain.length > 10, id + ' has distinct options and one right answer: ' + t.join(' | ')); if (!['first', 'pl', 'mohs', 'bwf', 'phf', 'olf'].includes(fam)) ok(t.length === 4, id + ' offers four options'); }
+    else if (r.engine === 'spot') { const zs = [...r.figure.matchAll(/data-z="([a-z]+)"/g)].map(m => m[1]); ok(r.zones.length >= 3 && r.zones.every(z => z.k && z.t && z.en && zs.includes(z.k)) && r.zones.some(z => z.k === r.correct) && r.hints.length === 2 && r.explain.length > 10 && r.partsTitle, id + ' is a complete tap-the-drawing round'); }
     else if (r.engine === 'sort') { ok(r.items.length === 5 && r.bins.length === 2 && r.short.length === 2 && new Set(r.items.map(x => x.t)).size === 5 && r.items.every(x => x.t && x.v && (x.b === 0 || x.b === 1)) && r.items.some(x => x.b === 0) && r.items.some(x => x.b === 1) && r.hints.length === 2 && r.explain.length > 10, id + ' is a complete sorting round');
       if (fam === 'pls') { const [, , p] = id.split(':').map(Number), k = M.PROPS[p].k, E = M.PLANETS[2][k]; ok(r.items.every(x => { const v = M.PLANETS.find(P => P[0] === x.t)[k]; return x.t !== 'Earth' && (v > E) === (x.b === 1) && M.plOK(p, M.PLANETS.findIndex(P => P[0] === x.t), 2); }), id + ' puts each planet on the right side of the Earth, with a clear margin'); }
       if (fam === 'mohss') { const ref = +id.split(':')[2]; ok(r.items.every(x => { const i = M.MOHS.indexOf(x.t); return i >= 0 && i !== ref && (i > ref) === (x.b === 1); }), id + ' puts each mineral on the right side of its reference'); } }
@@ -86,7 +87,7 @@ ok(Q.quickRound('q:exo:fi:99999') === null && Q.quickRound('q:first:5:4') === nu
   for (let t = 0; t < 20000; t++) { const s = new Set(); while (s.size < 4) s.add(rnd(CITIES.length)); const ix = [...s].sort((a, b) => a - b), se = rnd(3), r = Q.quickRound(`q:sun4:${se}:${ix.join(':')}`); if (!r) continue; s4++; const alt = ix.map(i => [sph(CITIES[i][3], DEC[se], 0), CITIES[i][0]]).sort((a, b) => b[0] - a[0]); ok(right(r).startsWith(alt[0][1] + ',') && alt[0][0] - alt[1][0] >= 4, 'sun4 ' + ix.join(':')); }
   console.log(`sky: ${all.sun.length} noon heights, ${all.dayl.length} day lengths (worst gap from the stepped Sun ${worst.toFixed(4)} h), ${all.solar.length} solar-time pairs, ${all.pl.length + all.pl4.length} planet comparisons, ${s4} random four-city draws`);
 }
-// ---- Body of Evidence
+// ---- Body Of Evidence
 { const PAGE = 'UUU=Phe,UUA=Leu,UCU=Ser,UAU=Tyr,UAA=Stop,UAG=Stop,UGU=Cys,UGA=Stop,UGG=Trp,CUU=Leu,CCU=Pro,CAU=His,CAA=Gln,CGU=Arg,AUU=Ile,AUA=Ile,AUG=Met,ACU=Thr,AAU=Asn,AAA=Lys,AGU=Ser,AGA=Arg,GUU=Val,GCU=Ala,GAU=Asp,GAA=Glu,GGU=Gly'.split(',').map(x => x.split('='));
   const THREE = { Phe: 'Phenylalanine', Leu: 'Leucine', Ser: 'Serine', Tyr: 'Tyrosine', Stop: 'Stop: no amino acid', Cys: 'Cysteine', Trp: 'Tryptophan', Pro: 'Proline', His: 'Histidine', Gln: 'Glutamine', Arg: 'Arginine', Ile: 'Isoleucine', Met: 'Methionine', Thr: 'Threonine', Asn: 'Asparagine', Lys: 'Lysine', Val: 'Valine', Ala: 'Alanine', Asp: 'Aspartic acid', Glu: 'Glutamic acid', Gly: 'Glycine' };
   const idx = c => 'UCAG'.indexOf(c[0]) * 16 + 'UCAG'.indexOf(c[1]) * 4 + 'UCAG'.indexOf(c[2]);
@@ -114,7 +115,7 @@ ok(Q.quickRound('q:exo:fi:99999') === null && Q.quickRound('q:first:5:4') === nu
   for (const id of all.hw) { const r = Q.quickRound(id), N = numOf(r.given[0][1].replace('1 in ', '')), q = Math.sqrt(1 / N); ok(near(r.answer(), 100 * (1 - q * q - (1 - q) * (1 - q)), 1e-9), id); }
   console.log(`life: 64 codons, ${all.dna.length} DNA strands, ${all.abo.length} blood-group crosses, ${all.don.length + all.rec.length} transfusion matches, ${all.vent.length + all.card.length + all.mag.length + all.grow.length} calculations`);
 }
-// ---- Art of the Matter
+// ---- Art Of The Matter
 { const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, pc = n => ((PC[n[0]] + (n.match(/♯/g) || []).length - (n.match(/♭/g) || []).length) % 12 + 12) % 12;
   const SIG = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F♯': 6, 'C♯': 7, F: -1, 'B♭': -2, 'E♭': -3, 'A♭': -4, 'D♭': -5, 'G♭': -6, 'C♭': -7 }, REL = { C: 'A', G: 'E', D: 'B', F: 'D', 'B♭': 'G', 'E♭': 'C' };
   ok(M.KEYS.length === 15 && M.KEYS.every(k => SIG[M.nn(k.t)] === k.sig), 'the fifteen major keys carry the signatures read on the page');
@@ -146,7 +147,7 @@ ok(Q.quickRound('q:exo:fi:99999') === null && Q.quickRound('q:first:5:4') === nu
   ok(right(Q.quickRound('q:foot:0:1')) === 'Iamb' && right(Q.quickRound('q:foot:2:0')) === 'STRESSED, unstressed, unstressed' && right(Q.quickRound('q:foot:1:0')) === 'STRESSED, unstressed' && right(Q.quickRound('q:foot:3:0')) === 'Unstressed, unstressed, STRESSED', 'the four feet as read on their pages');
   console.log(`arts: 15 keys and 30 scales spelled and checked by semitone; ${all.iv.length} intervals, ${all.triad.length} triads, ${all.beat.length + all.bar.length} rhythm counts, ${all.metre.length} meters, ${all.hex.length} color codes`);
 }
-// ---- Call the Experiment: each kind recomputed from its inputs with the rule written out again here
+// ---- Call The Experiment: each kind recomputed from its inputs with the rule written out again here
 { const RULE = { pendL: ([T, k]) => T * k ** 0.5, pendM: ([T]) => T, fallH: ([t, k]) => t * k ** 0.5, fallM: ([t]) => t, ohmR: ([V, R, k]) => V / (R * k), ohmV: ([V, R, k]) => V * k / R, lever: ([a, d, b]) => a * d / b, light: ([E, d]) => E / d ** 2, float: ([o, l]) => o / l * 100, boyle: ([P, V, k]) => P * V / (V / k),
     charles: ([V, a, b]) => V / a * b, brake: ([v, d, k]) => d * k ** 2, spring: ([x, m, k]) => x / m * (m * k), resist: ([[a, b], kind]) => kind === 's' ? a + b : 1 / (1 / a + 1 / b), wave: ([[v, f], k]) => v / (f * k), press: ([[F, A], k]) => F / (A * k), kepler: ([T, k]) => Math.sqrt(T * T * k ** 3), mix: ([m1, t1, m2, t2]) => (m1 * t1 + m2 * t2) / (m1 + m2) };
   const per = {}; ok(Object.keys(M.EXPT).sort().join() === Object.keys(RULE).sort().join(), 'every experiment kind has a second rule here');
@@ -155,8 +156,52 @@ ok(Q.quickRound('q:exo:fi:99999') === null && Q.quickRound('q:first:5:4') === nu
   console.log('experiments:', JSON.stringify(per));
 }
 // ---- dealing: a single game never repeats a question and keeps changing kind
-for (const mode of ['geo', 'lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'arts', 'built']) { const asked = new Set(), kinds = new Set(); let n = 0; for (let t = 0; t < 300; t++) { const got = Q.nextFor(mode, asked, t, [], 1); if (!got) break; const r = Q.quickRound(got.id); ok(r && !asked.has(got.sig) && (r.mode === mode || (mode === 'geo' && r.mode === 'pin')), `${mode}: ${got.id} is new and belongs to the game`); asked.add(got.sig); kinds.add(got.id.split(':')[1] + (got.id.startsWith('q:math') || got.id.startsWith('q:exp') ? ':' + got.id.split(':')[2] : '')); n++; }
-  ok(n === 300 && kinds.size >= (mode === 'geo' ? 6 : mode === 'built' ? 3 : mode === 'hist' || mode === 'sky' ? 4 : 5), `${mode}: 300 questions in a row without a repeat, ${kinds.size} kinds`); }
+// ---- Matter Of Fact, Big Ideas, Wide World (December 9, 2026): each table against a second copy typed from the notes of the pages read
+{ const Z2 = { Hydrogen: ['H', 1], Helium: ['He', 2], Lithium: ['Li', 3], Beryllium: ['Be', 4], Boron: ['B', 5], Carbon: ['C', 6], Nitrogen: ['N', 7], Oxygen: ['O', 8], Fluorine: ['F', 9], Neon: ['Ne', 10], Sodium: ['Na', 11], Magnesium: ['Mg', 12], Aluminum: ['Al', 13], Silicon: ['Si', 14], Phosphorus: ['P', 15], Sulfur: ['S', 16], Chlorine: ['Cl', 17], Argon: ['Ar', 18], Potassium: ['K', 19], Calcium: ['Ca', 20], Titanium: ['Ti', 22], Chromium: ['Cr', 24], Iron: ['Fe', 26], Nickel: ['Ni', 28], Copper: ['Cu', 29], Zinc: ['Zn', 30], Silver: ['Ag', 47], Tin: ['Sn', 50], Iodine: ['I', 53], Tungsten: ['W', 74], Platinum: ['Pt', 78], Gold: ['Au', 79], Mercury: ['Hg', 80], Lead: ['Pb', 82], Radon: ['Rn', 86], Uranium: ['U', 92] };
+  const OLD = { Sodium: 'natrium', Potassium: 'kalium', Iron: 'ferrum', Copper: 'cuprum', Silver: 'argentum', Tin: 'stannum', Tungsten: 'wolfram', Gold: 'aurum', Mercury: 'hydrargyrum', Lead: 'plumbum' };
+  ok(M.ELEMENTS.length === 36 && M.ELEMENTS.every(e => Z2[e[0]] && Z2[e[0]][0] === e[1] && Z2[e[0]][1] === e[2] && (OLD[e[0]] || undefined) === e[3]) && M.ELEMENTS.every((e, i) => i === 0 || e[2] > M.ELEMENTS[i - 1][2]) && new Set(M.ELEMENTS.map(e => e[1])).size === 36, 'the element table matches its second copy, in rising order');
+  for (const id of all.elc) { const r = Q.quickRound(id), sym = r.prompt.match(/symbol (\w+)\?/)[1]; ok(Z2[right(r)][0] === sym && r.choices.every(c => Z2[c.t]), id + ' names the element with that symbol'); }
+  for (const id of all.elo) { const r = Q.quickRound(id), z = r.items.map(x => Z2[x.t][1]); ok(z.every((v, i) => String(v) === r.items[i].v && (i === 0 || v > z[i - 1])), id + ' runs up the atomic numbers'); }
+  for (const id of all.elm) { const r = Q.quickRound(id); ok(r.pairs.every(p => Z2[p[0]][0] === p[1]), id + ' pairs each element with its symbol'); }
+  let n = 0; const rnd = k => Math.floor(Math.random() * k);
+  for (let t = 0; t < 400; t++) { const got = Q.nextQuick('elx', new Set(), [], 1), r = got && Q.quickRound(got.id); if (!r) continue; n++; ok(r.engine === 'sort' && r.items.every(x => { const nm = x.t.replace(/ \(.*/, ''); return !!OLD[nm] === (x.b === 1) && x.t.endsWith(`(${Z2[nm][0]})`); }), got.id + ' sorts each symbol by where it comes from'); }
+  ok(n > 300, 'symbol-origin rounds were drawn: ' + n);
+  const G2 = { Zeus: 'Jupiter', Hera: 'Juno', Poseidon: 'Neptune', Demeter: 'Ceres', Artemis: 'Diana', Ares: 'Mars', Athena: 'Minerva', Hephaestus: 'Vulcan', Aphrodite: 'Venus', Hermes: 'Mercury', Hestia: 'Vesta' };
+  ok(M.GODS.length === 11 && M.GODS.every(g => G2[g[0]] === g[1]) && M.GOD_REALM.length === 9, 'the table of gods matches its second copy');
+  for (const id of all.gdr) { const r = Q.quickRound(id), g = r.prompt.match(/called this god (\w+)\./)[1]; ok(G2[g] === right(r), id + ' gives the Roman name'); }
+  for (const id of all.gdm) ok(Q.quickRound(id).pairs.every(p => G2[p[0]] === p[1]), id + ' pairs Greek with Roman');
+  for (const id of all.gdd) ok(Q.quickRound(id).pairs.every(p => { const g = M.GODS.find(x => x[0] === p[0]); return g && g[2] && p[1].toLowerCase() === g[2].toLowerCase(); }), id + ' pairs each god with its own charge');
+  for (const id of all.cmp) { const [, , r0, n0] = id.split(':').map(Number), r = Q.quickRound(id); let v = 1000; for (let y = 0; y < n0; y++) v *= 1 + r0 / 100; const got = numOf(right(r)), simple = 1000 + 10 * r0 * n0;
+    ok(Math.abs(got - v) <= 5.0001 && got >= simple * 1.1 && r.choices.some(c => numOf(c.t) === simple) && new Set(r.choices.map(c => c.t)).size === 4, id + ` grows 1,000 to about ${Math.round(v)}: ` + r.choices.map(c => c.t).join(' | ')); }
+  ok(all.cmp.length >= 30, 'compound-interest rounds: ' + all.cmp.length);
+  const B2 = { Thales: -624, Pythagoras: -580, Socrates: -470, Plato: -427, Aristotle: -384, Epicurus: -341, Seneca: -4, 'Marcus Aurelius': 121, 'Augustine of Hippo': 354, 'Thomas Aquinas': 1221, 'Niccolò Machiavelli': 1469, 'Thomas Hobbes': 1588, 'René Descartes': 1596, 'Baruch Spinoza': 1632, 'John Locke': 1632, 'David Hume': 1711, 'Jean-Jacques Rousseau': 1712, 'Immanuel Kant': 1724, 'Mary Wollstonecraft': 1759, 'Georg Hegel': 1770, 'John Stuart Mill': 1806, 'Karl Marx': 1818, 'Friedrich Nietzsche': 1844, 'Ludwig Wittgenstein': 1889, 'Simone de Beauvoir': 1908 };
+  ok(M.THINKERS.length === 25 && M.THINKERS.every(t => B2[t[0]] === t[1]), 'the thinkers’ birth years match their second copy');
+  for (const id of all.phf) { const r = Q.quickRound(id), [a, b] = r.choices.map(c => B2[c.t]); ok(Math.abs(a - b) >= M.PGAP && B2[right(r)] === Math.min(a, b), id + ' names the one born first'); }
+  for (const id of all.pho) { const y = Q.quickRound(id).items.map(x => B2[x.t]); ok(y.every((v, i) => i === 0 || v - y[i - 1] >= M.PGAP), id + ' runs earliest to latest with clear gaps'); }
+  n = 0; for (let t = 0; t < 400; t++) { const got = Q.nextQuick('phs', new Set(), [], 1), r = got && Q.quickRound(got.id); if (!r) continue; n++; const piv = +got.id.split(':')[2]; ok(r.items.every(x => (B2[x.t] > piv) === (x.b === 1) && Math.abs(B2[x.t] - piv) >= M.PGAP), got.id + ' sorts each thinker to the right side of ' + piv); }
+  ok(n > 300, 'before-or-after rounds were drawn: ' + n);
+  const F2 = { Ireland: 'v green white orange', 'Ivory Coast': 'v orange white green', Italy: 'v green white red', France: 'v blue white red', Belgium: 'v black yellow red', Germany: 'h black red gold', 'the Netherlands': 'h red white blue', Russia: 'h white blue red', Hungary: 'h red white green', Bulgaria: 'h white green red', Lithuania: 'h yellow green red', Estonia: 'h blue black white' };
+  ok(M.FLAGS.length === 12 && M.FLAGS.every(f => F2[f[0]] === `${f[1]} ${f[2].join(' ')}` && f[3] >= 1 && f[3] <= 2) && new Set(M.FLAGS.map(f => F2[f[0]])).size === 12, 'the flag table matches its second copy, and no two flags are alike');
+  const HEX = { '#1a9a5c': 'green', '#ffffff': 'white', '#f08a2e': 'orange', '#cf2f3a': 'red', '#2456a6': 'blue', '#1b1b1b': 'black', '#f2c230': 'yellow' };
+  for (const id of all.flg) { const r = Q.quickRound(id), name = r.prompt.match(/flag of (.+)\.$/)[1], z = r.zones.find(x => x.k === r.correct);
+    const drawn = r.figure.split('<path class="ln"').slice(1).map(g => ({ key: g.match(/data-z="([a-z])"/)[1], cols: [...g.matchAll(/fill="(#[0-9a-f]{6})"/g)].map(m => HEX[m[1]]), up: /height="60" fill/.test(g) })), mine = drawn.find(d => d.key === r.correct), want = F2[name].replace('gold', 'yellow').split(' ');
+    ok(z && z.t.toLowerCase() === name.toLowerCase() && drawn.length === 3 && mine && mine.cols.join(' ') === want.slice(1).join(' ') && mine.up === (want[0] === 'v') && new Set(r.zones.map(x => x.t)).size === 3, id + ' draws the named flag where it says, in its own colors'); }
+  for (const id of all.flw) { const r = Q.quickRound(id), f = M.FLAGS.find(x => x[0].toLowerCase() === right(r).toLowerCase()); ok(f && r.prompt.includes(f[2].join(', ').replace(/, (\w+), (\w+)$/, (m, a, b) => '')) && r.prompt.includes(`then ${f[2][1]}, then ${f[2][2]}`) && r.prompt.includes(f[1] === 'v' ? 'upright' : 'level'), id + ' describes its own flag'); }
+  const NOTB = ['Strawberry', 'Raspberry', 'Blackberry', 'Mulberry'];
+  ok(M.BERRIES.length === 15 && M.BERRIES.every(b => NOTB.includes(b[0]) === !b[1]), 'the berry table matches its second copy');
+  for (const id of all.brs) ok(Q.quickRound(id).items.every(x => NOTB.includes(x.t) === (x.b === 1)), id + ' sorts berries from the rest');
+  const OLDW = ['Wheat', 'Rice', 'Coffee', 'Sugarcane', 'Citrus fruit', 'Apple', 'Onion', 'Olive', 'Banana', 'Grape'];
+  ok(M.CROPS.length === 24 && M.CROPS.every(c => OLDW.includes(c[0]) === (c[1] === 1)), 'the crop table matches its second copy');
+  n = 0; for (let t = 0; t < 400; t++) { const got = Q.nextQuick('crs', new Set(), [], 1), r = got && Q.quickRound(got.id); if (!r) continue; n++; ok(r.items.every(x => OLDW.includes(x.t) === (x.b === 1)), got.id + ' sorts each crop to its side of the ocean'); }
+  ok(n > 300, 'crop rounds were drawn: ' + n);
+  const H2 = { 'St. Louis': 1904, Stockholm: 1912, Antwerp: 1920, Amsterdam: 1928, Berlin: 1936, Helsinki: 1952, Melbourne: 1956, Rome: 1960, 'Mexico City': 1968, Munich: 1972, Montreal: 1976, Moscow: 1980, Seoul: 1988, Barcelona: 1992, Atlanta: 1996, Sydney: 2000, Beijing: 2008, 'Rio de Janeiro': 2016 };
+  ok(M.HOSTS.length === 18 && M.HOSTS.every(h => H2[h[0]] === h[1]), 'the host cities match their second copy');
+  for (const id of all.olf) { const r = Q.quickRound(id), [a, b] = r.choices.map(c => H2[c.t]); ok(H2[right(r)] === Math.min(a, b) && a !== b, id + ' names the earlier host'); }
+  for (const id of all.olo) { const y = Q.quickRound(id).items.map(x => H2[x.t]); ok(y.every((v, i) => i === 0 || v > y[i - 1]), id + ' runs earliest to latest'); }
+  for (const id of all.olm) ok(Q.quickRound(id).pairs.every(p => String(H2[p[0]]) === p[1]), id + ' pairs each city with its year');
+}
+for (const mode of ['geo', 'lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'arts', 'built', 'ideas', 'matter', 'world']) { const asked = new Set(), kinds = new Set(); let n = 0; for (let t = 0; t < 300; t++) { const got = Q.nextFor(mode, asked, t, [], 1); if (!got) break; const r = Q.quickRound(got.id); ok(r && !asked.has(got.sig) && (r.mode === mode || (mode === 'geo' && r.mode === 'pin')), `${mode}: ${got.id} is new and belongs to the game`); asked.add(got.sig); kinds.add(got.id.split(':')[1] + (got.id.startsWith('q:math') || got.id.startsWith('q:exp') ? ':' + got.id.split(':')[2] : '')); n++; }
+  ok(n === 300 && kinds.size >= (mode === 'geo' ? 6 : mode === 'built' ? 3 : mode === 'hist' || mode === 'sky' || mode === 'matter' ? 4 : 5), `${mode}: 300 questions in a row without a repeat, ${kinds.size} kinds`); }
 const total = m => Q.gameCount(m);
 console.log('questions per game:', JSON.stringify({ lang: total('lang'), exp: total('exp'), hist: total('hist'), sky: total('sky'), earth: total('earth'), life: total('life'), arts: total('arts') }), '| by family:', JSON.stringify(counts));
 ok(['lang', 'exp', 'hist', 'sky', 'earth', 'life', 'arts', 'built'].every(m => total(m) >= 400), 'every game has at least 400 computed questions');

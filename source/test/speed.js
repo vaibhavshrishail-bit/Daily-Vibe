@@ -15,7 +15,7 @@ const tier0 = ms => ms <= 3000 ? ['Lightning Solve', 50] : ms <= 10000 ? ['Sprin
   const T = await open({ state: seed, date: new Date(2026, 11, 8, 10, 0, 0) }); const { page } = T;
   const D = async () => (await T.state()).daily[DAY];
   // start gate: nothing is timed until the player starts
-  T.ok(/Today’s run/.test(await T.text()) && /Speed bonus/.test(await T.text()) && /\+50\s*Lightning Solve\s*within 3 seconds/.test((await T.text()).replace(/\n/g, ' ')) && /Slow Solve/.test(await T.text()) && /60 points or more/.test(await T.text()) && /reading time: a quarter of a second for every word/.test(await T.text()), 'the start screen states the bonus, the reading time and the condition');
+  T.ok(/Today’s Run/.test(await T.text()) && /Speed Bonus/.test(await T.text()) && /\+50\s*Lightning Solve\s*within 3 seconds/.test((await T.text()).replace(/\n/g, ' ')) && /Slow Solve/.test(await T.text()) && /60 points or more/.test(await T.text()) && /reading time: a quarter of a second for every word/.test(await T.text()), 'the start screen states the bonus, the reading time and the condition');
   await T.shot('s-start'); await page.waitForTimeout(1500);
   let d = await D(); T.ok(d.n === 4 && d.speed === true && !d.go && !d.cur.t && await page.locator('.clock').count() === 0, 'the clock does not run before the start');
   T.ok(JSON.stringify(d.rounds) === JSON.stringify(PLAN) && PLAN[0] === 'ganges-delta' && PLAN[4] === 'fill:4:4' && PLAN.slice(1, 4).every(id => R(id) && (R(id).choices || R(id).answer)), 'Daily № 4 is the expected run: ' + d.rounds.join(', '));
