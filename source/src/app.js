@@ -1,5 +1,5 @@
 import { geoDistance, geoContains } from 'd3-geo';
-import { diffOf, plated } from './core.js';
+import { diffOf, plated, FINAL_MIN } from './core.js';
 import { $, $$, el, esc, clamp, KM, fmt, store, BANK, ROUND, MODES, dayKey, dayNo, dayLabel, dailyPlan, findFinal, HINT_COST, cap, pinPct, linePct, estPct, score, band, parseNumber, matches, offText, kmToLine, orderPct, sortPct, matchPct, speedTier, SPEED, SPEED_FROM, readSecs, pastRounds } from './core.js';
 import { land, isolines, pathsOf } from './topo.mjs';
 import { Globe } from './globe.js';
@@ -49,7 +49,7 @@ const sfx = { pin: () => tone(540, 0.07, 'triangle', 0.04), hint: () => tone(330
 const chime = pct => (pct >= 0.85 ? sfx.good : pct >= 0.4 ? sfx.mid : sfx.miss)();
 
 /* ---------------------------------------------------------------- small UI helpers */
-function mount(nodes) { if (globe) { globe.destroy(); globe = null; } view.className = ''; view.replaceChildren(...nodes.filter(Boolean)); window.scrollTo(0, 0); }
+function mount(nodes) { $$('.sheetwrap').forEach(x => x.remove()); if (globe) { globe.destroy(); globe = null; } view.className = ''; view.replaceChildren(...nodes.filter(Boolean)); window.scrollTo(0, 0); }
 function dock(...btns) { const list = btns.filter(Boolean); if (DOCKHINT && list.length) list.unshift(DOCKHINT); DOCKHINT = null; dockEl.replaceChildren(...list); } // a round with hints left puts its hint button first
 function button(label, fn, cls = '') { const b = el(`<button type="button" class="btn ${cls}">${label}</button>`); b.addEventListener('click', fn); return b; }
 function toast(msg, ms = 1800, cls = '') { $$('.toast').forEach(t => t.remove()); const t = el(`<div class="toast${cls ? ' ' + cls : ''}" role="status">${esc(msg)}</div>`); document.body.append(t); setTimeout(() => t.remove(), ms); }
@@ -1142,7 +1142,7 @@ function summaryUI(D) {
   const rank = el(`<p class="rankline" aria-live="polite">${place ? esc(rankText(place)) : ''}</p>`); parts.push(rank, el(`<div class="bigsq">${squares(pattern(D))}</div>`));
   if (Object.keys(D.rate || {}).length < D.results.length + 1) { const b = button('Rate today’s questions: it takes 30 seconds', () => { const r = $('.rate', view); if (r) { r.open = true; r.scrollIntoView({ block: 'start', behavior: S.calm ? 'auto' : 'smooth' }); } }, 'ghost small ratenudge'); parts.push(b); }
   if (D.late) parts.push(P('sub', 'Played late, for practice. This run is not on the leaderboard and does not count toward your streak.'));
-  else { const fresh = reachedOn(key); if (fresh.length) parts.push(el(`<p class="earned"><b>${fresh.length === 1 ? 'Milestone reached' : 'Milestones reached'}</b> ${esc(fresh.map(cap1).join('. '))}.</p>`)); }
+  else { const fresh = reachedOn(key); if (fresh.length) parts.push(el(`<div class="earned"><div class="mrow">${reachedOn(key, true).join('')}</div><b>${fresh.length === 1 ? 'Badge earned' : 'Badges earned'}</b> ${esc(fresh.map(cap1).join('. '))}.</div>`)); }
   if (D.themed) parts.push(P('sub', 'These five rounds shared a thread, named in the Final Clue.'));
   const rows = el(`<ol class="rows tap">${D.results.map((r, i) => `<li><button type="button" data-i="${i}" aria-label="Round ${i + 1}: see the question and the answer"><span class="k">${i + 1}</span> <span>${MODES[r.mode].name}<br><span class="d">${esc((getRound(r.id) || {}).title || '')}: ${esc(r.detail)}${r.hints ? `, ${r.hints} hint${r.hints > 1 ? 's' : ''}` : ''}${r.bonus ? `, ${esc(r.tier.toLowerCase())} +${r.bonus}` : ''}</span></span> <span class="v">${r.score + (r.bonus || 0)}</span></button></li>`).join('')}<li><button type="button" data-i="${D.results.length}" aria-label="Final Clue: see the clue and the answer"><span class="k">F</span> <span>Final Clue<br><span class="d">wagered ${fmt(D.wager)}, ${D.fin.ok ? 'right' : 'wrong'}</span></span> <span class="v">${D.fin.ok ? '+' : '−'}${fmt(D.wager)}</span></button></li></ol>`);
   $$('button', rows).forEach(b => b.addEventListener('click', () => reviewUI(D, +b.dataset.i)));
@@ -1293,7 +1293,7 @@ function reviewUI(D, i, fromGames) {
 const KEY = 'dailyvibe.v1';
 const showCode = c => c.slice(0, 5) + ' ' + c.slice(5);
 function moveUI(arriving) {
-  const parts = [tabs('home'), el('<h1 class="h1">Move to another phone</h1>'), P('explain', 'Your streak, milestones, record and leaderboard name are saved in this browser only. A transfer code carries them to another phone or browser.')];
+  const parts = [tabs('home'), el('<h1 class="h1">Move to another phone</h1>'), P('explain', 'Your streak, badges, record and leaderboard name are saved in this browser only. A transfer code carries them to another phone or browser.')];
   // ---- this phone gives a code
   const give = el('<section class="card move"><h3>From this phone</h3><p class="fine">Get a code here, then type it on the other phone. It works for 14 days, and this phone keeps everything too.</p><p class="code" aria-live="polite" hidden></p><p class="err" role="alert" hidden></p></section>');
   const codeP = $('.code', give), gErr = $('.err', give), get = button('Get a transfer code', () => {
@@ -1337,24 +1337,64 @@ function howUI(to) {
   dock(button(label, () => { S.how = 1; save(); if (to) render(); else go('home'); }));
 }
 
-/* ---------------------------------------------------------------- milestones: ladders to climb and a few one-off feats.
-   A milestone is kept once reached. The counts behind them are kept for good, because the device only stores the last 60 daily runs. */
+/* ---------------------------------------------------------------- the hall of badges: ladders to climb, a ladder for every game,
+   and a few one-off feats. A badge is kept once earned. The counts behind them are kept for good, because the device only stores
+   the last 60 daily runs. Every badge is a struck medal (medal, below); the metal says how far up its ladder it is. */
+const BICON = {
+  days: '<path d="M4 25h26"/><path d="M9 25a8 8 0 0 1 16 0"/><path d="M17 9v4M7 14.500l2.800 2.800M27 14.500l-2.800 2.800"/>',
+  runs: '<rect x="6" y="8" width="22" height="20" rx="2"/><path d="M6 14h22M12 5v6M22 5v6"/><path d="M12 21l3.500 3.500 6.500-7"/>',
+  top: '<path d="M3 29l10-16 5 8 3-5 10 13z"/><path d="M13 13V4l7 3-7 3"/>',
+  fin: '<path d="M9 7h16l5 7-13 15L4 14z"/><path d="M4 14h26M13 7l-3 7 7 15 7-15-3-7"/>',
+  hard: '<path d="M17 4l3.800 8 8.700 1.100-6.400 6 1.700 8.700L17 23.500l-7.800 4.300 1.700-8.700-6.400-6 8.700-1.100z"/>',
+  light: '<path d="M19 3L7 19h8l-2 12 13-17h-8z"/>',
+  chain: '<path d="M17 17c-3-5-6-7-9-7a7 7 0 0 0 0 14c3 0 6-2 9-7zm0 0c3 5 6 7 9 7a7 7 0 0 0 0-14c-3 0-6 2-9 7z"/>',
+  qs: '<path d="M11 12.500a6 6 0 1 1 9 5.200c-2 1.200-3 2.300-3 4.800"/><circle cx="17" cy="28.500" r="1.200"/>',
+  sweep: '<rect x="4" y="7" width="7" height="7"/><rect x="13.500" y="7" width="7" height="7"/><rect x="23" y="7" width="7" height="7"/><rect x="8.750" y="19" width="7" height="7"/><rect x="18.250" y="19" width="7" height="7"/>',
+  allin: '<ellipse cx="17" cy="11" rx="10" ry="4"/><path d="M7 11v6c0 2.200 4.500 4 10 4s10-1.800 10-4v-6"/><path d="M7 17v6c0 2.200 4.500 4 10 4s10-1.800 10-4v-6"/>',
+  eight: '<circle cx="17" cy="17" r="12"/><path d="M17 5v3M17 26v3M5 17h3M26 17h3"/><path d="M22 12l-3 7-7 3 3-7z"/>',
+  board: '<circle cx="12" cy="12" r="4"/><circle cx="23.500" cy="13" r="3.500"/><path d="M4 28c0-5 3.500-8 8-8s8 3 8 8"/><path d="M22 20.200c4.500-.500 8 2.300 8 7.800"/>',
+  nohint: '<path d="M17 5a8 8 0 0 0-4.500 14.600V23h9v-3.400A8 8 0 0 0 17 5z"/><path d="M13.500 27h7"/><path d="M6 5l22 24"/>',
+  bolt5: '<circle cx="17" cy="17" r="13"/><path d="M18.500 7l-7 10h5l-1.500 9 8-11h-5z"/>',
+};
 const TRACKS = [
   { id: 'days', name: 'Days in a row', steps: [3, 7, 14, 30, 60, 100], val: L => L.sm, now: L => `Best ${fmt(L.sm)}`, goal: s => `${s} days in a row` },
   { id: 'runs', name: 'Daily runs', steps: [1, 10, 25, 50, 100], val: L => L.runs, now: L => fmt(L.runs), goal: s => s === 1 ? 'your first daily run' : `${s} daily runs` },
   { id: 'top', name: 'Best daily score', steps: [600, 800, 1000, 1200, 1400], val: L => L.top, now: L => fmt(L.top), goal: s => `${fmt(s)} points in a daily run` },
   { id: 'fin', name: 'Final Clues right', steps: [1, 5, 25, 50], val: L => L.fin, now: L => fmt(L.fin), goal: s => s === 1 ? 'a Final Clue answered right' : `${s} Final Clues right` },
+  { id: 'hard', name: 'Hard Final Clues', steps: [1, 5, 15, 40], val: L => L.hard || 0, now: L => fmt(L.hard || 0), goal: s => s === 1 ? `a Final Clue rated ${FINAL_MIN} or harder answered right` : `${s} Final Clues rated ${FINAL_MIN} or harder answered right` },
   { id: 'light', name: 'Lightning Solves', steps: [1, 10, 50, 100], val: L => L.light, now: L => fmt(L.light), goal: s => s === 1 ? 'a Lightning Solve' : `${s} Lightning Solves` },
   { id: 'chain', name: 'Endless streak', steps: [5, 10, 25, 50, 100], val: () => S.best.streak || 0, now: () => `Best ${fmt(S.best.streak || 0)}`, goal: s => `${s} solid rounds in a row in the endless run` },
   { id: 'qs', name: 'Questions answered', steps: [50, 250, 1000, 5000], val: L => L.qs, now: L => fmt(L.qs), goal: s => `${fmt(s)} questions answered` },
-];
+].map(t => ({ ...t, icon: BICON[t.id] }));
+// a ladder for every game, counted in questions answered there
+const GAME_TRACKS = Object.keys(MODES).map(m => ({ id: 'g-' + m, game: m, name: MODES[m].name, label: MODES[m].short || MODES[m].name, icon: ICON[m], steps: [5, 25, 100, 250], val: L => L.games[m] || 0, now: L => fmt(L.games[m] || 0), goal: s => `${s} questions answered in ${MODES[m].name}` }));
+const LADDERS = [...TRACKS, ...GAME_TRACKS];
 const FEATS = [
   { id: 'sweep', name: 'Clean sweep', how: 'Five full squares in one daily run', val: L => L.sweep },
   { id: 'allin', name: 'All in', how: 'Wager every point on the Final Clue and win', val: L => L.allin },
+  { id: 'nohint', name: 'Clear head', how: 'Finish a daily run without taking a hint', val: L => L.nohint },
+  { id: 'bolt5', name: 'Five bolts', how: 'Five Lightning Solves in one daily run', val: L => L.bolt5 },
   { id: 'eight', name: 'Every game', how: 'Answer a question in every one of the games', val: L => Object.keys(MODES).every(m => L.games[m] > 0) },
   { id: 'board', name: 'Good company', how: 'Join or start a friends board', val: () => S.groups.length > 0 },
-];
-const BADGE_TOTAL = TRACKS.reduce((a, t) => a + t.steps.length, 0) + FEATS.length;
+].map(f => ({ ...f, icon: BICON[f.id] }));
+const BADGE_TOTAL = LADDERS.reduce((a, t) => a + t.steps.length, 0) + FEATS.length;
+const METALS = ['bronze', 'silver', 'gold', 'jade', 'onyx'], METAL_NAME = { bronze: 'bronze', silver: 'silver', gold: 'gold', jade: 'jade', onyx: 'onyx', aurora: 'neon' };
+const metalOf = (i, n) => n > 1 && i === n - 1 ? 'aurora' : METALS[Math.min(i, METALS.length - 1)]; // the top step of every ladder is the neon one
+const RAYS = 'M50 1l8.600 28.200 26-13.800-13.800 26L99 50l-28.200 8.600 13.800 26-26-13.800L50 99l-8.600-28.200-26 13.800 13.800-26L1 50l28.200-8.600-13.800-26 26 13.800z';
+// One medal: a milled rim, a face with a few engraved contour lines, the icon, and the step's number if it has one.
+// A feat sits on an eight-pointed compass star. A badge not yet earned is an empty socket.
+function medal({ icon, metal, num, star, locked }) {
+  const big = num == null, ico = `<g class="ico" transform="${big ? 'translate(27 27) scale(1.353)' : 'translate(31.300 20.500) scale(1.1)'}">${icon}</g>`;
+  const body = (locked ? '<circle class="rim" cx="50" cy="50" r="45"/><circle class="face" cx="50" cy="50" r="38.500"/>'
+    : '<circle class="rim" cx="50" cy="50" r="46"/><circle class="mill" cx="50" cy="50" r="46"/><circle class="face" cx="50" cy="50" r="38.500"/><path class="topo" d="M17 60c9-9 19-3 28-9s16-15 37-9M21 71c11-7 20-1 29-6s13-8 28-6M27 31c7-6 14-2 20-7s12-6 22-2"/><path class="glint" d="M19 38A33 33 0 0 1 50 16"/>')
+    + ico + (big ? '' : `<text class="num" x="50" y="79">${esc(String(num))}</text>`);
+  return `<svg class="medal ${locked ? 'locked' : 'm-' + metal}" viewBox="0 0 100 100" aria-hidden="true">${star ? `<path class="ray" d="${RAYS}"/><g transform="translate(9 9) scale(.82)">${body}</g>` : body}</svg>`;
+}
+const haveB = id => !!S.badges[id], rankOf = t => t.steps.filter(s => haveB(`${t.id}:${s}`)).length;
+// the medal a ladder shows: its highest step earned, or the socket for its first
+const ladderMedal = (t, i = rankOf(t) - 1, num = true) => i < 0 ? medal({ icon: t.icon, locked: true, num: num ? fmt(t.steps[0]) : null }) : medal({ icon: t.icon, metal: metalOf(i, t.steps.length), num: num ? fmt(t.steps[i]) : null });
+const featMedal = f => medal({ icon: f.icon, metal: 'gold', star: true, locked: !haveB(f.id) });
+const whenText = d => d === 'before' ? 'earlier' : d ? dateOf(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 const gameOf = m => MODES[m] ? m : 'geo'; // a city pinned in the endless run is a geography question
 // one question answered, in any part of the game
 function lifeRound(res, late) { const L = S.life, g = gameOf(res.mode); L.qs++; L.games[g] = (L.games[g] || 0) + 1; if (!late && res.bonus && res.tier === SPEED[0][2]) L.light++; }
@@ -1364,13 +1404,26 @@ function lifeDaily(D, k) {
   L.runs++; L.top = Math.max(L.top, D.total || 0); if (D.fin && D.fin.ok) L.fin++;
   if (D.results.length === 5 && D.results.every(r => band(r.score) === 2)) L.sweep = 1;
   const bank = sum(D); if (D.fin && D.fin.ok && bank > 0 && D.wager >= bank) L.allin = 1;
+  lifeExtras(L, D);
   const y = dateOf(k); y.setDate(y.getDate() - 1);
   L.sn = L.sl === dayKey(y) ? L.sn + 1 : 1; L.sl = k; L.sm = Math.max(L.sm, L.sn);
 }
+// counts added with the hall of badges: hard Final Clues right, a run with no hints, a run of five Lightning Solves
+function lifeExtras(L, D) {
+  if (D.fin && D.fin.ok && diffOf(D.fid) >= FINAL_MIN) L.hard = (L.hard || 0) + 1;
+  const all = f => D.results.length === 5 && D.results.every(r => r && f(r));
+  if (all(r => !r.hints)) L.nohint = 1;
+  if (all(r => r.bonus && r.tier === SPEED[0][2])) L.bolt5 = 1;
+}
 // The first time this runs on a device, the counts are rebuilt from whatever is saved there, and anything already reached is marked quietly.
+// A device that had its counts before the hall of badges gets the newer ones the same way: rebuilt from its saved runs, marked quietly.
 function lifeInit() {
-  if (S.life) { S.life.games ??= {}; return; }
-  const L = S.life = { runs: 0, top: 0, fin: 0, light: 0, qs: 0, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, games: {} };
+  if (S.life) {
+    S.life.games ??= {};
+    if (S.life.hard == null) { const L = S.life; L.hard = 0; L.nohint = 0; L.bolt5 = 0; for (const k of Object.keys(S.daily)) if (onTime(k)) lifeExtras(L, S.daily[k]); checkBadges(true); save(); }
+    return;
+  }
+  const L = S.life = { runs: 0, top: 0, fin: 0, light: 0, qs: 0, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, hard: 0, nohint: 0, bolt5: 0, games: {} };
   const bump = (m, n = 1) => { const g = gameOf(m); L.games[g] = (L.games[g] || 0) + n; };
   for (const k of Object.keys(S.daily).sort()) {
     const D = S.daily[k];
@@ -1381,30 +1434,47 @@ function lifeInit() {
   for (const [m, n] of Object.entries(S.fn || {})) if (n) { L.qs += n; bump(m, n); }
   checkBadges(true); save();
 }
-// marks anything newly reached; says so unless asked to be quiet
+// marks anything newly earned; says so, with the medal, unless asked to be quiet
 function checkBadges(quiet) {
   const L = S.life, when = quiet ? 'before' : today(), got = [];
-  for (const t of TRACKS) { const v = t.val(L); let top = null; for (const s of t.steps) if (v >= s && !S.badges[`${t.id}:${s}`]) { S.badges[`${t.id}:${s}`] = when; top = s; } if (top != null) got.push(t.goal(top)); }
-  for (const f of FEATS) if (f.val(L) && !S.badges[f.id]) { S.badges[f.id] = when; got.push(f.name); }
+  for (const t of LADDERS) { const v = t.val(L); let top = -1; t.steps.forEach((s, i) => { if (v >= s && !S.badges[`${t.id}:${s}`]) { S.badges[`${t.id}:${s}`] = when; top = i; } }); if (top >= 0) got.push({ title: cap1(t.goal(t.steps[top])), svg: ladderMedal(t, top) }); }
+  for (const f of FEATS) if (f.val(L) && !S.badges[f.id]) { S.badges[f.id] = when; got.push({ title: f.name, svg: featMedal(f) }); }
   if (!got.length) return; save(); if (quiet) return;
-  const msg = got.length === 1 ? `Milestone: ${got[0]}` : `${got.length} milestones: ${got.slice(0, 2).join(', ')}${got.length > 2 ? ' and more' : ''}`;
-  const show = () => { if ($('.toast', document)) setTimeout(show, 500); else toast(msg, 3200, 'wide'); }; show(); // never talk over another note: wait until the screen is clear
+  const show = () => { // never talk over another note: wait until the screen is clear
+    if ($('.toast', document)) return setTimeout(show, 500);
+    const t = el(`<div class="toast wide won" role="status">${got[0].svg}<div><b>${got.length === 1 ? 'Badge earned' : got.length + ' badges earned'}</b><span>${esc(got.slice(0, 2).map(g => g.title).join(', '))}${got.length > 2 ? ' and more' : ''}</span></div></div>`);
+    document.body.append(t); setTimeout(() => t.remove(), 3600);
+  }; show();
 }
-// what was reached on one day, the highest step of each ladder only
-function reachedOn(day) {
+// what was earned on one day, the highest step of each ladder only: its words and its medals
+function reachedOn(day, medals) {
   const out = [];
-  for (const t of TRACKS) { const top = t.steps.filter(s => S.badges[`${t.id}:${s}`] === day).pop(); if (top != null) out.push(t.goal(top)); }
-  for (const f of FEATS) if (S.badges[f.id] === day) out.push(f.name);
+  for (const t of LADDERS) { const i = t.steps.reduce((a, s, j) => S.badges[`${t.id}:${s}`] === day ? j : a, -1); if (i >= 0) out.push(medals ? ladderMedal(t, i) : t.goal(t.steps[i])); }
+  for (const f of FEATS) if (S.badges[f.id] === day) out.push(medals ? featMedal(f) : f.name);
   return out;
 }
+// one badge, opened: what it is, how far along, and every step of its ladder with the day it was earned
+function badgeSheet(b, from) {
+  $$('.sheetwrap').forEach(x => x.remove());
+  const L = S.life, lad = !!b.steps, v = lad ? b.val(L) : 0, next = lad ? b.steps.find(s => !haveB(`${b.id}:${s}`)) : null;
+  const top = lad ? `<h3>${esc(b.name)}</h3><p>${esc(b.now(L))}${rankOf(b) ? `, ${METAL_NAME[metalOf(rankOf(b) - 1, b.steps.length)]} badge` : ''}</p>` : `<h3>${esc(b.name)}</h3><p>${esc(b.how)}.</p>`;
+  const prog = lad ? (next ? `<div class="prog" role="img" aria-label="${fmt(Math.min(v, next))} of ${fmt(next)}"><i style="width:${(100 * clamp(v / next, 0, 1)).toFixed(1)}%"></i></div><p class="nx">Next: ${esc(b.goal(next))}. You are at ${fmt(v)}.</p>` : '<p class="nx" style="margin-top:14px">Every step earned.</p>')
+    : `<p class="nx" style="margin-top:14px">${haveB(b.id) ? 'Earned' + (S.badges[b.id] === 'before' ? ' earlier.' : ' ' + whenText(S.badges[b.id]) + '.') : 'Not earned yet.'}</p>`;
+  const steps = lad ? `<ol>${b.steps.map((s, i) => { const d = S.badges[`${b.id}:${s}`]; return `<li class="${d ? '' : 'off'}">${d ? medal({ icon: b.icon, metal: metalOf(i, b.steps.length) }) : medal({ icon: b.icon, locked: true })}<span>${esc(cap1(b.goal(s)))}</span><em>${d ? whenText(d) : ''}</em></li>`; }).join('')}</ol>` : '';
+  const wrap = el(`<div class="sheetwrap" role="dialog" aria-modal="true" aria-label="${esc(b.name)}"><div class="sheet"><div class="top">${lad ? ladderMedal(b) : featMedal(b)}<div>${top}</div></div>${prog}${steps}</div></div>`);
+  const close = () => { wrap.remove(); document.removeEventListener('keydown', key); if (from && from.isConnected) from.focus(); }, key = e => { if (e.key === 'Escape') close(); };
+  const done = button('Close', close, 'ghost'); wrap.firstChild.append(done); if (!lad) done.style.marginTop = '16px';
+  wrap.addEventListener('click', e => { if (e.target === wrap) close(); }); document.addEventListener('keydown', key);
+  document.body.append(wrap); done.focus();
+}
 function badgeBlock() {
-  const L = S.life, have = id => !!S.badges[id], got = Object.keys(S.badges).length;
-  const rows = TRACKS.map(t => {
-    const next = t.steps.find(s => !have(`${t.id}:${s}`)), done = t.steps.filter(s => have(`${t.id}:${s}`)).length, p = t.steps.length > 1 ? Math.max(0, done - 1) / (t.steps.length - 1) : 0;
-    return `<li><div class="mt"><b>${esc(t.name)}</b> <span>${esc(t.now(L))}</span></div><div class="rungs" style="--p:${p.toFixed(3)}" role="img" aria-label="${done} of ${t.steps.length} steps reached">${t.steps.map(s => `<i class="${have(`${t.id}:${s}`) ? 'on' : s === next ? 'next' : ''}"><em>${fmt(s)}</em></i>`).join('')}</div><p class="nx">${next ? `Next: ${esc(t.goal(next))}.` : 'Every step reached.'}</p></li>`;
-  });
-  const feats = FEATS.map(f => `<li class="${have(f.id) ? 'on' : ''}"><i></i><div><b>${esc(f.name)}</b> <span>${esc(f.how)}${have(f.id) ? '' : '<span class="vh"> (not yet reached)</span>'}</span></div></li>`);
-  return [el('<h2 class="h1" style="font-size:22px">Milestones</h2>'), P('sub', `${got} of ${BADGE_TOTAL} reached.`), el(`<ol class="tracks">${rows.join('')}</ol>`), el(`<ul class="feats">${feats.join('')}</ul>`), P('fine', 'A milestone is kept once reached. Missing a day never takes one away.')];
+  const L = S.life, got = Object.keys(S.badges).filter(k => S.badges[k]).length, by = {};
+  const cell = (b, label, line) => { const on = b.steps ? rankOf(b) > 0 : haveB(b.id); by[b.id] = b;
+    return `<button type="button" class="mdl${on ? ' on' : ''}" data-b="${b.id}" aria-label="${esc(b.name)}: ${on ? 'earned' : 'not earned yet'}${line ? ', ' + esc(line) : ''}">${b.steps ? ladderMedal(b) : featMedal(b)}<b>${esc(label)}</b>${line ? `<span>${esc(line)}</span>` : ''}</button>`; };
+  const far = t => { const next = t.steps.find(s => !haveB(`${t.id}:${s}`)); return next ? `${fmt(Math.min(t.val(L), next))} / ${fmt(next)}` : 'Complete'; };
+  const hall = el(`<div class="hall"><h3>Ladders</h3><div class="cells">${TRACKS.map(t => cell(t, t.name, far(t))).join('')}</div><h3>Feats</h3><div class="cells">${FEATS.map(f => cell(f, f.name, '')).join('')}</div><h3>Games</h3><div class="cells">${GAME_TRACKS.map(t => cell(t, t.label, far(t))).join('')}</div></div>`);
+  hall.addEventListener('click', e => { const c = e.target.closest('.mdl'); if (c) badgeSheet(by[c.dataset.b], c); });
+  return [el('<h2 class="h1" style="font-size:22px">Hall of Badges</h2>'), P('sub', `${got} of ${BADGE_TOTAL} earned. Tap a badge to see its ladder.`), hall, P('fine', 'A badge is kept once earned. Missing a day never takes one away.')];
 }
 
 /* ---------------------------------------------------------------- boot */

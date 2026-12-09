@@ -582,25 +582,47 @@ input[type=range]::-moz-range-thumb{background:var(--mag);border-color:var(--pap
 .toast.wide{max-width:min(86vw,420px);width:max-content;text-align:center;border-radius:14px 4px 14px 4px;line-height:1.3;background:var(--sheet);color:var(--ink);box-shadow:inset 0 0 0 1px var(--gold),var(--glow) -4px var(--gold),0 8px 24px rgba(0,0,0,.35)}
 .earned{margin:0;padding:10px 14px;border-left:2px solid var(--gold);background:linear-gradient(90deg,var(--tint),transparent);font:500 15px/1.4 var(--ui);color:var(--ink)}
 .earned b{display:block;font:400 16px/1.3 var(--display);color:var(--gold)}
-.tracks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-.tracks li{display:flex;flex-direction:column;gap:11px;padding:13px 14px 12px;border:1px solid var(--rule);border-radius:var(--leaf);background:linear-gradient(180deg,var(--glass),transparent 70%),var(--sheet);box-shadow:var(--lift)}
-.tracks .mt{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.tracks .mt b{font:400 17px/1.2 var(--display)}.tracks .mt span{font:600 13.5px/1.2 var(--ui);color:var(--gold);white-space:nowrap}
-.rungs{display:flex;justify-content:space-between;position:relative;--p:0}
-.rungs::before,.rungs::after{content:"";position:absolute;top:9px;left:22px;height:2px;background:var(--rule)}
-.rungs::before{right:22px}.rungs::after{width:calc((100% - 44px)*var(--p));background:var(--gold);box-shadow:var(--glow) -6px var(--gold)}
-.rungs i{position:relative;z-index:1;width:44px;display:flex;flex-direction:column;align-items:center;gap:8px;font-style:normal}
-.rungs i::before{content:"";width:14px;height:14px;margin-top:3px;transform:rotate(45deg);box-sizing:border-box;border:1.5px solid var(--edge);background:var(--sheet)}
-.rungs i.on::before{background:var(--gold);border-color:var(--gold);box-shadow:var(--glow) -6px var(--gold)}
-.rungs i.next::before{border-color:var(--cy)}
-.rungs em{font:600 12px/1 var(--ui);font-style:normal;color:var(--ink2)}.rungs i.on em{color:var(--ink)}.rungs i.next em{color:var(--cy)}
-.tracks .nx{margin:0;font:500 13.5px/1.35 var(--ui);color:var(--ink2)}
-.feats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.feats li{display:flex;gap:11px;align-items:flex-start;padding:12px;border:1px solid var(--rule);border-radius:var(--leaf);background:var(--sheet)}
-.feats li>i{flex:none;width:12px;height:12px;margin:5px 2px 0 3px;transform:rotate(45deg);box-sizing:border-box;border:1.5px solid var(--edge)}
-.feats li.on>i{background:var(--gold);border-color:var(--gold);box-shadow:var(--glow) -6px var(--gold)}
-.feats b{display:block;font:400 16px/1.2 var(--display);margin-bottom:3px}.feats li:not(.on) b{color:var(--ink2)}
-.feats div>span{display:block;font:500 13px/1.35 var(--ui);color:var(--ink2)}
+/* the hall of badges (December 9, 2026): struck medals for ladders, games and one-off feats. The metal says how far up a ladder
+   the badge is: bronze, silver, gold, jade, onyx, and a neon-rimmed one for the top step. An empty socket is a badge not yet earned. */
+.medal{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+.medal .rim{fill:var(--m3)}.medal .mill{fill:none;stroke:var(--m4);stroke-width:5;stroke-dasharray:2.4 2.417}
+.medal .face{stroke:var(--m4);stroke-width:1.2}
+.medal .topo{fill:none;stroke:var(--mi);stroke-width:1.1;stroke-linecap:round;opacity:.22}
+.medal .glint{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;opacity:.55}
+.medal .ico{fill:none;stroke:var(--mi);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.medal .num{font:700 13px/1 var(--ui);fill:var(--mi);text-anchor:middle}
+.medal .ray{fill:var(--m3);stroke:var(--m4);stroke-width:1;stroke-linejoin:round}
+.m-bronze{--m3:#b06a35;--m4:#5e3414;--mi:#3a1d08}.m-bronze .face{fill:url(#md-bronze)}
+.m-silver{--m3:#9aa6ab;--m4:#48535a;--mi:#1d262b}.m-silver .face{fill:url(#md-silver)}
+.m-gold{--m3:#d4ad4c;--m4:#7a5a12;--mi:#3b2a05}.m-gold .face{fill:url(#md-gold)}
+.m-jade{--m3:#d4ad4c;--m4:#7a5a12;--mi:#f6edc8}.m-jade .face{fill:url(#md-jade)}.m-jade .glint{opacity:.35}
+.m-onyx{--m3:#d4ad4c;--m4:#7a5a12;--mi:#f0cf78}.m-onyx .face{fill:url(#md-onyx)}.m-onyx .glint{opacity:.3}
+.m-aurora{--m3:#4de8ff;--m4:#2a1740;--mi:#2a1740;filter:drop-shadow(0 0 5px rgba(77,232,255,.6)) drop-shadow(0 0 9px rgba(255,91,208,.4))}
+.m-aurora .face{fill:url(#md-aurora)}.m-aurora .rim,.m-aurora .ray{fill:url(#md-neon)}.m-aurora .mill{stroke:rgba(20,8,40,.5)}
+.medal.locked{filter:none}.medal.locked .rim{fill:none;stroke:var(--edge);stroke-width:1.4;stroke-dasharray:3 4}
+.medal.locked .face{fill:var(--paper);stroke:var(--rule);stroke-width:1.2}.medal.locked .ico{stroke:var(--edge)}
+.medal.locked .num{fill:var(--ink2);font-weight:600}.medal.locked .ray{fill:none;stroke:var(--edge);stroke-dasharray:3 4}
+.hall h3{margin:20px 0 12px;font:400 17px/1.2 var(--display);color:var(--ink)}
+.hall .cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 8px}
+.mdl{appearance:none;background:none;border:0;padding:0;color:inherit;font:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}
+.mdl .medal{width:min(100%,74px)}.mdl:active .medal{transform:translateY(1px) scale(.97)}
+.mdl b{font:600 12.5px/1.2 var(--ui);text-align:center;color:var(--ink2);overflow-wrap:anywhere}.mdl.on b{color:var(--ink)}
+.mdl span{font:600 11.5px/1 var(--ui);color:var(--ink2);white-space:nowrap}.mdl.on span{color:var(--gold)}
+.mdl:focus-visible{outline:2px solid var(--cy);outline-offset:4px;border-radius:12px}
+.sheetwrap{position:fixed;inset:0;z-index:60;background:rgba(2,6,5,.66);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:min(100%,520px);max-height:86vh;overflow:auto;background:var(--sheet);border:1px solid var(--raise-edge);border-bottom:0;border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(0,0,0,.5);animation:sheetup .22s ease-out}
+@keyframes sheetup{from{transform:translateY(24px);opacity:0}}
+.sheet .top{display:flex;gap:16px;align-items:center}.sheet .top .medal{width:96px;flex:none}
+.sheet h3{margin:0 0 4px;font:400 22px/1.15 var(--display)}.sheet .top p{margin:0;font:500 14.5px/1.4 var(--ui);color:var(--ink2)}
+.sheet .prog{height:6px;border-radius:3px;background:var(--rule);overflow:hidden;margin:16px 0 6px}.sheet .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--cy))}
+.sheet .nx{margin:0;font:500 13.5px/1.35 var(--ui);color:var(--ink2)}
+.sheet ol{list-style:none;margin:16px 0;padding:0;display:flex;flex-direction:column;gap:9px}
+.sheet li{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;font:500 14.5px/1.3 var(--ui)}
+.sheet li .medal{width:36px}.sheet li em{font-style:normal;font-size:12.5px;color:var(--ink2);text-align:right}.sheet li.off{color:var(--ink2)}
+.toast.won{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 16px 10px 10px}.toast.won .medal{width:52px;flex:none;animation:strike .5s cubic-bezier(.2,.9,.3,1.2)}
+.toast.won b{display:block;font:400 16px/1.2 var(--display);color:var(--gold)}.toast.won span{display:block;font:500 14px/1.3 var(--ui)}
+@keyframes strike{0%{transform:scale(.6) rotate(-14deg);opacity:0}60%{transform:scale(1.08) rotate(3deg);opacity:1}100%{transform:none}}
+.earned .mrow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.earned .mrow .medal{width:40px}
 
 /* ---- skin v4, December 8, 2026. Gold leads: every main action and every choice you make. Phthalo green seconds: the ground, the
    outlines, the tabs and counters. Neon cyan and magenta mark moments: hints, the clock, focus, summits, the Final Clue, a miss.
@@ -684,6 +706,15 @@ input[type=range]::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--pri),0 3px 6p
 </style>
 </head>
 <body>
+<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><defs>
+<linearGradient id="md-bronze" x1=".15" y1=".08" x2=".85" y2=".95"><stop offset="0" stop-color="#f6cda4"/><stop offset=".45" stop-color="#c47b43"/><stop offset="1" stop-color="#7d4520"/></linearGradient>
+<linearGradient id="md-silver" x1=".15" y1=".08" x2=".85" y2=".95"><stop offset="0" stop-color="#fcfefe"/><stop offset=".45" stop-color="#b6c1c5"/><stop offset="1" stop-color="#6a767b"/></linearGradient>
+<linearGradient id="md-gold" x1=".15" y1=".08" x2=".85" y2=".95"><stop offset="0" stop-color="#fff4c8"/><stop offset=".45" stop-color="#e6c36a"/><stop offset="1" stop-color="#a37a22"/></linearGradient>
+<linearGradient id="md-jade" x1=".15" y1=".08" x2=".85" y2=".95"><stop offset="0" stop-color="#5fd6ad"/><stop offset=".45" stop-color="#128a68"/><stop offset="1" stop-color="#06402f"/></linearGradient>
+<linearGradient id="md-onyx" x1=".15" y1=".08" x2=".85" y2=".95"><stop offset="0" stop-color="#586671"/><stop offset=".45" stop-color="#1c262b"/><stop offset="1" stop-color="#070c0e"/></linearGradient>
+<linearGradient id="md-aurora" x1=".15" y1=".08" x2=".85" y2=".95"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#f6e6ae"/><stop offset="1" stop-color="#d3a94a"/></linearGradient>
+<linearGradient id="md-neon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4de8ff"/><stop offset=".5" stop-color="#b58cff"/><stop offset="1" stop-color="#ff5bd0"/></linearGradient>
+</defs></svg>
 <div id="app">
   <header class="bar">
     <button class="mark" id="home" aria-label="Daily Vibe: games and settings">

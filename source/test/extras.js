@@ -59,10 +59,25 @@ let fails = 0;
     T.ok(L && L.runs === 2 && L.sm === 2 && L.sn === 2 && L.sl === '2026-12-07' && L.qs === 17 && L.fin === 2 && L.top === 490, 'counts rebuilt from saved runs: ' + JSON.stringify(L));
     T.ok(s.badges['runs:1'] === 'before' && s.badges['fin:1'] === 'before' && s.badges['chain:5'] === 'before' && !s.badges['days:3'] && !s.badges['top:600'] && !s.badges.eight, 'what was already reached is marked; nothing else is');
     T.ok(await page.locator('.toast').count() === 0, 'and no announcement is made for old achievements');
-    const t = await T.text(); T.ok(/Milestones/.test(t) && /3 of 37 reached/.test(t) && await page.locator('.tracks li').count() === 7 && await page.locator('.feats li').count() === 4, 'the Games tab lists seven ladders and four feats: ' + (t.match(/\d+ of \d+ reached/) || [''])[0]);
-    T.ok(/Next: 3 days in a row/.test(t) && /Next: 10 daily runs/.test(t) && /Next: 600 points in a daily run/.test(t), 'each ladder names its next step');
-    T.ok(await page.locator('.rungs i.on').count() === 3 && await page.locator('.rungs i.next').count() === 7, 'reached steps are lit and the next one on each ladder is marked');
-    await page.locator('h2', { hasText: 'Milestones' }).evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 70)); await T.shot('x-miles');
+    const n = Object.keys(s.badges).length, t = await T.text(); T.ok(/Hall of Badges/.test(t) && t.includes(`${n} of 103 earned`) && await page.locator('.mdl').count() === 29 && await page.locator('.hall .cells').count() === 3, 'the Games tab has the hall: eight ladders, six feats and fifteen games: ' + (t.match(/\d+ of \d+ earned/) || [''])[0]);
+    const line = id => page.locator(`.mdl[data-b="${id}"] span`).innerText();
+    T.ok(await line('days') === '2 / 3' && await line('runs') === '2 / 10' && await line('top') === '490 / 600', 'each ladder shows how far it is from its next step');
+    T.ok(await page.locator('.mdl[data-b="runs"] .medal.m-bronze').count() === 1 && await page.locator('.mdl[data-b="days"] .medal.locked').count() === 1 && await page.locator('.mdl[data-b="eight"] .medal.locked .ray').count() === 1, 'an earned step is a struck medal, an unearned badge an empty socket, and a feat sits on a star');
+    await page.locator('h2', { hasText: 'Hall of Badges' }).evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 70)); await T.shot('x-miles');
+    await page.locator('.mdl[data-b="runs"]').click(); await page.waitForTimeout(200);
+    let sh = await page.locator('.sheet').innerText().catch(() => '');
+    T.ok(/Daily runs/.test(sh) && /Next: 10 daily runs\. You are at 2\./.test(sh) && await page.locator('.sheet li').count() === 5 && await page.locator('.sheet li.off').count() === 4 && /earlier/.test(sh), 'tapping a ladder opens its steps, with what was earned and what comes next: ' + sh.replace(/\n+/g, ' | ').slice(0, 160));
+    await T.shot('x-sheet'); await page.keyboard.press('Escape');
+    T.ok(await page.locator('.sheetwrap').count() === 0, 'Escape closes it');
+    await page.locator('.mdl[data-b="board"]').click(); await page.waitForTimeout(200); sh = await page.locator('.sheet').innerText().catch(() => '');
+    T.ok(/Good company/.test(sh) && /Join or start a friends board/.test(sh) && /Not earned yet/.test(sh), 'a feat says what it takes');
+    await page.locator('.sheet .btn').click(); T.ok(await page.locator('.sheetwrap').count() === 0, 'and Close closes it');
+    fails += await T.done(); }
+  { // a player whose counts predate the hall of badges: the newer counts and the game ladders are filled in quietly, old dates kept
+    const life = { runs: 3, top: 700, fin: 1, light: 2, qs: 40, sm: 2, sn: 1, sl: '2026-12-07', sweep: 0, allin: 0, games: { geo: 12, lang: 6, sky: 3 } };
+    const T = await open({ state: { ...base(), view: 'home', life, badges: { 'runs:1': '2026-12-05', 'fin:1': '2026-12-05', 'top:600': '2026-12-06', 'light:1': '2026-12-06' } }, date: at(8) }); const { page } = T; const s = await T.state();
+    T.ok(s.life.hard === 0 && s.life.nohint === 0 && s.life.bolt5 === 0 && s.badges['g-geo:5'] === 'before' && s.badges['g-lang:5'] === 'before' && !s.badges['g-geo:25'] && !s.badges['g-sky:5'] && s.badges['top:600'] === '2026-12-06', 'newer counts start from the saved runs and the game ladders are marked quietly: ' + JSON.stringify(s.badges));
+    T.ok(await page.locator('.toast').count() === 0 && await page.locator('.mdl[data-b="g-geo"] .medal.m-bronze').count() === 1 && await page.locator('.mdl[data-b="g-sky"] .medal.locked').count() === 1, 'with no announcement, and the hall shows them');
     fails += await T.done(); }
   { // finishing a third day in a row, with five full squares and everything wagered
     const d4 = dayOf('2026-12-08', [100, 100, 100, 100, 100], { done: false, wager: 550, total: 1100 }); d4.results[1].bonus = 50; d4.results[1].tier = 'Lightning Solve';
@@ -73,16 +88,16 @@ let fails = 0;
     T.ok(L.runs === 3 && L.sm === 3 && L.sn === 3 && L.sl === '2026-12-08' && L.top === 1100 && L.fin === 3 && L.sweep === 1 && L.allin === 1, 'the finished run is counted: ' + JSON.stringify(L));
     T.ok(['days:3', 'top:600', 'top:800', 'top:1000', 'sweep', 'allin'].every(k => s.badges[k] === '2026-12-08') && !s.badges['days:7'] && !s.badges['top:1200'], 'milestones reached today carry today’s date');
     const toast = await page.locator('.toast.wide').innerText().catch(() => '');
-    T.ok(/4 milestones: 3 days in a row, 1,000 points in a daily run and more/.test(toast), 'one announcement covers them: ' + toast);
+    T.ok(/4 badges earned/.test(toast) && /3 days in a row, 1,000 points in a daily run and more/.test(toast) && await page.locator('.toast.won .medal').count() === 1, 'one announcement covers them, with a medal: ' + toast.replace(/\n/g, ' | '));
     const e = await page.locator('.earned').innerText().catch(() => '');
-    T.ok(/Milestones reached/.test(e) && /3 days in a row/.test(e) && /1,000 points in a daily run/.test(e) && /Clean sweep/.test(e) && /All in/.test(e) && !/600 points/.test(e), 'the result screen names them, top step of each ladder only: ' + e.replace(/\n/g, ' | '));
+    T.ok(/Badges earned/.test(e) && await page.locator('.earned .medal').count() === 4 && /3 days in a row/.test(e) && /1,000 points in a daily run/.test(e) && /Clean sweep/.test(e) && /All in/.test(e) && !/600 points/.test(e), 'the result screen names them, top step of each ladder only: ' + e.replace(/\n/g, ' | '));
     await T.shot('x-earned');
     await T.reload(); s = await T.state(); T.ok(s.life.runs === 3 && s.life.qs === 15, 'reloading does not count the run twice');
     T.ok(await page.locator('.toast').count() === 0, 'or announce it twice');
     fails += await T.done();
     // four days later, with days missed: nothing reached is taken away
     const T2 = await open({ state: { ...s, view: 'home', day: '2026-12-12' }, date: at(12) }); const s2 = await T2.state(), t2 = await T2.text();
-    T2.ok(s2.badges['days:3'] === '2026-12-08' && s2.life.sm === 3 && /Best 3/.test(t2) && /Missing a day never takes one away/.test(t2), 'a missed day costs nothing: the streak milestone stays');
+    T2.ok(s2.badges['days:3'] === '2026-12-08' && s2.life.sm === 3 && /3 \/ 7/.test(t2) && /Missing a day never takes one away/.test(t2), 'a missed day costs nothing: the streak milestone stays');
     fails += await T2.done(); }
   { // a question in a single game counts toward the totals
     const T = await open({ state: { ...base(), view: 'free:lang', free: { mode: 'lang', id: 'polynesian', sv: {} } }, date: at(8) }); const { page } = T;

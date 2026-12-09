@@ -102,10 +102,14 @@ A mobile-first educational arcade. Open it on a phone:
   **Friends boards** show the same scores for one group, joined through an invite link.
 - **Your record and past dailies.** Streaks, averages by game and a four-week calendar. A missed day can be
   played once for practice, off the leaderboard and off the streak.
-- **Milestones.** Seven ladders (days in a row, daily runs, best daily score, Final Clues right, Lightning
-  Solves, endless streak, questions answered) and four one-off feats, 37 in all. A milestone is kept once
-  reached, and a missed day never takes one away. The counts behind them are kept for good in the device's
-  saved state (`life`), because only the last 60 daily runs are stored.
+- **Hall of Badges** (December 9, 2026; it replaces the milestone list and its four cards). 103 badges, each a struck medal:
+  eight ladders (days in a row, daily runs, best daily score, Final Clues right, hard Final Clues right, Lightning Solves,
+  endless streak, questions answered), a four-step ladder for each of the fifteen games (5, 25, 100 and 250 questions
+  answered there), and six one-off feats on a compass star (Clean sweep, All in, Clear head, Five bolts, Every game, Good
+  company). The metal shows the step: bronze, silver, gold, jade, onyx, and a neon-rimmed medal for the top of a ladder. An
+  empty socket is a badge not yet earned. Each cell shows the distance to the next step; tapping one opens its ladder with
+  the day each step was earned. Earning one shows the medal, and the day's result lists the medals earned that day. A badge
+  is kept once earned. A device whose counts predate the hall gets the newer counts from its saved runs, marked quietly.
 - **Hints.** A hint costs 20 points. When one is taken the screen stays where it was and the new hint is
   outlined and kept clear of the button bar.
 - **Works offline** after one visit, installs to the home screen, and shared links carry a preview picture.
