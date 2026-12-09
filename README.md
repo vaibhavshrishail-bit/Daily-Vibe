@@ -105,8 +105,8 @@ A mobile-first educational arcade. Open it on a phone:
 - **Hall of Badges** (December 9, 2026; it replaces the milestone list and its four cards). 103 badges, each a struck medal:
   eight ladders (days in a row, daily runs, best daily score, Final Clues right, hard Final Clues right, Lightning Solves,
   endless streak, questions answered), a four-step ladder for each of the fifteen games (5, 25, 100 and 250 questions
-  answered there), and six one-off feats on a compass star (Clean sweep, All in, Clear head, Five bolts, Every game, Good
-  company). The metal shows the step: bronze, silver, gold, jade, onyx, and a neon-rimmed medal for the top of a ladder. An
+  answered there), and six one-time badges on a compass star, named for what was done (five full squares, full wager won, no
+  hints used, five Lightning Solves, every game played, friends board joined). The metal shows the step: bronze, silver, gold, jade, onyx, and a neon-rimmed medal for the top of a ladder. An
   empty socket is a badge not yet earned. Each cell shows the distance to the next step; tapping one opens its ladder with
   the day each step was earned. Earning one shows the medal, and the day's result lists the medals earned that day. A badge
   is kept once earned. A device whose counts predate the hall gets the newer counts from its saved runs, marked quietly.

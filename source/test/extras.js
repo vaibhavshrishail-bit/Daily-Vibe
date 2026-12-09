@@ -70,7 +70,7 @@ let fails = 0;
     await T.shot('x-sheet'); await page.keyboard.press('Escape');
     T.ok(await page.locator('.sheetwrap').count() === 0, 'Escape closes it');
     await page.locator('.mdl[data-b="board"]').click(); await page.waitForTimeout(200); sh = await page.locator('.sheet').innerText().catch(() => '');
-    T.ok(/Good company/.test(sh) && /Join or start a friends board/.test(sh) && /Not earned yet/.test(sh), 'a feat says what it takes');
+    T.ok(/Friends board joined/.test(sh) && /Join or start a friends board/.test(sh) && /Not earned yet/.test(sh), 'a feat says what it takes');
     await page.locator('.sheet .btn').click(); T.ok(await page.locator('.sheetwrap').count() === 0, 'and Close closes it');
     fails += await T.done(); }
   { // a player whose counts predate the hall of badges: the newer counts and the game ladders are filled in quietly, old dates kept
@@ -90,7 +90,7 @@ let fails = 0;
     const toast = await page.locator('.toast.wide').innerText().catch(() => '');
     T.ok(/4 badges earned/.test(toast) && /3 days in a row, 1,000 points in a daily run and more/.test(toast) && await page.locator('.toast.won .medal').count() === 1, 'one announcement covers them, with a medal: ' + toast.replace(/\n/g, ' | '));
     const e = await page.locator('.earned').innerText().catch(() => '');
-    T.ok(/Badges earned/.test(e) && await page.locator('.earned .medal').count() === 4 && /3 days in a row/.test(e) && /1,000 points in a daily run/.test(e) && /Clean sweep/.test(e) && /All in/.test(e) && !/600 points/.test(e), 'the result screen names them, top step of each ladder only: ' + e.replace(/\n/g, ' | '));
+    T.ok(/Badges earned/.test(e) && await page.locator('.earned .medal').count() === 4 && /3 days in a row/.test(e) && /1,000 points in a daily run/.test(e) && /Five full squares/.test(e) && /Full wager won/.test(e) && !/600 points/.test(e), 'the result screen names them, top step of each ladder only: ' + e.replace(/\n/g, ' | '));
     await T.shot('x-earned');
     await T.reload(); s = await T.state(); T.ok(s.life.runs === 3 && s.life.qs === 15, 'reloading does not count the run twice');
     T.ok(await page.locator('.toast').count() === 0, 'or announce it twice');
@@ -108,7 +108,7 @@ let fails = 0;
     const life = { runs: 0, top: 0, fin: 0, light: 0, qs: 7, sm: 0, sn: 0, sl: '', sweep: 0, allin: 0, games: { hist: 1, lang: 1, sky: 1, earth: 1, est: 1, life: 1, exp: 1, arts: 1, logic: 1, field: 1, built: 1, ideas: 1, matter: 1, world: 1 } };
     const T = await open({ state: { ...base(), view: 'run', life, badges: {}, run: { n: 7, d: 0, pts: 0, streak: 0, q: 7, recent: [], cur: { id: 'q:n4:3:40:90:150', no: 8, sv: {} } } }, date: at(8) }); const { page } = T;
     await page.locator('.opt').nth(0).click(); await T.dock(); const s = await T.state();
-    T.ok(s.life.games.geo === 1 && s.badges.eight === '2026-12-08' && /Every game/.test(await page.locator('.toast.wide').innerText().catch(() => '')), 'answering in the last of the games reaches “Every game”: ' + JSON.stringify(s.life.games));
+    T.ok(s.life.games.geo === 1 && s.badges.eight === '2026-12-08' && /Every game played/.test(await page.locator('.toast.wide').innerText().catch(() => '')), 'answering in the last of the games reaches “Every game”: ' + JSON.stringify(s.life.games));
     fails += await T.done(); }
   { // Add to Home Screen: Settings opens a walkthrough worded for the browser in use, here Chrome on an iPhone
     const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1';

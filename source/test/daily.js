@@ -47,7 +47,7 @@ const { open } = require('./lib');
   await T.dock(); st = await page.locator('.stamp').innerText(); sc = parseInt(st); console.log('  round 3 stamp:', st.replace(/\n/g, ' ')); ok(sc > 50 && sc < 100, 'near miss earns most of the points'); ok(/quick route/i.test(await T.text()), 'mental route shown'); await T.shot('d07-est-reveal'); await T.dock();
   // ---- round 4: experiment, right then wrong
   ok(/Call the Experiment/.test(await T.text()), 'round 4 is an experiment'); await T.shot('d08-exp');
-  await page.locator('.opt').nth(1).click(); await T.dock(); ok(/Called it/.test(await T.text()) && /Change one thing/.test(await T.text()), 'first outcome shown, then the variable change'); await T.shot('d09-exp-mid');
+  await page.locator('.opt').nth(1).click(); await T.dock(); ok(/Correct: /.test(await T.text()) && /Change one thing/.test(await T.text()), 'first outcome shown, then the variable change'); await T.shot('d09-exp-mid');
   await T.reload(); ok(/Change one thing/.test(await T.text()), 'refresh keeps the experiment at its second prediction');
   await page.locator('.opts').last().locator('.opt').nth(1).click(); await T.dock(); ok(parseInt(await page.locator('.stamp').innerText()) === 50 && await page.locator('.pair figure').count() === 2, 'one of two called, outcomes side by side'); ok(/Assumes:/.test(await T.text()), 'assumptions stated'); await T.shot('d10-exp-reveal'); await T.dock();
   // ---- round 5: globe pin

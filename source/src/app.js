@@ -300,7 +300,7 @@ function langUI(r, ctx) {
     const c = r.choices[r.correct], name = c.n ? c.n + (c.tr ? ` (${c.tr})` : '') : c.t;
     parts.push(stamp(sv.r.score, cap(sv.r.hints), sv.r.hints ? `${sv.r.hints} hint${sv.r.hints > 1 ? 's' : ''}` : ''), el(`<h1 class="verdict">${sv.r.pct ? 'Correct: ' : 'It was: '}<span style="font-family:var(--scripts)">${esc(name)}</span></h1>`));
     parts.push(signHTML(true), figHTML(), givenHTML(), cluesHTML(), choiceList(r.choices, sv, null, { done: sv.g, correct: r.correct }));
-    if (r.parts) parts.push(el(`<div class="card"><h3>${esc(r.partsTitle || 'Piece by piece')}</h3><div class="parts">${r.parts.map(p => `<span class="n">${esc(p.n)}</span> <span class="tr">${esc(p.tr || '')}</span> <span class="en">${esc(p.en || '')}</span>`).join('')}</div></div>`));
+    if (r.parts) parts.push(el(`<div class="card"><h3>${esc(r.partsTitle || 'In detail')}</h3><div class="parts">${r.parts.map(p => `<span class="n">${esc(p.n)}</span> <span class="tr">${esc(p.tr || '')}</span> <span class="en">${esc(p.en || '')}</span>`).join('')}</div></div>`));
     parts.push(P('explain', esc(r.explain)), ...(r.assumptions ? [P('fine', `<b>Assumes:</b> ${esc(r.assumptions)}`)] : []), ...deepBlock(r), sourcesBlock(r));
     mount(parts); dock(button(ctx.nextLabel, ctx.next));
   }
@@ -541,12 +541,12 @@ function expUI(r, ctx) {
     const ok1 = sv.a1 === r.q1.correct;
     if (st === 1) {
       const lock = button('Lock in prediction', () => { const ok2 = sv.a2 === r.q2.correct, sc = (ok1 ? 50 : 0) + (ok2 ? 50 : 0); sv.st = 2; sv.r = { id: r.id, mode: 'exp', score: sc, max: 100, hints: 0, detail: `${(ok1 ? 1 : 0) + (ok2 ? 1 : 0)} of 2`, pct: sc / 100 }; ctx.commit(sv.r); chime(sc / 100); draw(); }); lock.disabled = sv.a2 == null;
-      parts.push(el(`<h1 class="verdict">${ok1 ? 'Called it.' : 'Not this time.'} ${esc(r.q1.choices[r.q1.correct])}.</h1>`), el(`<div class="pair stack">${fig('A')}</div>`), tones('A'), X.animate ? replay() : null, P('explain', esc(r.r1)));
+      parts.push(el(`<h1 class="verdict">${ok1 ? 'Correct: ' : 'It was: '}${esc(r.q1.choices[r.q1.correct])}.</h1>`), el(`<div class="pair stack">${fig('A')}</div>`), tones('A'), X.animate ? replay() : null, P('explain', esc(r.r1)));
       parts.push(el(`<p class="vary">${esc(r.vary)}</p>`), el(`<h1 class="prompt">${esc(r.q2.prompt)}</h1>`), choiceList(r.q2.choices, sv, () => { lock.disabled = false; ctx.save(); }, { key: 'a2', two: false }));
       mount(parts); dock(lock); queueMicrotask(play); wire(); return;
     }
     const ok2 = sv.a2 === r.q2.correct;
-    parts.push(stamp(sv.r.score, 100, sv.r.detail + ' called'), el(`<h1 class="verdict">${ok2 ? 'Called it.' : 'Not this time.'} ${esc(r.q2.choices[r.q2.correct])}.</h1>`));
+    parts.push(stamp(sv.r.score, 100, sv.r.detail + ' called'), el(`<h1 class="verdict">${ok2 ? 'Correct: ' : 'It was: '}${esc(r.q2.choices[r.q2.correct])}.</h1>`));
     parts.push(el(`<div class="pair${X.stack ? ' stack' : ''}">${fig('A', 'Before.')}${fig('B', 'After the change.')}</div>`), X.animate ? replay() : null);
     if (X.listen) { const lb = X.listenLabels || ['Before:', 'After the change:']; parts.push(P('fine', lb[0]), tones('A'), P('fine', lb[1]), tones('B')); }
     parts.push(P('explain', esc(r.r2)), el(`<ol class="notes"><li><span>→</span><div>${esc(r.friend)}</div></li></ol>`), ...deepBlock(r), P('fine', '<b>Assumes:</b> ' + esc(r.assumptions)), sourcesBlock(r));
@@ -1094,7 +1094,7 @@ function finalUI(D) {
     const range = $('input', box), out = $('.readout span', box), set = v => { D.wager = clamp(Math.round(v / 5) * 5, 0, bank); if (v >= bank) D.wager = bank; range.value = D.wager; out.textContent = D.wager; showOdds(); save(); };
     range.addEventListener('input', () => set(+range.value)); const [dn, up] = $$('.slide button', box); dn.addEventListener('click', () => set(D.wager - 5)); up.addEventListener('click', () => set(D.wager + 5));
     $$('.wchips button', box).forEach(b => b.addEventListener('click', () => set(bank * +b.dataset.f)));
-    if (bank > 0) { showOdds(); parts.push(box, odds, P('fine', 'Your day’s score will be one of these two numbers. Strong on this category? Risk more. Not your subject? Risk less, or nothing.')); } else { D.wager = 0; parts.push(P('sub', 'Nothing to wager today, so this one is for pride.')); }
+    if (bank > 0) { showOdds(); parts.push(box, odds, P('fine', 'Your day’s score will be one of these two numbers. Strong on this category? Risk more. Not your subject? Risk less, or nothing.')); } else { D.wager = 0; parts.push(P('sub', 'You have no points to wager today. The Final Clue still counts toward your badges.')); }
     mount(parts); dock(button('Lock wager and see the clue', () => { D.fs = 'clue'; save(); sfx.pin(); render(); }));
   } else if (D.fs === 'clue') {
     parts.push(P('sub', `${esc(F.category)}. You wagered <b>${fmt(D.wager)}</b>${D.wager ? `: right makes your score <b>${fmt(bank + D.wager)}</b>, wrong makes it <b>${fmt(bank - D.wager)}</b>` : ''}.`), el(`<p class="clue">${esc(F.clue)}</p>`));
@@ -1236,7 +1236,7 @@ function reviewUI(D, i, fromGames) {
       const B = roundBits(r), c = r.choices[r.correct];
       parts.push(B.signHTML(true), B.figHTML(), B.evHTML(), B.givenHTML(), asked(r.prompt), B.cluesHTML(), choiceList(r.choices, {}, null, { done: said.g ?? null, correct: r.correct }), mark(),
         el(`<h1 class="verdict">Answer: <span style="font-family:var(--scripts)">${esc(label(c))}</span></h1>`), ...picked(r.choices, said.g, r.correct));
-      if (r.parts) parts.push(el(`<div class="card"><h3>${esc(r.partsTitle || 'Piece by piece')}</h3><div class="parts">${r.parts.map(p => `<span class="n">${esc(p.n)}</span> <span class="tr">${esc(p.tr || '')}</span> <span class="en">${esc(p.en || '')}</span>`).join('')}</div></div>`));
+      if (r.parts) parts.push(el(`<div class="card"><h3>${esc(r.partsTitle || 'In detail')}</h3><div class="parts">${r.parts.map(p => `<span class="n">${esc(p.n)}</span> <span class="tr">${esc(p.tr || '')}</span> <span class="en">${esc(p.en || '')}</span>`).join('')}</div></div>`));
       parts.push(P('explain', esc(r.explain)));
     } else if (e === 'sort') {
       parts.push(asked(r.prompt), mark(), el('<h1 class="verdict">The two groups</h1>'), sortKey(r, said.s), P('explain', esc(r.explain)));
@@ -1370,12 +1370,12 @@ const TRACKS = [
 const GAME_TRACKS = Object.keys(MODES).map(m => ({ id: 'g-' + m, game: m, name: MODES[m].name, label: MODES[m].short || MODES[m].name, icon: ICON[m], steps: [5, 25, 100, 250], val: L => L.games[m] || 0, now: L => fmt(L.games[m] || 0), goal: s => `${s} questions answered in ${MODES[m].name}` }));
 const LADDERS = [...TRACKS, ...GAME_TRACKS];
 const FEATS = [
-  { id: 'sweep', name: 'Clean sweep', how: 'Five full squares in one daily run', val: L => L.sweep },
-  { id: 'allin', name: 'All in', how: 'Wager every point on the Final Clue and win', val: L => L.allin },
-  { id: 'nohint', name: 'Clear head', how: 'Finish a daily run without taking a hint', val: L => L.nohint },
-  { id: 'bolt5', name: 'Five bolts', how: 'Five Lightning Solves in one daily run', val: L => L.bolt5 },
-  { id: 'eight', name: 'Every game', how: 'Answer a question in every one of the games', val: L => Object.keys(MODES).every(m => L.games[m] > 0) },
-  { id: 'board', name: 'Good company', how: 'Join or start a friends board', val: () => S.groups.length > 0 },
+  { id: 'sweep', name: 'Five full squares', how: 'Score a full square on all five rounds of one daily run', val: L => L.sweep },
+  { id: 'allin', name: 'Full wager won', how: 'Wager every point on the Final Clue and answer it right', val: L => L.allin },
+  { id: 'nohint', name: 'No hints used', how: 'Finish a daily run without taking a hint', val: L => L.nohint },
+  { id: 'bolt5', name: 'Five Lightning Solves', how: 'Five Lightning Solves in one daily run', val: L => L.bolt5 },
+  { id: 'eight', name: 'Every game played', how: 'Answer a question in every one of the games', val: L => Object.keys(MODES).every(m => L.games[m] > 0) },
+  { id: 'board', name: 'Friends board joined', how: 'Join or start a friends board', val: () => S.groups.length > 0 },
 ].map(f => ({ ...f, icon: BICON[f.id] }));
 const BADGE_TOTAL = LADDERS.reduce((a, t) => a + t.steps.length, 0) + FEATS.length;
 const METALS = ['bronze', 'silver', 'gold', 'jade', 'onyx'], METAL_NAME = { bronze: 'bronze', silver: 'silver', gold: 'gold', jade: 'jade', onyx: 'onyx', aurora: 'neon' };
@@ -1472,7 +1472,7 @@ function badgeBlock() {
   const cell = (b, label, line) => { const on = b.steps ? rankOf(b) > 0 : haveB(b.id); by[b.id] = b;
     return `<button type="button" class="mdl${on ? ' on' : ''}" data-b="${b.id}" aria-label="${esc(b.name)}: ${on ? 'earned' : 'not earned yet'}${line ? ', ' + esc(line) : ''}">${b.steps ? ladderMedal(b) : featMedal(b)}<b>${esc(label)}</b>${line ? `<span>${esc(line)}</span>` : ''}</button>`; };
   const far = t => { const next = t.steps.find(s => !haveB(`${t.id}:${s}`)); return next ? `${fmt(Math.min(t.val(L), next))} / ${fmt(next)}` : 'Complete'; };
-  const hall = el(`<div class="hall"><h3>Ladders</h3><div class="cells">${TRACKS.map(t => cell(t, t.name, far(t))).join('')}</div><h3>Feats</h3><div class="cells">${FEATS.map(f => cell(f, f.name, '')).join('')}</div><h3>Games</h3><div class="cells">${GAME_TRACKS.map(t => cell(t, t.label, far(t))).join('')}</div></div>`);
+  const hall = el(`<div class="hall"><h3>Ladders</h3><div class="cells">${TRACKS.map(t => cell(t, t.name, far(t))).join('')}</div><h3>One-time badges</h3><div class="cells">${FEATS.map(f => cell(f, f.name, '')).join('')}</div><h3>Games</h3><div class="cells">${GAME_TRACKS.map(t => cell(t, t.label, far(t))).join('')}</div></div>`);
   hall.addEventListener('click', e => { const c = e.target.closest('.mdl'); if (c) badgeSheet(by[c.dataset.b], c); });
   return [el('<h2 class="h1" style="font-size:22px">Hall of Badges</h2>'), P('sub', `${got} of ${BADGE_TOTAL} earned. Tap a badge to see its ladder.`), hall, P('fine', 'A badge is kept once earned. Missing a day never takes one away.')];
 }
