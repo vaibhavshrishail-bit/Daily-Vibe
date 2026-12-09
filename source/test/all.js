@@ -8,7 +8,7 @@ const SHELF = require('../src/shelf.json'), on = a => a.filter(r => !SHELF.inclu
 const GEO = on(window.OXBOW_GEO), B0 = window.OXBOW_BANK, B = { lang: on(B0.lang), est: on(B0.est), exp: on(B0.exp) };
 B.lang.forEach(r => { r.mode = 'lang'; }); B.est.forEach(r => { r.mode = 'est'; });
 // the newer categories reuse the evidence and estimate screens
-const MORE = ['hist', 'sky', 'earth', 'life', 'arts', 'field', 'built'].flatMap(m => on(B0[m]).map(r => Object.assign(r, { mode: m })));
+const MORE = ['hist', 'sky', 'earth', 'life', 'arts', 'field', 'built', 'ideas', 'matter', 'world'].flatMap(m => on(B0[m]).map(r => Object.assign(r, { mode: m })));
 const only = process.argv[2] ? process.argv[2].split(',') : null, dark = process.argv.includes('--dark'), reduce = process.argv.includes('--reduce');
 const day = '2026-12-05';
 const seed = (mode, id, sv = {}) => ({ v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [], exp: [] }, daily: {}, free: { mode, id, sv }, view: 'free:' + mode, day });

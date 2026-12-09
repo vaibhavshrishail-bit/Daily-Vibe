@@ -10,22 +10,23 @@ A mobile-first educational arcade. Open it on a phone:
 - **How to play.** Shown once, after the name and before the first game: four steps and a key to the squares.
   Settings can show it again. Anyone who played before it existed skips it.
 - **Today.** Five rounds and a Final Clue with a wager, the same for everyone on the same day. From Daily № 4 the
-  five rounds come from five different games, taken from a ring of all twelve so that any twelve runs in a row give
+  five rounds come from five different games, taken from a ring of all fifteen so that any fifteen runs in a row give
   every game exactly five rounds; geography gets the same share as the rest. Four are written rounds and one slot,
   moving along the run, is a computed question of that slot's game. No written round and no Final Clue is ever
   dealt twice.
 - **Speed bonus** (from Daily № 3). A solid answer, 60 points or more, earns +50 within 3 seconds, +30 within 10
   and +10 within 30, counted from the end of the reading time, a quarter of a second per word on screen. The reading time
   counts down beside the answer button, and the visible clock starts at 0:00 only when it runs out.
-- **Endless run.** Eleven games strictly in turn, an equal share each (Field Guide has written questions only, so it sits this out). Computed questions only, so it never overlaps the daily: city pins, farther north or south,
+- **Endless run.** Eleven games strictly in turn, an equal share each (the four games with written questions only sit this out). Computed questions only, so it never overlaps the daily: city pins, farther north or south,
   distances, which is closer, country sizes, outlines, capitals, borders and 21 kinds of calculation. It starts
   on well-known cities with wide margins and two options, and tightens after 5 and 15 solid rounds in a row.
   Each device keeps a record of what it has been asked and is never asked the same question twice.
-- **Single games.** Twelve games playable on their own. Each first offers written rounds that have already run in
+- **Single games.** Fifteen games playable on their own. Each first offers written rounds that have already run in
   a daily, then its own computed questions, all outside the daily: Geography 3.9 million, Restless Earth 28,837, Night Sky 977,
   Body of Evidence 4,621, Time Detective 4,531, Language Detective 3,023, Process of Elimination 1,623, Art of the Matter 752,
   Call the Experiment 479, Built World (computed from a table of sixteen dated works), and Close Enough with fresh numbers every
-  time. Field Guide has written questions only: they arrive through the daily and can be replayed afterwards.
+  time. Field Guide, Big Ideas, Matter of Fact and Wide World have written questions only: they arrive through the daily and
+  can be replayed afterwards.
 - **Leaderboard.** A daily board and an endless-streak board.
 - **Sharing a result is one tap.** The finished run has one button, Share result, fixed at the bottom of the screen.
   It opens the phone's share sheet with one link, which arrives as a card showing the score, the squares and each
@@ -44,12 +45,17 @@ A mobile-first educational arcade. Open it on a phone:
   of the day, about 8.5 on average. `source/src/difficulty.json` holds an estimate for every round and every Final Clue; rounds
   outside 4 to 8 are held back from the daily, and Final Clues rated 8 or more are dealt first. Twenty-two Final Clues were
   rewritten to ask for the harder detail of the same checked facts instead of the famous name. Number answers match exactly.
-- **Twelve games.** Field Guide (animals, plants, deep time) and Built World (bridges, canals, towers, inventions) joined on
-  December 8, 2026. The daily reads five games at a time from a ring of twelve, stepping by five. A game with written questions
-  only never takes the day's computed slot, and if its deck ever runs dry its place goes to a game outside that day's five.
+- **Fifteen games.** Field Guide (animals, plants, deep time) and Built World (bridges, canals, towers, inventions) joined on
+  December 8, 2026, and later the same day Big Ideas (myths, beliefs, money, government), Matter of Fact (chemistry and
+  everyday physics) and Wide World (flags, food, sport, words, records). Body of Evidence gained the mind, Art of the Matter
+  gained painting, literature and film, and Time Detective gained explorers. The daily reads five games at a time from a ring
+  of fifteen, stepping by seven. A game with written questions only never takes the day's computed slot, and when its deck
+  runs dry (the three newest hold 8 to 10 questions each, about a month of dailies) its place goes to a game outside that
+  day's five.
 - **Three more hands-on formats** (December 8, 2026). Sort into two groups (before or after a year, inner or outer planet), match
   four pairs, and tap the right part of a diagram. The diagrams are original drawings (a flower, a suspension bridge, the Earth's
-  layers, the atmosphere, the Moon's orbit). Sorting scores each item; matching scores each pair; a diagram is right or wrong.
+  layers, the atmosphere, the Moon's orbit, the outline of the periodic table, an atom, a supply-and-demand chart, three flags
+  in their true proportions with approximate colors). Sorting scores each item; matching scores each pair; a diagram is right or wrong.
 - **Your stats.** One screen worked out from the runs saved on the device: average score, questions answered, Final Clues right,
   how much was wagered, a bar for each game, speed tiers, and the questions missed worst, each opening its review.
 - **Rating reminder and tuning.** The result screen keeps one line asking for the six difficulty ratings until they are given.
@@ -106,8 +112,8 @@ A mobile-first educational arcade. Open it on a phone:
 
 ## The written bank
 
-223 rounds (40 geography, 18 language, 24 estimation, 21 experiments, 17 history, 24 space, 15 Earth, 18 life,
-13 nature, 17 arts, 16 built), 83 Final Clues and 3 themed days. Sixty-five of the Final Clues are rated 8 or more out of 10. Every round was checked against the source linked on its reveal,
+258 rounds (40 geography, 18 language, 24 estimation, 21 experiments, 18 history, 24 space, 15 Earth, 20 life,
+13 nature, 21 arts, 16 built, 10 ideas, 8 matter, 10 world), 83 Final Clues and 3 themed days. Sixty-five of the Final Clues are rated 8 or more out of 10. Every round was checked against the source linked on its reveal,
 which was read on the day the round was written, and each carries a second, longer explanation. Rounds that could
 not be verified were left out. `source/src/shelf.json` lists rounds kept in the files but not dealt.
 

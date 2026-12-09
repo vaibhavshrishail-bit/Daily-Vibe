@@ -89,7 +89,7 @@ const { open } = require('./lib');
   await page.clock.setFixedTime(new Date(2026, 11, 8, 9, 0, 0)); await T.reload(); ok(/Daily № 4/.test(await T.text()) && /Today’s run/.test(await T.text()) && /Start the clock/.test(await page.locator('#dock').innerText()), 'three days later opens Daily № 4 with no penalty, waiting at its start screen');
   await T.dock(); ok(/Daily № 4, round 1 of 5/.test(await T.text()), 'and starts on round 1');
   // single games on day 4: only rounds from days 1 to 3
-  await page.locator('#menu').click(); await page.waitForTimeout(300); const labels = await page.locator('.mode em').allInnerTexts(); ok(labels.length === 12 && labels.every(t => /questions$|^Fresh numbers|^\d+ questions, arriving through the daily$/.test(t)), 'the game tiles: ' + labels.join(' | '));
+  await page.locator('#menu').click(); await page.waitForTimeout(300); const labels = await page.locator('.mode em').allInnerTexts(); ok(labels.length === 15 && labels.every(t => /questions$|^Fresh numbers|^\d+ questions, arriving through the daily$/.test(t)), 'the game tiles: ' + labels.join(' | '));
   await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); ok((await T.state()).free.id === f1.id && /Geography, question 1/.test(await T.text()), 'a single game picks up the question that was left open');
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('dailyvibe.v1')); s.free = null; localStorage.setItem('dailyvibe.v1', JSON.stringify(s)); }); await T.reload(); const fid = (await T.state()).free.id;
   ok(/Geography, question 2/.test(await T.text()) && ['nile-fan', 'wakhan', 'africa-equator', 'nyc-delhi', 'dover', 'thames'].includes(fid), 'a single game first offers the written rounds from past dailies: ' + fid);

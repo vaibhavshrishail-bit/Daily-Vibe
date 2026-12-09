@@ -23,7 +23,7 @@ export const store = {
   save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* ignore */ } },
 };
 
-export const SIDE = ['lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'field', 'arts', 'built', 'logic']; // every category except geography
+export const SIDE = ['lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'matter', 'field', 'arts', 'built', 'ideas', 'world', 'logic']; // every category except geography
 /* ---------------------------------------------------------------- bank access */
 // Rounds on the shelf stay in the bank files but are not dealt: the ones tied closely to one player's home ground.
 // Delete an id from shelf.json to bring its round back.
@@ -72,8 +72,11 @@ export const MODES = {
   earth: { name: 'Restless Earth', short: 'Earth', blurb: 'Oceans, seasons, weather, rocks and earthquakes.' },
   field: { name: 'Field Guide', short: 'Nature', blurb: 'Animals, plants and deep time: who does what, and how we know.' },
   built: { name: 'Built World', short: 'Built', blurb: 'Bridges, canals, towers and the inventions that changed things.' },
-  life: { name: 'Body of Evidence', short: 'Life', blurb: 'Life science and the human body: blood, genes, cells and breath.' },
-  arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry, color and pictures.' },
+  life: { name: 'Body of Evidence', short: 'Life', blurb: 'Life science, the human body and the mind: blood, genes, cells and breath.' },
+  matter: { name: 'Matter of Fact', short: 'Matter', blurb: 'Chemistry and everyday physics: elements, atoms, heat and what things are made of.' },
+  arts: { name: 'Art of the Matter', short: 'Arts', blurb: 'Music, poetry, painting, stories and the screen.' },
+  ideas: { name: 'Big Ideas', short: 'Ideas', blurb: 'Myths, beliefs, money and how countries are run.' },
+  world: { name: 'Wide World', short: 'World', blurb: 'Flags, food, sport, words and records.' },
   logic: { name: 'Process of Elimination', short: 'Logic', blurb: 'A few clues and one answer that can be proved. No outside facts needed.' },
 };
 
@@ -111,8 +114,10 @@ const deckOf = r => r.mode === 'geo' ? (r.opener ? 'opener' : 'geo') : r.mode;
 // Logic joined on December 8, 2026, and on the same day Sky and Stone became two games: Night Sky (still "sky") and Restless Earth.
 // Days already in the ledger keep the games they had. The ring is read five at a time, moving on by a step that shares no factor
 // with the number of games, so the mix of five changes from day to day and any full cycle gives every game five rounds.
-export const GAMES = ['geo', 'hist', 'lang', 'sky', 'est', 'life', 'exp', 'arts', 'logic', 'earth', 'field', 'built']; // Field Guide and Built World joined later on December 8, 2026
-export const NOFILL = ['field']; // games with written rounds only: they never take the day's computed slot
+// Field Guide and Built World joined on December 8, 2026, and Big Ideas, Matter of Fact and Wide World later the same day.
+// The games with written rounds only are kept apart in this list, so that no day's five holds more than two of them.
+export const GAMES = ['geo', 'hist', 'lang', 'ideas', 'sky', 'est', 'life', 'matter', 'exp', 'arts', 'logic', 'world', 'earth', 'field', 'built'];
+export const NOFILL = ['field', 'ideas', 'matter', 'world']; // games with written rounds only: they never take the day's computed slot
 export const ROUND_BAND = [4, 8], FINAL_MIN = 8;
 const gcd = (a, b) => b ? gcd(b, a % b) : a, STEP = [5, 3, 7, 11].find(s => gcd(s, GAMES.length) === 1);
 export const ringGames = k => [0, 1, 2, 3, 4].map(j => GAMES[(STEP * k + j) % GAMES.length]);

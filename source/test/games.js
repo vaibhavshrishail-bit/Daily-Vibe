@@ -5,7 +5,7 @@ const state = { v: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: []
   let fails = 0; const T = await open({ state, wait: 600 }), { page } = T;
   const tiles = await page.locator('.mode').evaluateAll(ns => ns.map(n => [n.querySelector('b').textContent, n.querySelector('em').textContent]));
   console.log(tiles.map(t => t.join(': ')).join(' | '));
-  T.ok(tiles.length === 12 && tiles.every(t => /questions|Fresh numbers/.test(t[1])) && tiles.filter(t => /^[\d,.]+ (million )?questions$/.test(t[1])).length === 10, 'every game tile says how many questions it has');
+  T.ok(tiles.length === 15 && tiles.every(t => /questions|Fresh numbers/.test(t[1])) && tiles.filter(t => /^[\d,.]+ (million )?questions$/.test(t[1])).length === 10, 'every game tile says how many questions it has');
   await T.shot('g-tiles');
   const setRange = v => page.$eval('input[type=range]', (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
   const kinds = {};
