@@ -200,6 +200,29 @@ ok(Q.quickRound('q:exo:fi:99999') === null && Q.quickRound('q:first:5:4') === nu
   for (const id of all.olo) { const y = Q.quickRound(id).items.map(x => H2[x.t]); ok(y.every((v, i) => i === 0 || v > y[i - 1]), id + ' runs earliest to latest'); }
   for (const id of all.olm) ok(Q.quickRound(id).pairs.every(p => String(H2[p[0]]) === p[1]), id + ' pairs each city with its year');
 }
+{ // ---- ciphers, binary, time differences and heads of state, each worked out again by another route
+  const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ZYX = 'ZYXWVUTSRQPONMLKJIHGFEDCBA';
+  for (const id of all.csr) { const r = Q.quickRound(id), k = +id.split(':')[3], msg = r.ev[0].n, plain = [...msg].map(c => ABC[(ABC.indexOf(c) + 26 - k) % 26]).join(''), t = r.choices.map(c => c.t);
+    ok(plain === right(r) && msg !== plain && /^[A-Z]{5}$/.test(msg) && new Set(t.map(x => x[0])).size === 1 && r.ev[1].en.includes(`moved ${k} place`) && r.ev[1].n === 'Shift ' + k && k !== 3 && r.parts.length === 5, id + ' decodes to its answer: ' + msg + ' -> ' + plain); }
+  ok(all.csr.length === 480, 'Caesar rounds: ' + all.csr.length);
+  for (const id of all.atb) { const r = Q.quickRound(id), msg = r.ev[0].n, plain = [...msg].map(c => ZYX[ABC.indexOf(c)]).join(''); ok(plain === right(r) && msg !== plain && new Set(r.choices.map(c => c.t[0])).size === 1 && plain !== 'HELLO', id + ' decodes to its answer: ' + msg + ' -> ' + plain); }
+  const placeSum = b => [...b].reverse().reduce((s, c, i) => s + (c === '1' ? [1, 2, 4, 8, 16, 32][i] : 0), 0);
+  for (const id of all.bin) { const [, , d, n] = id.split(':').map(Number), r = Q.quickRound(id), t = r.choices.map(c => c.t), val = d ? t.map(placeSum) : t.map(Number), asked = d ? +r.prompt.match(/number (\d+) written/)[1] : placeSum(r.prompt.match(/number ([01]+) in/)[1]);
+    ok(asked === n && val[r.correct] === n && val.every((v, i) => i === 0 || v > val[i - 1]) && t.every(x => (d ? /^[01]+$/ : /^\d+$/).test(x)) && n !== 37 && (d ? r.hints[1].split(' = ')[1].replace('.', '') : r.explain.match(/and ([\d +]+) = /)[1]).split(' + ').reduce((x, y) => x + +y, 0) === n, id + ' has the right value among rising options: ' + t.join(' | ')); }
+  ok(all.bin.length >= 100, 'binary rounds: ' + all.bin.length);
+  const O2 = { Japan: 'UTC+9', 'South Korea': 'UTC+9', China: 'UTC+8', Singapore: 'UTC+8', Kathmandu: 'UTC+5:45', Kenya: 'UTC+3', Iceland: 'UTC+0', Argentina: 'UTC−3', Colombia: 'UTC−5', Peru: 'UTC−5', Honolulu: 'UTC−10' }, DN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const mins = u => { const m = u.match(/^UTC([+−])(\d+)(?::(\d+))?$/); return (m[1] === '−' ? -1 : 1) * (+m[2] * 60 + +(m[3] || 0)); };
+  const say = ms => { const d = new Date(ms), h = d.getUTCHours(), m = d.getUTCMinutes(); return `${h === 12 && !m ? '12 noon' : `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'a.m.' : 'p.m.'}`} on ${DN[d.getUTCDay()]}`; };
+  ok(M.ZONES.length === 11 && M.ZONES.every(z => mins(O2[z[0]]) === z[1]), 'the clock settings match their second copy');
+  for (const id of all.tzd) { const r = Q.quickRound(id), m = r.prompt.match(/^Clocks in (.+) are set to (UTC\S+), and clocks in (.+) to (UTC\S+)\. When it is (\d+)(?: (noon))? ?(a\.m\.|p\.m\.)? on (\w+) in (.+), what time is it in (.+)\?$/);
+    if (!m) { ok(false, id + ' has a prompt that can be read back: ' + r.prompt); continue; }
+    const [, A, ua, Bn, ub, hh, noon, ap, dayName, A2, B2] = m, h24 = noon ? 12 : (+hh % 12) + (ap === 'p.m.' ? 12 : 0), local = Date.UTC(2026, 0, 4 + DN.indexOf(dayName), h24), there = local - mins(ua) * 60000 + mins(ub) * 60000; // January 4, 2026 was a Sunday
+    ok(A === A2 && Bn === B2 && O2[A] === ua && O2[Bn] === ub && ua !== ub && say(there) === right(r) && !r.choices.some(c => /^12(:00)? a\.m\./.test(c.t)), id + ' gives the right time: ' + r.prompt + ' -> ' + say(there) + ' / ' + right(r)); }
+  ok(all.tzd.length >= 500, 'time-difference rounds: ' + all.tzd.length);
+  const MON2 = ['Japan', 'Spain', 'Sweden', 'Norway', 'Thailand', 'The Netherlands', 'Denmark', 'The United Kingdom', 'Canada', 'Australia'], REP2 = ['Brazil', 'South Korea', 'Mexico', 'Switzerland', 'The United States'];
+  ok(M.STATES.length === 15 && M.STATES.filter(x => x[1]).length === 10, 'the list of states has ten monarchies and five republics');
+  for (const id of all.gov) ok(Q.quickRound(id).items.every(x => x.b === 0 ? MON2.includes(x.t) : REP2.includes(x.t)), id + ' sorts each country to its side');
+}
 for (const mode of ['geo', 'lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'arts', 'built', 'ideas', 'matter', 'world']) { const asked = new Set(), kinds = new Set(); let n = 0; for (let t = 0; t < 300; t++) { const got = Q.nextFor(mode, asked, t, [], 1); if (!got) break; const r = Q.quickRound(got.id); ok(r && !asked.has(got.sig) && (r.mode === mode || (mode === 'geo' && r.mode === 'pin')), `${mode}: ${got.id} is new and belongs to the game`); asked.add(got.sig); kinds.add(got.id.split(':')[1] + (got.id.startsWith('q:math') || got.id.startsWith('q:exp') ? ':' + got.id.split(':')[2] : '')); n++; }
   ok(n === 300 && kinds.size >= (mode === 'geo' ? 6 : mode === 'built' ? 3 : mode === 'hist' || mode === 'sky' || mode === 'matter' ? 4 : 5), `${mode}: 300 questions in a row without a repeat, ${kinds.size} kinds`); }
 const total = m => Q.gameCount(m);

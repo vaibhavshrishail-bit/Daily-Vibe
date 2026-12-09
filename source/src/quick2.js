@@ -620,8 +620,62 @@ function expRound(id, tpl, n) {
   return base(id, 'exp', { title: o.title, tag: 'Change one thing', given: o.given, prompt: o.prompt, ...four(id, right, wrong), explain: `${right}. ${o.explain}`, assumptions: o.assumptions, sources: o.sources });
 }
 
+/* ---- codes and ciphers (Language Detective), time zones (Restless Earth), heads of state (Big Ideas): added December 9, 2026.
+   The cipher and binary questions are arithmetic on rules read on the cited pages; the offsets and the list of states were read there. */
+const SRC_CAESAR = WP('Caesar cipher', 'Caesar_cipher'), SRC_ATBASH = WP('Atbash', 'Atbash'), SRC_BIN = WP('Binary number', 'Binary_number'), SRC_UTC = WP('List of UTC offsets', 'List_of_UTC_offsets'), SRC_GOV = WP('List of countries by system of government', 'List_of_countries_by_system_of_government');
+const andJoin = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
+// forty everyday words in ten groups of four that share a first letter, so one decoded letter is never enough to pick the answer
+export const CWORDS = ['STONE', 'STORM', 'SHIPS', 'SMILE', 'BREAD', 'BRICK', 'BEACH', 'BLOOM', 'CLOUD', 'CHAIR', 'CRANE', 'COAST', 'TIGER', 'TRAIN', 'TOWER', 'TABLE', 'PLANT', 'PEARL', 'PIANO', 'PRISM', 'MAPLE', 'MOUSE', 'MONTH', 'MUSIC', 'GRAPE', 'GLOBE', 'GHOST', 'GIANT', 'RIVER', 'ROBIN', 'RADIO', 'ROYAL', 'LEMON', 'LIGHT', 'LUNCH', 'LASER', 'HOUSE', 'HONEY', 'HEART', 'HORSE'];
+export const CSHIFT = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+export const caesar = (w, s) => [...w].map(c => String.fromCharCode((c.charCodeAt(0) - 65 + s + 26) % 26 + 65)).join('');
+export const atbash = w => [...w].map(c => String.fromCharCode(155 - c.charCodeAt(0))).join('');
+const cipherRound = (id, w, code, o) => { const word = CWORDS[w], g = w - w % 4, opts = shuffle(CWORDS.slice(g, g + 4), seeded(id));
+  return base(id, 'lang', { title: o.title, tag: 'Ciphers', ev: [{ n: code, en: 'the message' }, { n: o.key, en: o.rule }], prompt: 'What does the message say?', choices: opts.map(t => ({ t })), correct: opts.indexOf(word),
+    hints: [o.hint, `The second letter, ${code[1]}, stands for ${word[1]}.`], partsTitle: 'Letter by letter', parts: [...word].map((c, i) => ({ n: code[i], en: c })), explain: `${word}. ${o.why} ${[...word].join(', ')}.`, sources: [o.src] }); };
+function csrRound(id, w, s) { // read a word whose letters were all moved the same number of places
+  if (!CWORDS[w] || !CSHIFT.includes(s)) return null; const code = caesar(CWORDS[w], s), n = plural(s, 'place');
+  return cipherRound(id, w, code, { title: 'A Caesar cipher', key: `Shift ${s}`, rule: `the rule: every letter was moved ${n} along the alphabet, and after Z comes A again`, hint: `To read it, move each letter ${n} back.`, why: `Moving each letter of ${code} back ${n} gives`, src: SRC_CAESAR });
+}
+function atbRound(id, w) { // read a word written in Atbash
+  if (!CWORDS[w]) return null; const code = atbash(CWORDS[w]);
+  return cipherRound(id, w, code, { title: 'An Atbash cipher', key: 'A ↔ Z', rule: 'the rule: B ↔ Y, C ↔ X, and so on through the alphabet', hint: 'A letter that is third from the end stands for the third letter of the alphabet.', why: `Swapping each letter of ${code} for the one the same distance from the other end of the alphabet gives`, src: SRC_ATBASH });
+}
+export const BIN_N = Array.from({ length: 55 }, (_, i) => i + 9).filter(n => n !== 37 && n !== 16 && n !== 32); // 37 is asked in a written question; 16 and 32 have a single 1
+function binRound(id, dir, n) { // dir 0: read a binary number. dir 1: write a number in binary
+  if (!BIN_N.includes(n) || dir > 1) return null; const b = n.toString(2), len = b.length, rev = parseInt([...b].reverse().join(''), 2), places = [...b].map((c, i) => c === '1' ? 2 ** (len - 1 - i) : 0).filter(Boolean);
+  const wrong = shuffle([...new Set([rev, n ^ 1, n ^ 2, n ^ 4, n ^ 8])].filter(x => x !== n && x.toString(2).length === len), seeded(id)).slice(0, 3); if (wrong.length < 3) return null;
+  const vals = [n, ...wrong].sort((x, y) => x - y), show = x => dir ? x.toString(2) : String(x), ev = [{ n: '32 16 8 4 2 1', en: 'what each place is worth, left to right' }, { n: '101 = 5', en: 'an example: 4 + 0 + 1' }], sum = places.join(' + ');
+  return base(id, 'lang', { title: dir ? 'Writing a number in binary' : 'Reading a binary number', tag: 'Computer codes', ev, prompt: dir ? `How is the number ${n} written in binary?` : `What is the binary number ${b} in ordinary numbers?`, choices: vals.map(x => ({ t: show(x) })), correct: vals.indexOf(n),
+    hints: dir ? [`Start with the largest place value that fits into ${n}: it is ${places[0]}.`, `${n} = ${sum}.`] : ['Add up the place values wherever there is a 1.', `There ${places.length === 1 ? 'is a 1 in the place' : 'are 1s in the places'} worth ${andJoin(places)}.`],
+    partsTitle: 'The sum', parts: [{ n: b, en: sum }, { n: sum, en: String(n) }], explain: dir ? `${b}. ${n} is ${sum}, so there is a 1 in ${places.length === 1 ? 'that place' : 'each of those places'} and a 0 in every other.` : `${n}. There ${places.length === 1 ? 'is a 1 in the place' : 'are 1s in the places'} worth ${andJoin(places)}${places.length > 1 ? `, and ${sum} = ${n}` : ''}.`, sources: [SRC_BIN] });
+}
+// minutes ahead of UTC, as listed on the cited page. The questions state both settings, so nothing rests on the reader knowing them
+export const ZONES = [['Japan', 540], ['South Korea', 540], ['China', 480], ['Singapore', 480], ['Kathmandu', 345], ['Kenya', 180], ['Iceland', 0], ['Argentina', -180], ['Colombia', -300], ['Peru', -300], ['Honolulu', -600]];
+export const TZ_HOURS = [6, 9, 12, 15, 18, 21], TZ_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const utcText = m => `UTC${m < 0 ? '−' : '+'}${Math.floor(Math.abs(m) / 60)}${Math.abs(m) % 60 ? ':' + String(Math.abs(m) % 60).padStart(2, '0') : ''}`;
+export const clockText = m => { const h = Math.floor(m / 60), mm = m % 60; return h === 12 && !mm ? '12 noon' : `${h % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'a.m.' : 'p.m.'}`; };
+function tzdRound(id, i, j, k) { // the time in one place, given the time in another and both settings
+  const A = ZONES[k < 6 ? i : j], B = ZONES[k < 6 ? j : i]; if (!A || !B || A[1] === B[1] || k > 11) return null;
+  const start = TZ_HOURS[k % 6] * 60, d0 = (i + j + k) % 7, diff = B[1] - A[1], gap = Math.abs(diff), day = d => TZ_DAYS[((d0 + d) % 7 + 7) % 7];
+  const at = (x, shift = 0) => { const t = start + x, m = ((t % 1440) + 1440) % 1440; return m === 0 ? null : `${clockText(m)} on ${day(Math.floor(t / 1440) + shift)}`; };
+  const right = at(diff), turn = Math.floor((start + diff) / 1440), slip = Math.abs(Math.abs(B[1]) - Math.abs(A[1])), badGap = slip && slip !== gap ? slip : gap + 60;
+  // wrong answers: the gap applied the wrong way, the right time on the wrong day, and a gap worked out wrongly
+  const wrong = [...new Set([at(-diff), at(diff, turn ? -turn : Math.sign(diff)), at(Math.sign(diff) * badGap), at(diff + 60), at(diff - 60)])].filter(x => x && x !== right).slice(0, 3); if (!right || wrong.length < 3) return null;
+  const opts = shuffle([right, ...wrong], seeded(id)), gapText = plural(Math.floor(gap / 60), 'hour') + (gap % 60 ? ` ${gap % 60} minutes` : ''), way = diff > 0 ? 'ahead of' : 'behind';
+  return base(id, 'earth', { title: 'A time difference', tag: 'Time zones', prompt: `Clocks in ${A[0]} are set to ${utcText(A[1])}, and clocks in ${B[0]} to ${utcText(B[1])}. When it is ${clockText(start)} on ${day(0)} in ${A[0]}, what time is it in ${B[0]}?`,
+    choices: opts.map(t => ({ t })), correct: opts.indexOf(right), hints: ['Work out how far apart the two settings are.', `Clocks in ${B[0]} are ${gapText} ${way} clocks in ${A[0]}.`],
+    partsTitle: 'The sum', parts: [{ n: 'The gap', en: gapText }, { n: `${B[0]} is`, en: diff > 0 ? 'ahead' : 'behind' }, { n: `In ${B[0]}`, en: right }],
+    explain: `${right}. Clocks in ${B[0]} are ${gapText} ${way} clocks in ${A[0]}${turn ? `, which carries the time into ${turn > 0 ? 'the next day' : 'the day before'}` : ''}.`, sources: [SRC_UTC] });
+}
+export const STATES = [['Japan', 1], ['Spain', 1], ['Sweden', 1], ['Norway', 1], ['Thailand', 1], ['the Netherlands', 1], ['Denmark', 1], ['the United Kingdom', 1], ['Canada', 1], ['Australia', 1], ['Brazil', 0], ['South Korea', 0], ['Mexico', 0], ['Switzerland', 0], ['the United States', 0]];
+function govRound(id, ix) {
+  const items = ix.map(i => ({ t: cap1(STATES[i][0]), b: STATES[i][1] ? 0 : 1, v: STATES[i][1] ? 'a constitutional monarchy' : 'a republic' })); if (!twoSided(items)) return null; const mon = ix.filter(i => STATES[i][1]), rep = ix.filter(i => !STATES[i][1]);
+  return sorting(id, 'ideas', { title: 'Monarchies and republics', tag: 'Government', prompt: 'A monarchy has a king, queen or emperor as its head of state. A republic does not. Which is each of these countries?', bins: ['Monarchy', 'Republic'], short: ['Monarchy', 'Republic'], items,
+    hints: [`${mon.length} of the five ${mon.length === 1 ? 'is a monarchy' : 'are monarchies'}.`, `${cap1(STATES[mon[0]][0])} is a monarchy.`], explain: `${mon.length === 1 ? 'The monarchy' : 'Monarchies'}: ${andJoin(mon.map(i => STATES[i][0]))}. ${rep.length === 1 ? 'The republic' : 'Republics'}: ${andJoin(rep.map(i => STATES[i][0]))}.`, sources: [SRC_GOV] });
+}
+
 /* ================================================================ the register: ids, lists and counts */
-export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', bwf: 'built', bwo: 'built', bwm: 'built', elc: 'matter', elo: 'matter', elm: 'matter', elx: 'matter', gdr: 'ideas', gdm: 'ideas', gdd: 'ideas', cmp: 'ideas', phf: 'ideas', pho: 'ideas', phs: 'ideas', flg: 'world', flw: 'world', brs: 'world', crs: 'world', olf: 'world', olo: 'world', olm: 'world', ord4: 'hist', evs: 'hist', evm: 'hist', exom: 'lang', plo: 'sky', pls: 'sky', mohso: 'earth', mohss: 'earth', sun: 'earth', sun4: 'earth', dayl: 'earth', solar: 'earth', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'earth', mohs4: 'earth', quake: 'earth',
+export const FAMILY = { exo: 'lang', exol: 'lang', day: 'lang', mon: 'lang', script: 'lang', first: 'hist', era4: 'hist', gap: 'hist', year: 'hist', bwf: 'built', bwo: 'built', bwm: 'built', elc: 'matter', elo: 'matter', elm: 'matter', elx: 'matter', gdr: 'ideas', gdm: 'ideas', gdd: 'ideas', cmp: 'ideas', phf: 'ideas', pho: 'ideas', phs: 'ideas', flg: 'world', flw: 'world', brs: 'world', crs: 'world', olf: 'world', olo: 'world', olm: 'world', csr: 'lang', atb: 'lang', bin: 'lang', tzd: 'earth', gov: 'ideas', ord4: 'hist', evs: 'hist', evm: 'hist', exom: 'lang', plo: 'sky', pls: 'sky', mohso: 'earth', mohss: 'earth', sun: 'earth', sun4: 'earth', dayl: 'earth', solar: 'earth', pl: 'sky', pl4: 'sky', plx: 'sky', mohs: 'earth', mohs4: 'earth', quake: 'earth',
   codon: 'life', aa: 'life', dna: 'life', charg: 'life', abo: 'life', don: 'life', rec: 'life', punn: 'life', vent: 'life', card: 'life', mag: 'life', grow: 'life', hw: 'life',
   key: 'arts', deg: 'arts', degm: 'arts', iv: 'arts', semi: 'arts', triad: 'arts', beat: 'arts', bar: 'arts', metre: 'arts', foot: 'arts', hex: 'arts', mixl: 'arts', paper: 'arts', exp: 'exp', ...Object.fromEntries(LOGIC.map(k => [k, 'logic'])) };
 const range = n => Array.from({ length: n }, (_, i) => i), pairs = n => range(n).flatMap(i => range(n).filter(j => j > i).map(j => [i, j])), quads = n => { const out = []; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) out.push([a, b, c, d]); return out; };
@@ -632,6 +686,8 @@ const LISTS = {
   cmp: () => CMP_R.flatMap(r => CMP_N.map(n => `q:cmp:${r}:${n}`)), phf: () => pairs(THINKERS.length).map(p => `q:phf:${p.join(':')}`), pho: () => quads(THINKERS.length).map(x => `q:pho:${x.join(':')}`),
   flg: () => FLAGS.flatMap((f, t) => pairs(FLAGS.length).filter(p => !p.includes(t)).map(p => `q:flg:${t}:${p.join(':')}`)), flw: () => FLAGS.flatMap((f, t) => range(6).map(k => `q:flw:${t}:${k}`)), brs: () => quints(BERRIES.length).map(x => `q:brs:${x.join(':')}`),
   olf: () => pairs(HOSTS.length).map(p => `q:olf:${p.join(':')}`), olo: () => quads(HOSTS.length).map(x => `q:olo:${x.join(':')}`), olm: () => quads(HOSTS.length).map(x => `q:olm:${x.join(':')}`),
+  csr: () => CWORDS.flatMap((w, i) => CSHIFT.map(k => `q:csr:${i}:${k}`)), atb: () => CWORDS.map((w, i) => `q:atb:${i}`), bin: () => [0, 1].flatMap(d => BIN_N.map(n => `q:bin:${d}:${n}`)),
+  tzd: () => pairs(ZONES.length).filter(([i, j]) => ZONES[i][1] !== ZONES[j][1]).flatMap(p => range(12).map(k => `q:tzd:${p.join(':')}:${k}`)), gov: () => quints(STATES.length).map(x => `q:gov:${x.join(':')}`),
   ...Object.fromEntries(LOGIC.map(k => [k, () => logicIds(k)])),
   exo: () => EXL.flatMap(l => EXIDX[l].map(i => `q:exo:${l}:${i}`)), exol: () => EXO.flatMap((r, i) => Object.keys(r[1]).filter(EXOL).map(l => `q:exol:${i}:${l}`)),
   day: () => Object.keys(WORDS.days).flatMap(l => range(7).map(k => `q:day:${l}:${k}`)), mon: () => Object.keys(WORDS.months).flatMap(l => range(12).map(k => `q:mon:${l}:${k}`)), script: () => WORDS.own.map((o, i) => `q:script:${i}`),
@@ -681,6 +737,11 @@ export function moreRound(id) {
     case 'olf': return v.length === 2 && sortedIdx(v, HOSTS.length) ? olfRound(id, N[0], N[1]) : null;
     case 'olo': return v.length === 4 && sortedIdx(v, HOSTS.length) ? oloRound(id, N) : null;
     case 'olm': return v.length === 4 && sortedIdx(v, HOSTS.length) ? olmRound(id, N) : null;
+    case 'csr': return v.length === 2 && v.every(int) ? csrRound(id, N[0], N[1]) : null;
+    case 'atb': return v.length === 1 && int(a) ? atbRound(id, +a) : null;
+    case 'bin': return v.length === 2 && v.every(int) ? binRound(id, N[0], N[1]) : null;
+    case 'tzd': return v.length === 3 && v.every(int) && N[0] < N[1] ? tzdRound(id, N[0], N[1], N[2]) : null;
+    case 'gov': return v.length === 5 && sortedIdx(v, STATES.length) ? govRound(id, N) : null;
     case 'bwf': return v.length === 2 && sortedIdx(v, WORKS.length) ? bwfRound(id, N[0], N[1]) : null;
     case 'bwo': return v.length === 4 && sortedIdx(v, WORKS.length) ? bwoRound(id, N) : null;
     case 'bwm': return v.length === 4 && sortedIdx(v, WORKS.length) ? bwmRound(id, N) : null;

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="dv-build" content="2026-12-09.5a5a4b9">
+<meta name="dv-build" content="2026-12-09.1416296">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Vibe</title>
 <meta name="description" content="A daily five-round game of maps, languages, science and mental math, with a wagered Final Clue and a leaderboard.">
@@ -166,7 +166,7 @@ a{color:inherit}
 .ev.one{grid-template-columns:1fr}
 .sign{background:var(--ink);color:var(--sheet);border-radius:6px;padding:16px 14px;text-align:center;display:flex;flex-direction:column;gap:4px;border:3px solid var(--ink);box-shadow:inset 0 0 0 1.5px var(--sheet)}
 .sign .n{font:600 34px/1.35 var(--scripts)}.sign .n.rtl{font-family:"Noto Nastaliq Urdu","Geeza Pro",var(--scripts);direction:rtl;line-height:1.9}
-.parts{display:grid;grid-template-columns:auto auto 1fr;gap:4px 14px;align-items:baseline;margin:0}
+.parts{display:grid;grid-template-columns:fit-content(62%) auto 1fr;gap:4px 14px;align-items:baseline;margin:0}
 .parts .n{font:500 20px/1.3 var(--scripts)}.parts .tr{font-style:italic;color:var(--ink2)}.parts .en{font-size:14.5px}
 
 /* estimation */
@@ -703,7 +703,9 @@ input[type=range]::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--pri),0 3px 6p
 .spot .ln{fill:none;stroke:var(--ink2);stroke-width:1.2}.spot .tx{fill:var(--ink2);font:600 13px var(--ui)}.spot .dim{fill:var(--paper);stroke:var(--rule);stroke-width:1.2}.spot .sun{fill:var(--gold);stroke:none}
 .spot [data-z].wire{fill:none;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;pointer-events:stroke}.spot [data-z].wire.on{fill:none;stroke:var(--pri)}.spot [data-z].wire.right{fill:none;stroke:var(--ok)}.spot [data-z].wire.wrong{fill:none;stroke:var(--mag)}
 .spot [data-z].frame{fill:transparent}.spot [data-z].frame.on{fill:transparent;stroke:var(--pri);stroke-width:5}.spot [data-z].frame.right{fill:transparent;stroke:var(--ok);stroke-width:5}.spot [data-z].frame.wrong{fill:transparent;stroke:var(--mag);stroke-width:5} /* a zone laid over a colored picture */
-.spot [data-z].wire.hit{stroke:transparent!important;stroke-width:24} /* a wider place to tap, lying under the other parts */
+.spot [data-z].wire.hit{stroke:transparent!important;stroke-width:24}
+.spot [data-z].mark{stroke:var(--sec);stroke-width:2.4;stroke-dasharray:6 4}
+.spot [data-z].mark.on,.spot [data-z].mark.right,.spot [data-z].mark.wrong{stroke-dasharray:none} /* a wider place to tap, lying under the other parts */
 </style>
 </head>
 <body>
@@ -730,14 +732,14 @@ input[type=range]::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--pri),0 3px 6p
   <main id="view"><p class="sub">Loading…</p></main>
   <footer class="dock" id="dock"></footer>
 </div>
-<script src="bank-geo.js?v=2026-12-09.5a5a4b9"></script>
-<script src="bank.js?v=2026-12-09.5a5a4b9"></script>
-<script src="bank-more.js?v=2026-12-09.5a5a4b9"></script>
-<script src="deep.js?v=2026-12-09.5a5a4b9"></script>
-<script src="cities.js?v=2026-12-09.5a5a4b9"></script>
-<script src="words.js?v=2026-12-09.5a5a4b9"></script>
-<script src="config.js?v=2026-12-09.5a5a4b9"></script>
-<script src="app.js?v=2026-12-09.5a5a4b9"></script>
-<script src="plates.js?v=2026-12-09.5a5a4b9" async></script>
+<script src="bank-geo.js?v=2026-12-09.1416296"></script>
+<script src="bank.js?v=2026-12-09.1416296"></script>
+<script src="bank-more.js?v=2026-12-09.1416296"></script>
+<script src="deep.js?v=2026-12-09.1416296"></script>
+<script src="cities.js?v=2026-12-09.1416296"></script>
+<script src="words.js?v=2026-12-09.1416296"></script>
+<script src="config.js?v=2026-12-09.1416296"></script>
+<script src="app.js?v=2026-12-09.1416296"></script>
+<script src="plates.js?v=2026-12-09.1416296" async></script>
 </body>
 </html>

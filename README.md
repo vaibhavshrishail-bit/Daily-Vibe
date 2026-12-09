@@ -22,12 +22,14 @@ A mobile-first educational arcade. Open it on a phone:
   on well-known cities with wide margins and two options, and tightens after 5 and 15 solid rounds in a row.
   Each device keeps a record of what it has been asked and is never asked the same question twice.
 - **Single games.** Fifteen games playable on their own. Each first offers written rounds that have already run in
-  a daily, then its own computed questions, all outside the daily: Geography 3.9 million, Restless Earth 28,837, Night Sky 977,
-  Body Of Evidence 4,621, Time Detective 4,531, Language Detective 3,023, Process Of Elimination 1,623, Art Of The Matter 752,
+  a daily, then its own computed questions, all outside the daily: Geography 3.9 million, Restless Earth 29,441, Night Sky 977,
+  Body Of Evidence 4,621, Time Detective 4,531, Language Detective 3,647, Process Of Elimination 1,623, Art Of The Matter 752,
   Call The Experiment 479, Built World (computed from a table of sixteen dated works), and Close Enough with fresh numbers every
   time. Big Ideas, Matter Of Fact and Wide World gained computed questions on December 9, 2026 (elements and their symbols;
   Greek and Roman gods, compound interest, philosophers in order; flags drawn in their true shapes, berries, crops, Olympic
-  host cities). Field Guide has written questions only: they arrive through the daily and can be replayed afterwards.
+  host cities). Later the same day Language Detective gained ciphers and binary numbers (Caesar and Atbash messages to read,
+  binary numbers to read and to write), Restless Earth gained time differences worked from two stated UTC settings, and Big
+  Ideas gained monarchies and republics to sort. Field Guide has written questions only: they arrive through the daily and can be replayed afterwards.
 - **Leaderboard.** A daily board and an endless-streak board.
 - **Sharing a result is one tap.** The finished run has one button, Share result, fixed at the bottom of the screen.
   It opens the phone's share sheet with one link, which arrives as a card showing the score, the squares and each
@@ -118,14 +120,25 @@ A mobile-first educational arcade. Open it on a phone:
   empty socket is a badge not yet earned. Each cell shows the distance to the next step; tapping one opens its ladder with
   the day each step was earned. Earning one shows the medal, and the day's result lists the medals earned that day. A badge
   is kept once earned. A device whose counts predate the hall gets the newer counts from its saved runs, marked quietly.
+- **Thin areas built out** (December 9, 2026). Fifty-eight written rounds in two batches. Big Ideas: philosophy (the cave,
+  the trolley problem, Occam's razor, the ship of Theseus, the Stoics, Confucius), law and government (Hammurabi, choosing by
+  lot, the vote, the veto, monarchies and republics) and money. Matter Of Fact: the pH scale, alloys, plasma, salt, rust,
+  sound, the rainbow, dry ice, magnets. Wide World: team sizes, the first basketball goals, Tour de France jerseys, rugby
+  scoring, soccer's first rules, the Games that were never held, tea, saffron, umami, the Union Jack, the Stars and Stripes.
+  Art Of The Matter: the first film show, the first Academy Awards, A Trip to the Moon, Snow White, Thespis, kabuki, the
+  First Folio and a stage plan to tap. Language Detective: Atbash, SOS, ASCII, the Vigenère cipher, Linear B, frequency
+  analysis, the spelling alphabet and binary. Restless Earth: China's single time zone, the date line, Samoa's lost day, the
+  nautical mile, contour lines to read, GPS, Harrison's sea clock and the five circles of latitude. New titles say plainly
+  what the question is about. The details list under an answer now caps its left column at 62% of the width, so a long label
+  wraps instead of squeezing the text beside it.
 - **Hints.** A hint costs 20 points. When one is taken the screen stays where it was and the new hint is
   outlined and kept clear of the button bar.
 - **Works offline** after one visit, installs to the home screen, and shared links carry a preview picture.
 
 ## The written bank
 
-258 rounds (40 geography, 18 language, 24 estimation, 21 experiments, 18 history, 24 space, 15 Earth, 20 life,
-13 nature, 21 arts, 16 built, 10 ideas, 8 matter, 10 world), 83 Final Clues and 3 themed days. Sixty-five of the Final Clues are rated 8 or more out of 10. Every round was checked against the source linked on its reveal,
+316 rounds (40 geography, 26 language, 24 estimation, 21 experiments, 18 history, 24 space, 23 Earth, 20 life,
+13 nature, 29 arts, 16 built, 23 ideas, 18 matter, 21 world), 83 Final Clues and 3 themed days. Sixty-five of the Final Clues are rated 8 or more out of 10. Every round was checked against the source linked on its reveal,
 which was read on the day the round was written, and each carries a second, longer explanation. Rounds that could
 not be verified were left out. `source/src/shelf.json` lists rounds kept in the files but not dealt.
 
@@ -154,7 +167,7 @@ on screen, and `source/test/unit.js` checks all of them before a release:
   events only when 15 or more years apart. Sky questions are computed from city latitudes and longitudes, Earth's
   tilt and the NASA planetary fact sheet. Life, music, color and experiment questions apply one stated rule
   (the genetic code, ABO inheritance, the red-cell chart, key signatures, Ohm's law and so on) to numbers shown
-  on screen. Every listed question, about 42,000, is built and recomputed by a second route in the tests.
+  on screen. Every listed question, about 84,000, is built and recomputed by a second route in the tests.
 - **Map plates zoom.** Pinch, or use the + and − buttons, to zoom a map up to four times; a pin dropped while
   zoomed lands under the finger.
 - **Pin rounds say what is scored.** Each states its target and full-marks radius beside the map. The full-marks
