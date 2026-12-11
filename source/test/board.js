@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
       const taken = db.rows.some(r => r.device && r.device !== p.p_device && r.name.toLowerCase() === String(p.p_name).toLowerCase()) && !db.rows.some(r => r.device === p.p_device && r.name.toLowerCase() === String(p.p_name).toLowerCase());
       const refuse = /(^|\s)sh[i1]t|fuck/i.test(p.p_name) ? 'name not allowed' : taken ? 'name not allowed: it belongs to another player' : p.p_score > 1500 ? 'score out of range' : ''; if (refuse) { res.writeHead(400, { ...cors, 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ message: refuse })); }
       const cur = db.rows.find(r => r.day === p.p_day && r.mode === p.p_mode && r.device === p.p_device);
-      if (!cur) db.rows.push({ day: p.p_day, mode: p.p_mode, device: p.p_device, name: p.p_name, score: p.p_score, detail: /^[0-2]{5}[01]$/.test(p.p_detail || '') ? p.p_detail : null, t: Date.now() });
+      if (!cur) db.rows.push({ day: p.p_day, mode: p.p_mode, device: p.p_device, name: p.p_name, score: p.p_score, detail: (p.p_mode === 'puzzle' ? /^[0-2]{5}$/ : /^[0-2]{5}[01]$/).test(p.p_detail || '') ? p.p_detail : null, t: Date.now() });
       else { cur.name = p.p_name; if (p.p_mode === 'endless') cur.score = Math.max(cur.score, p.p_score); }
       res.writeHead(204, cors); res.end();
     }); return;
@@ -343,6 +343,25 @@ let fails = 0;
     const T5 = await open({ anon: true, state: { ...base(), name: 'Akshay', dev: DEV, how: 1, view: 'daily', out: [{ mode: 'daily', day: DAY, score: 640 }], daily: { [DAY]: finished({ done: true }) } }, config }); await T5.page.waitForTimeout(900);
     T5.ok((await T5.state()).name === '' && db.rows.filter(r => r.name === 'Akshay').length === 1, 'a score under a name that belongs to another player is refused, and the name is asked for again');
     T5.errs.splice(0, T5.errs.length, ...T5.errs.filter(e => !/submit_run|save_progress|40[04]/.test(e))); fails += await T5.done(); }
+
+  // 11. Daily Puzzles has its own board: a finished puzzle day posts once with five squares, and the board lists it
+  { reset(); const PD = '2026-12-11', dev = '33333333-3333-4333-8333-333333333333';
+    db.rows.push({ day: PD, mode: 'puzzle', name: 'Mira', score: 455, t: 1, device: 'a', detail: '22212' }, { day: PD, mode: 'puzzle', name: 'Jonas', score: 210, t: 2, device: 'b', detail: '10120' }, { day: PD, mode: 'daily', name: 'Mira', score: 900, t: 3, device: 'a', detail: '222221' });
+    const res = [['line', 100], ['word', 60], ['num', 25], ['card', 100], ['split', 87]].map(([g, score]) => ({ g, score, note: 'x' }));
+    const s = { ...base(), day: PD, name: 'Asha', dev, how: 1, view: 'puz', puz: { [PD]: { n: 1, idx: 4, go: 1, cur: { r: res[4] }, res: res.slice(0, 4), done: false } } };
+    const T = await open({ anon: true, state: s, config, date: new Date(2026, 11, 11, 10, 0, 0) }); const { page } = T, flat = t => t.replace(/\s+/g, ' ').trim();
+    await T.dock(); await page.waitForTimeout(700);
+    const post = db.posts.find(p => p.p_mode === 'puzzle');
+    T.ok(/372 of a possible 500/.test(flat(await T.text())) && post && post.fn === 'submit_run' && post.p_day === PD && post.p_score === 372 && post.p_detail === '21022' && post.p_name === 'Asha' && post.p_device === dev, 'finishing the fifth game posts the puzzle score with its five squares: ' + JSON.stringify(post && [post.p_score, post.p_detail]));
+    await page.locator('#dock .btn', { hasText: 'Leaderboard' }).click(); await page.waitForTimeout(900);
+    const rows = await page.locator('.rows.reg li').allInnerTexts(), t = flat(await T.text());
+    T.ok(rows.length === 3 && /Mira/.test(rows[0]) && /455/.test(rows[0]) && /Asha/.test(rows[1]) && /you/.test(rows[1]) && /372/.test(rows[1]) && /Jonas/.test(rows[2]) && /2nd/.test(t) && /of 3 so far today/.test(t), 'the Daily Puzzles board lists three players in order, this one second: ' + rows.map(r => flat(r)).join(' | '));
+    T.ok(await page.locator('.rows.reg li').nth(0).locator('.sq i').count() === 5 && await page.locator('.rows.reg li').nth(0).locator('.sq i.fin').count() === 0 && await page.locator('.place .sq i').count() === 5 && /Today, Daily Puzzles № 1/.test(t) && !/900/.test(t), 'each row shows five squares and no Final Clue diamond; trivia scores are not mixed in'); await T.shot('b-puzzle');
+    await page.locator('.seg button', { hasText: 'Daily Trivia' }).click(); await page.waitForTimeout(700);
+    T.ok(/Daily Trivia № 7/.test(flat(await T.text())) && /900/.test(await T.text()) && !/455/.test(await T.text()), 'the Daily Trivia board for the same day keeps to trivia scores');
+    await page.locator('.seg button', { hasText: 'Daily Puzzles' }).click(); await page.waitForTimeout(500); await page.locator('.step button[aria-label="Previous day"]').isDisabled().then(v => T.ok(v, 'there is no puzzle day before № 1 to step back to'));
+    await T.reload(); T.ok(db.posts.filter(p => p.p_mode === 'puzzle').length === 1 && (await T.state()).sent[PD + '|puzzle'] === 372, 'the puzzle score is sent once');
+    fails += await T.done(); }
 
   server.close();
   console.log(fails ? `${fails} FAILED` : 'LEADERBOARD: ALL CHECKS PASSED'); process.exit(fails ? 1 : 0);

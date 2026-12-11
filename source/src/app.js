@@ -5,6 +5,7 @@ import { land, isolines, pathsOf } from './topo.mjs';
 import { Globe } from './globe.js';
 import { EXP } from './exp.js';
 import { quickRound, nextQuick, QUICK, fillRound, fillFinal, levelFor, nextFor, nextScaled, gameCount } from './quick.js';
+import { makePuzzles } from './puzui.js';
 import { SITE, OFFLINE, boardOn, fetchBoard, postScore, newDevice, createGroup, joinGroup, fetchGroup, nameOK, newShare, rateRound, saveBackup, loadBackup, saveProgress, findPlayer, takePlayer, pullProgress } from './board.js';
 
 const FMT = fmt; // the estimation screens shadow fmt so that years print without a thousands comma
@@ -739,6 +740,7 @@ function mergeState(T) {
   let changedToday = false; const k0 = today();
   for (const [k, t] of Object.entries(T.daily || {})) { const m = S.daily[k]; if (!t || !Array.isArray(t.rounds)) continue; if (!m || (!m.done && (t.done || (t.idx || 0) > (m.idx || 0)))) { S.daily[k] = t; if (k === k0) changedToday = true; } }
   const keys = Object.keys(S.daily).sort(); while (keys.length > 60) delete S.daily[keys.shift()];
+  if (T.puz && typeof T.puz === 'object') { S.puz ||= {}; for (const [k, t] of Object.entries(T.puz)) { const m = S.puz[k]; if (!t || !Array.isArray(t.res)) continue; if (!m || (!m.done && (t.done || (t.idx || 0) > (m.idx || 0)))) { S.puz[k] = t; if (k === k0) changedToday = true; } } }
   if (T.life && typeof T.life === 'object') { const L = S.life ||= { games: {} }, theirsLater = String(T.life.sl || '') > String(L.sl || '');
     for (const [f, v] of Object.entries(T.life)) { if (f === 'games') continue; if (typeof v === 'number') L[f] = f === 'sn' ? (theirsLater ? v : String(T.life.sl || '') === String(L.sl || '') ? Math.max(L[f] || 0, v) : L[f] || 0) : Math.max(L[f] || 0, v); else if (typeof v === 'string') L[f] = later(L[f], v); }
     L.games ||= {}; for (const [g, v] of Object.entries(T.life.games || {})) L.games[g] = Math.max(L.games[g] || 0, v || 0); }
@@ -752,7 +754,7 @@ function mergeState(T) {
   if (T.played) noteRuns(Object.entries(T.played).map(([day, v]) => ({ day, ...v })));
   return changedToday;
 }
-const inRound = () => { const v = S.view || 'daily', D = S.daily[today()]; return v === 'run' || v.startsWith('free:') || v === 'late' || (v === 'daily' && D && !D.done && (D.idx > 0 || D.go || (D.cur && (D.cur.r || D.cur.h)))); };
+const inRound = () => { const v = S.view || 'daily', D = S.daily[today()]; return v === 'run' || v === 'puz' || v.startsWith('free:') || v === 'late' || (v === 'daily' && D && !D.done && (D.idx > 0 || D.go || (D.cur && (D.cur.r || D.cur.h)))); };
 function adopt(payload, rev) { const today2 = mergeState(payload); S.rev = rev; store.save(); if (today2 || !inRound()) render(); }
 // Days this player already has on the board that this browser did not see being played. Such a day is not offered again.
 function noteRuns(runs) {
@@ -818,7 +820,7 @@ function placeIn(data, mine) {
 let ridgeN = 0;
 function ridge(top, meIdx, mode) {
   const W = 360, base = 150, maxH = 104, peak = Math.max(...top.map(e => e.score), 1), id = 'rg' + (++ridgeN);
-  const axis = mode === 'daily' ? Math.max(500, Math.ceil(peak / 250) * 250) : Math.max(4, Math.ceil(peak / 4) * 4), y = s => base - s / axis * maxH;
+  const axis = mode !== 'endless' ? Math.max(500, Math.ceil(peak / 250) * 250) : Math.max(4, Math.ceil(peak / 4) * 4), y = s => base - s / axis * maxH;
   const slots = top.length >= 3 ? [[1, 80], [0, 180], [2, 284]] : top.length === 2 ? [[0, 124], [1, 244]] : [[0, 180]]; // second, first, third from left to right
   const P = slots.map(([i, x]) => ({ i, x, y: y(top[i].score), e: top[i] })), pts = [];
   P.forEach((p, k) => {
@@ -1044,12 +1046,12 @@ function personalParts() {
 function boardUI() {
   checkBadges();
   const d = new Date(); d.setDate(d.getDate() - BV.back); const day = dayKey(d), n = dayNo(d), isToday = BV.back === 0;
-  const me = S.view === 'me', head = el(`<div class="bhead"><h1 class="h1">${me ? 'Personal' : 'Leaderboard'}</h1>${!me && isToday && BV.mode === 'daily' ? `<span>Next run in ${nextRunIn()}</span>` : ''}</div>`);
+  const me = S.view === 'me', head = el(`<div class="bhead"><h1 class="h1">${me ? 'Personal' : 'Leaderboard'}</h1>${!me && isToday && BV.mode !== 'endless' ? `<span>Next run in ${nextRunIn()}</span>` : ''}</div>`), pz = BV.mode === 'puzzle', pn = PZ.noOf(day), QZ = pz && S.puz && S.puz[day] && S.puz[day].done ? S.puz[day] : null;
   const parts = [tabs('board'), head];
   const seg = el('<div class="seg" role="group" aria-label="Which board"></div>');
-  [['daily', 'Daily Trivia'], ['endless', 'Endless Trivia'], ['me', 'Personal']].forEach(([m, label]) => { const b = el(`<button type="button" aria-pressed="${me ? m === 'me' : BV.mode === m}">${label}</button>`); b.addEventListener('click', () => { if (m === 'me') return go('me'); BV.mode = m; go('board'); }); seg.append(b); });
+  [['daily', 'Daily Trivia'], ['endless', 'Endless Trivia'], ['puzzle', 'Daily Puzzles'], ['me', 'Personal']].forEach(([m, label]) => { const b = el(`<button type="button" aria-pressed="${me ? m === 'me' : BV.mode === m}">${label}</button>`); b.addEventListener('click', () => { if (m === 'me') return go('me'); BV.mode = m; go('board'); }); seg.append(b); });
   if (me) { parts.push(seg, ...personalParts()); mount(parts); dock(); return; }
-  const step = el(`<div class="step"><button type="button" class="icon" aria-label="Previous day"${n <= 1 ? ' disabled' : ''}>‹</button><span>${isToday ? 'Today' : dayLabel(d)}, Daily Trivia № ${n}</span><button type="button" class="icon" aria-label="Next day"${isToday ? ' disabled' : ''}>›</button></div>`);
+  const step = el(`<div class="step"><button type="button" class="icon" aria-label="Previous day"${(pz ? pn : n) <= 1 ? ' disabled' : ''}>‹</button><span>${isToday ? 'Today' : dayLabel(d)}, ${pz ? `Daily Puzzles № ${pn}` : `Daily Trivia № ${n}`}</span><button type="button" class="icon" aria-label="Next day"${isToday ? ' disabled' : ''}>›</button></div>`);
   const [prev, next] = $$('button', step); prev.addEventListener('click', () => { BV.back++; render(); }); next.addEventListener('click', () => { BV.back = Math.max(0, BV.back - 1); render(); });
   parts.push(seg, step);
   // whose scores: everyone, or one of this player's friends boards
@@ -1068,13 +1070,13 @@ function boardUI() {
   }
 
   // this device's own line for the day
-  const D = onTime(day) ? S.daily[day] : null, mine = BV.mode === 'daily' ? (D ? D.total : null) : (S.run && S.run.day && S.run.day.k === day ? S.run.day.best : null);
-  const unit = BV.mode === 'daily' ? 'points' : 'solid rounds in a row';
+  const D = onTime(day) ? S.daily[day] : null, mine = BV.mode === 'daily' ? (D ? D.total : null) : pz ? (QZ ? QZ.total : null) : (S.run && S.run.day && S.run.day.k === day ? S.run.day.best : null);
+  const unit = BV.mode === 'endless' ? 'solid rounds in a row' : 'points';
   const list = el('<div class="board" aria-live="polite"></div>'); parts.push(list);
-  const own = () => mine == null ? '' : `<p class="fine">Your ${BV.mode === 'daily' ? 'score' : 'best streak'} on this device: <b>${fmt(mine)}</b>.</p>`;
-  const explain = (BV.mode === 'daily' ? 'Everyone plays the same five rounds and Final Clue. Your score posts once, when you finish.' : 'The longest streak of solid rounds (60 points or more) in the endless trivia run that day. The questions get harder as a streak grows.');
+  const own = () => mine == null ? '' : `<p class="fine">Your ${BV.mode === 'endless' ? 'best streak' : 'score'} on this device: <b>${fmt(mine)}</b>.</p>`;
+  const explain = (BV.mode === 'daily' ? 'Everyone plays the same five rounds and Final Clue. Your score posts once, when you finish.' : pz ? 'Everyone plays the same five puzzles, 100 points each. Your score posts once, when you finish all five.' : 'The longest streak of solid rounds (60 points or more) in the endless trivia run that day. The questions get harder as a streak grows.');
   const invite = () => { const b = button('Invite friends', () => { const t = inviteText(G); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else copyText(t, 'Invite copied. Paste it to your friends.'); }, 'small'); b.style.alignSelf = 'flex-start'; return b; };
-  const empty = msg => { list.innerHTML = `<div class="nobody"><p class="explain">${msg}</p><p class="sub">${esc(explain)}</p>${own()}</div>`; if (G) $('.nobody', list).append(invite()); if (isToday && mine == null) { const b = button(BV.mode === 'daily' ? 'Play today’s trivia' : 'Start the endless trivia run', () => go(BV.mode === 'daily' ? 'daily' : 'run'), 'small'); b.style.alignSelf = 'flex-start'; $('.nobody', list).append(b); } };
+  const empty = msg => { list.innerHTML = `<div class="nobody"><p class="explain">${msg}</p><p class="sub">${esc(explain)}</p>${own()}</div>`; if (G) $('.nobody', list).append(invite()); if (isToday && mine == null) { const b = button(BV.mode === 'daily' ? 'Play today’s trivia' : pz ? 'Play today’s puzzles' : 'Start the endless trivia run', () => go(BV.mode === 'daily' ? 'daily' : pz ? 'puz' : 'run'), 'small'); b.style.alignSelf = 'flex-start'; $('.nobody', list).append(b); } };
   const fill = data => {
     list.innerHTML = '';
     const place = placeIn(data, mine), meTop = data.slice(0, 3).findIndex(e => S.name && e.name === S.name && e.score === mine);
@@ -1082,21 +1084,21 @@ function boardUI() {
     list.append(ridge(data.slice(0, 3), meTop, BV.mode));
     if (place) {
       if (!G) { S.place = { k: day + '|' + BV.mode, score: mine, ...place }; save(); }
-      const card = el(`<div class="place"><div class="big">${ord(place.rank)}</div><div class="what"><b>of ${fmt(place.total)} ${isToday ? 'so far today' : 'that day'}</b>${place.ahead != null ? `<span>Ahead of ${place.ahead}% of players</span>` : ''}<span>${fmt(mine)} ${unit}${BV.mode === 'daily' && dayStreak() >= 2 && isToday ? `, ${dayStreak()}-day streak` : ''}</span>${BV.mode === 'daily' && D ? squares(pattern(D)) : ''}</div></div>`);
+      const card = el(`<div class="place"><div class="big">${ord(place.rank)}</div><div class="what"><b>of ${fmt(place.total)} ${isToday ? 'so far today' : 'that day'}</b>${place.ahead != null ? `<span>Ahead of ${place.ahead}% of players</span>` : ''}<span>${fmt(mine)} ${unit}${BV.mode === 'daily' && dayStreak() >= 2 && isToday ? `, ${dayStreak()}-day streak` : ''}</span>${BV.mode === 'daily' && D ? squares(pattern(D)) : QZ ? PZ.sq(PZ.pattern(QZ)) : ''}</div></div>`);
       const acts = el('<div class="acts"></div>');
-      const mineBtn = button('Share my result', () => { if (BV.mode === 'daily' && D) shareResult(D, place); else showCard({ tag: dayLabel(d), big: fmt(mine), bigLabel: 'solid rounds in a row', lines: [`${ord(place.rank)} of ${place.total} in the endless trivia run`], site: siteShort() }, [`Daily Vibe endless trivia run, ${dayLabel(d)}`, `${fmt(mine)} solid rounds in a row`, `${ord(place.rank)} of ${place.total}`, ...(SITE ? [SITE] : [])].join('\n'), 'Endless streak card'); }, 'small');
+      const mineBtn = button('Share my result', () => { if (BV.mode === 'daily' && D) shareResult(D, place); else if (QZ) { const t = PZ.shareText(QZ); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else copyText(t, 'Result copied'); } else showCard({ tag: dayLabel(d), big: fmt(mine), bigLabel: 'solid rounds in a row', lines: [`${ord(place.rank)} of ${place.total} in the endless trivia run`], site: siteShort() }, [`Daily Vibe endless trivia run, ${dayLabel(d)}`, `${fmt(mine)} solid rounds in a row`, `${ord(place.rank)} of ${place.total}`, ...(SITE ? [SITE] : [])].join('\n'), 'Endless streak card'); }, 'small');
       if (BV.mode === 'daily' && D) shareGate(mineBtn, D, prepShare(D, place)); // the button waits for the card's link
       acts.append(mineBtn);
       card.append(acts); list.append(card);
     } else list.append(el(`<p class="sub">${esc(explain)}</p>`));
     if (G) list.append(invite());
-    const ol = el(`<ol class="rows reg">${data.map((e, i) => { const me = S.name && e.name === S.name && e.score === mine, rank = data.filter(q => q.score > e.score).length + 1; return `<li${me ? ' class="me"' : ''}><span class="k${rank <= 3 ? ' top' : ''}">${rank}</span> <span class="who">${esc(e.name)}${me ? '<em>you</em>' : ''}${squares(e.detail)}</span> <span class="v">${fmt(e.score)}</span></li>`; }).join('')}</ol>`);
+    const ol = el(`<ol class="rows reg">${data.map((e, i) => { const me = S.name && e.name === S.name && e.score === mine, rank = data.filter(q => q.score > e.score).length + 1; return `<li${me ? ' class="me"' : ''}><span class="k${rank <= 3 ? ' top' : ''}">${rank}</span> <span class="who">${esc(e.name)}${me ? '<em>you</em>' : ''}${pz ? (/^[0-2]{5}$/.test(e.detail || '') ? PZ.sq(e.detail) : '') : squares(e.detail)}</span> <span class="v">${fmt(e.score)}</span></li>`; }).join('')}</ol>`);
     list.append(ol);
     const sb = button('Share this board', () => {
       const top = data.slice(0, 5).map((e, i) => ({ rank: data.filter(q => q.score > e.score).length + 1, name: e.name, score: e.score, me: S.name && e.name === S.name && e.score === mine }));
       if (place && place.rank > 5) top[4] = { rank: place.rank, name: S.name, score: mine, me: true };
-      const title = G ? (G.name.length > 22 ? G.name.slice(0, 21) + '…' : G.name) : BV.mode === 'daily' ? `${isToday ? 'Today’s' : dayLabel(d)} leaderboard` : `Endless streaks, ${isToday ? 'today' : dayLabel(d)}`;
-      showCard({ tag: `№ ${n}`, title, list: top, foot: `${fmt(data.length)} player${data.length === 1 ? '' : 's'} so far`, site: siteShort() }, [`Daily Vibe Trivia № ${n}: ${BV.mode === 'daily' ? 'leaderboard' : 'endless streaks'}`, ...top.map(e => `${e.rank}. ${e.name}  ${fmt(e.score)}`), ...(SITE ? [SITE + '#board'] : [])].join('\n'), 'Leaderboard card');
+      const title = G ? (G.name.length > 22 ? G.name.slice(0, 21) + '…' : G.name) : BV.mode === 'daily' ? `${isToday ? 'Today’s' : dayLabel(d)} leaderboard` : pz ? `Puzzles, ${isToday ? 'today' : dayLabel(d)}` : `Endless streaks, ${isToday ? 'today' : dayLabel(d)}`;
+      showCard({ tag: `№ ${pz ? pn : n}`, title, list: top, foot: `${fmt(data.length)} player${data.length === 1 ? '' : 's'} so far`, site: siteShort() }, [pz ? `Daily Vibe Puzzles № ${pn}: leaderboard` : `Daily Vibe Trivia № ${n}: ${BV.mode === 'daily' ? 'leaderboard' : 'endless streaks'}`, ...top.map(e => `${e.rank}. ${e.name}  ${fmt(e.score)}`), ...(SITE ? [SITE + '#board'] : [])].join('\n'), 'Leaderboard card');
     }, 'ghost small'); sb.style.alignSelf = 'flex-start'; list.append(sb);
     if (!place && mine != null) list.insertAdjacentHTML('beforeend', own());
   };
@@ -1107,7 +1109,7 @@ function boardUI() {
     flushScores().then(() => G ? fetchGroup(G.code, day, BV.mode) : fetchBoard(day, BV.mode)).then(data => {
       data = Array.isArray(data) ? data : [];
       if (S.view !== 'board' || want !== BV.mode + dayKey(d) + (BV.grp || '') || !list.isConnected) return;
-      if (data.length) fill(data); else empty(G ? `No scores from ${esc(G.name)} for this day yet.` : `No scores for this day yet.${isToday ? (BV.mode === 'daily' ? ' Finish today’s trivia to plant the first flag.' : ' Put solid rounds together in the endless trivia run to plant the first flag.') : ''}`);
+      if (data.length) fill(data); else empty(G ? `No scores from ${esc(G.name)} for this day yet.` : `No scores for this day yet.${isToday ? (BV.mode === 'daily' ? ' Finish today’s trivia to plant the first flag.' : pz ? ' Finish today’s puzzles to plant the first flag.' : ' Put solid rounds together in the endless trivia run to plant the first flag.') : ''}`);
     }).catch(() => { if (S.view !== 'board' || !list.isConnected) return; list.innerHTML = '<p class="explain">Could not reach the leaderboard. Check your connection and try again.</p>' + own(); const again = button('Try again', () => render(), 'ghost small'); again.style.alignSelf = 'flex-start'; list.append(again); });
   }
 
@@ -1155,6 +1157,9 @@ function header() {
     trail.setAttribute('aria-label', `Round ${Math.min(D.idx + 1, 6)} of 6`);
     pts.innerHTML = `${fmt(D.done ? D.total : sum(D))}<small>pts</small>`;
   } else if (S.view === 'run' && S.run) pts.innerHTML = `${S.run.streak}<small>streak</small>`;
+  else if (S.view === 'puz' && S.puz && S.puz[today()] && S.puz[today()].go) { const Q = S.puz[today()];
+    trail.hidden = false; $('.bar').classList.add('busy'); trail.innerHTML = [0, 1, 2, 3, 4].map(i => `<i class="pip${Q.res[i] ? ' s' + band(Q.res[i].score) : ''}${i === Q.idx && !Q.done ? ' now' : ''}"></i>`).join(''); trail.setAttribute('aria-label', `Game ${Math.min(Q.idx + 1, 5)} of 5`);
+    pts.innerHTML = `${fmt(Q.done ? Q.total : PZ.total(Q))}<small>pts</small>`; }
   else pts.textContent = '';
   $('#menu').setAttribute('aria-label', S.view === 'home' ? 'Back to today’s trivia' : 'Games');
   const snd = $('#snd'); snd.setAttribute('aria-pressed', String(S.mute)); snd.setAttribute('aria-label', S.mute ? 'Sound is off. Turn sound on' : 'Sound is on. Turn sound off');
@@ -1182,7 +1187,7 @@ function nameUI(to) {
   mount([tabs(to === 'daily' ? 'daily' : 'home'), installNudge('bar'), el('<h1 class="h1">Welcome to Daily Vibe</h1>'), P('explain', 'A five-round trivia run each day with a wagered Final Clue, the same for everyone. Then an endless trivia run and fifteen single games, from maps and languages to science, history, music and logic.'),
     box, P('fine', `Your scores in ${going} go on the leaderboard under this name, and anyone who opens the leaderboard can see it. No account and no email. You can change the name later.`)]);
   if (boardOn()) { const have = el('<button type="button" class="linkb">Played on another phone? Bring your progress here</button>'); have.addEventListener('click', () => { moveUI(true); header(); }); view.append(have); }
-  dock(button(to === 'run' ? 'Start the endless trivia run' : to.startsWith('free:') ? 'Start playing' : 'Start today’s trivia', start));
+  dock(button(to === 'run' ? 'Start the endless trivia run' : to === 'puz' ? 'Start today’s puzzles' : to.startsWith('free:') ? 'Start playing' : 'Start today’s trivia', start));
 }
 // The name typed is a player already. If that is this person, the browser carries on as them; if not, they pick another name.
 function knownUI(name, who, to) {
@@ -1210,9 +1215,10 @@ function render() {
   if (!S.name && v !== 'home' && v !== 'board' && v !== 'me') { nameUI(v); header(); return; }
   dress = null;
   if (v === 'run') { if (!S.runHow) { runHowUI(); header(); return; } } // the endless trivia run has its own first screen, which covers the scoring too
-  else if (!S.how && v !== 'home' && v !== 'board' && v !== 'me') { howUI(v); header(); return; }
+  else if (!S.how && v !== 'home' && v !== 'board' && v !== 'me' && v !== 'puz') { howUI(v); header(); return; } // the puzzle run explains itself on its own start screen
   const pl = S.played && S.played[today()], D0 = S.daily[today()];
-  if (v === 'home') homeUI(); else if (v === 'board' || v === 'me') boardUI(); else if (v === 'late' && S.late && S.late < today()) dailyUI(dailyFor(S.late)); else if (v === 'run') runUI(); else if (v.startsWith('free:')) freeUI(v.slice(5)); else if (pl && !(D0 && D0.done)) { S.view = 'daily'; playedUI(pl); } else { S.view = 'daily'; dailyUI(); }
+  if (v !== 'puz') PZ.stop();
+  if (v === 'home') homeUI(); else if (v === 'puz') PZ.ui(); else if (v === 'board' || v === 'me') boardUI(); else if (v === 'late' && S.late && S.late < today()) dailyUI(dailyFor(S.late)); else if (v === 'run') runUI(); else if (v.startsWith('free:')) freeUI(v.slice(5)); else if (pl && !(D0 && D0.done)) { S.view = 'daily'; playedUI(pl); } else { S.view = 'daily'; dailyUI(); }
   header();
 }
 /* Speed bonus (daily trivia run only). A solid answer, 60 points or more, earns extra for being quick. Each round opens with its reading
@@ -1361,7 +1367,7 @@ function summaryUI(D) {
   const ta = el(`<textarea class="share" id="share-text" readonly aria-label="Result as text">${esc(shareText(D, place))}</textarea>`);
   const more = el('<details class="more"><summary>Other ways to share</summary><div></div></details>');
   $('div', more).append(P('fine', 'The button at the bottom of the screen sends your result as one link. These are for when a link will not do.'), button('Picture of the result', () => shareCard(D, place), 'ghost'), ta, button('Copy as text', () => copyText(ta.value, 'Copied. No answers in it.'), 'ghost'));
-  parts.push(rateBlock(D, key), D.late ? button('Back', () => go('me'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily trivia run unlocks at midnight, your time. Missing a day costs nothing.'), more, installNudge(), button('More to play: the endless trivia run and single games', () => go('home'), 'ghost'));
+  parts.push(rateBlock(D, key), D.late ? button('Back', () => go('me'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily trivia run unlocks at midnight, your time. Missing a day costs nothing.'), more, installNudge(), button('More to play: today’s puzzles, the endless trivia run and single games', () => go('home'), 'ghost'));
   const shareBtn = button('Share result', () => shareResult(D, place)); mount(parts); dock(shareBtn);
   // where the score stands today, once it has reached the board
   const placed = boardOn() && S.name && !D.late ? flushScores().then(() => fetchBoard(today(), 'daily')).then(data => {
@@ -1398,6 +1404,9 @@ function pastBlock() {
   $$('button[data-r]', list).forEach(b => b.addEventListener('click', () => reviewUI(S.daily[b.dataset.r], 0, true)));
   return [el('<h2 class="h1" style="font-size:22px">Past dailies</h2>'), list, P('fine', 'A missed day can be played for practice. It does not go on the leaderboard or count toward your streak.')];
 }
+/* Daily Puzzles: the second daily run, five games played by moving pieces (puzui.js holds the screens, puz.js the rules). It shares this
+   file's furniture: the tabs, the dock, the header, saving, the score queue and the leaderboard. */
+const PZ = makePuzzles({ S, save, mount, dock, button, el, P, tabs, metaRow, toast, esc, fmt, go, render: () => render(), today, dayLabel, queueScore, stamp, sfx, copyText, SQ, BUILD, SITE: () => SITE, header: () => header(), board: mode => { BV.mode = mode; BV.back = 0; go('board'); } });
 function homeUI() {
   checkBadges();
   const D = S.daily[today()], n = dayNo();
@@ -1405,7 +1414,7 @@ function homeUI() {
   const PL = !(D && D.done) && S.played && S.played[today()];
   const card = el(`<div class="today"><p class="n">Daily Trivia № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points.` : PL ? `Already played: ${fmt(PL.score)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a Final Clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily Trivia № ${SPEED_FROM}.`}`}</p></div>`);
   card.append(button(D && D.done ? 'See today’s result' : PL ? 'See today’s score' : D && D.idx > 0 ? 'Pick up where you left off' : 'Start today’s trivia', () => go('daily')));
-  parts.push(card, runCard(), el('<h2 class="h1" style="font-size:22px">Single games</h2>'), modeList());
+  parts.push(card, PZ.card(), runCard(), el('<h2 class="h1" style="font-size:22px">Single games</h2>'), modeList());
   mount(parts); dock();
 }
 

@@ -507,3 +507,72 @@ begin
   update public.shares set bonuses = p_bonuses where code = v_code;
   return v_code;
 end $$;
+-- Daily Puzzles: a third board (December 11, 2026). Five games of 0 to 100 points, so a day's score runs from 0 to 500 and its
+-- pattern is five squares with no Final Clue. Like the daily trivia run, a day's first score stays.
+alter table public.scores drop constraint scores_mode_check;
+alter table public.scores add constraint scores_mode_check check (mode in ('daily', 'endless', 'puzzle'));
+alter table public.scores drop constraint scores_detail_check;
+alter table public.scores add constraint scores_detail_check check (detail is null or detail ~ '^[0-2]{5}[01]?$');
+
+create or replace function public.guard_score(p_day date, p_mode text, p_device uuid, p_score integer, p_detail text)
+returns text language plpgsql set search_path to '' as $$
+declare
+  v_today date := (now() at time zone 'utc')::date;
+  v_ip text := nullif(split_part(coalesce(current_setting('request.headers', true)::json ->> 'x-forwarded-for', ''), ',', 1), '');
+  v_src text := case when v_ip is null then null else md5(v_ip || p_day::text) end;
+  v_max integer := 0; v_min integer := 0; i integer; b integer; fin integer;
+begin
+  if p_mode is null or p_mode not in ('daily', 'endless', 'puzzle') then raise exception 'unknown board'; end if;
+  if p_device is null then raise exception 'device required'; end if;
+  if p_day is null or p_day < v_today - 1 or p_day > v_today + 1 then raise exception 'day out of range'; end if;
+  if p_score is null or p_score < 0 or (p_mode = 'daily' and p_score > 1500) or (p_mode = 'endless' and p_score > 2000) or (p_mode = 'puzzle' and p_score > 500) then raise exception 'score out of range'; end if;
+  -- a daily score has to be reachable from its own round pattern: each round's band bounds its points, and the wager at most doubles the total
+  if p_mode = 'daily' and p_detail ~ '^[0-2]{5}[01]$' then
+    for i in 1..5 loop
+      b := substr(p_detail, i, 1)::integer;
+      v_max := v_max + case b when 2 then 150 when 1 then 134 else 39 end;
+      v_min := v_min + case b when 2 then 85 when 1 then 40 else 0 end;
+    end loop;
+    fin := substr(p_detail, 6, 1)::integer;
+    if p_score > v_max * (1 + fin) or (fin = 1 and p_score < v_min) then raise exception 'score does not match its rounds'; end if;
+  end if;
+  -- a puzzle score always comes with its five squares, and has to lie inside what those squares allow
+  if p_mode = 'puzzle' then
+    if p_detail is null or p_detail !~ '^[0-2]{5}$' then raise exception 'score does not match its rounds'; end if;
+    for i in 1..5 loop
+      b := substr(p_detail, i, 1)::integer;
+      v_max := v_max + case b when 2 then 100 when 1 then 84 else 39 end;
+      v_min := v_min + case b when 2 then 85 when 1 then 40 else 0 end;
+    end loop;
+    if p_score > v_max or p_score < v_min then raise exception 'score does not match its rounds'; end if;
+  end if;
+  if (select count(*) from public.scores where day = p_day and mode = p_mode) >= 5000 then raise exception 'board is full for this day'; end if;
+  if v_src is not null and not exists (select 1 from public.scores where day = p_day and mode = p_mode and device = p_device)
+     and (select count(*) from public.scores where day = p_day and mode = p_mode and src = v_src) >= 40 then
+    raise exception 'too many players from this network today';
+  end if;
+  return v_src;
+end;
+$$;
+revoke all on function public.guard_score(date, text, uuid, integer, text) from public, anon, authenticated;
+
+create or replace function public.submit_run(p_day date, p_mode text, p_device uuid, p_name text, p_score integer, p_detail text default null)
+returns void language plpgsql security definer set search_path to '' as $$
+declare
+  v_name text := public.clean_name(p_name);
+  v_detail text := case when p_mode = 'daily' and p_detail ~ '^[0-2]{5}[01]$' then p_detail when p_mode = 'puzzle' and p_detail ~ '^[0-2]{5}$' then p_detail else null end;
+  v_src text := public.guard_score(p_day, p_mode, p_device, p_score, v_detail);
+begin
+  if not exists (select 1 from public.scores s where s.device = p_device and lower(s.name) = lower(v_name))
+     and (exists (select 1 from public.scores s where lower(s.name) = lower(v_name) and s.device <> p_device and s.day > p_day - 60)
+       or exists (select 1 from public.saves v where lower(v.name) = lower(v_name) and v.device <> p_device and v.updated > now() - interval '60 days')) then
+    raise exception 'name not allowed: it belongs to another player';
+  end if;
+  insert into public.scores as s (day, mode, device, name, score, detail, src)
+  values (p_day, p_mode, p_device, v_name, p_score, v_detail, v_src)
+  on conflict (day, mode, device) do update
+    set name = excluded.name,
+        score = case when s.mode = 'endless' then greatest(s.score, excluded.score) else s.score end,
+        detail = coalesce(s.detail, excluded.detail),
+        updated_at = case when s.mode = 'endless' and excluded.score > s.score then now() else s.updated_at end;
+end $$;

@@ -155,6 +155,49 @@ A mobile-first educational arcade. Open it on a phone:
   deals only its own rating, the kinds taking turns; if a game has nothing left at a level the nearest rating steps in.
   The ratings are first estimates made from the questions themselves, like the written rounds' difficulty figures.
   The daily run and the single games do not use the ladder, so no past or future daily changes.
+- **Daily Puzzles** (December 11, 2026): a second daily run, built at the owner's request for games "less oriented to trivia" and
+  "more oriented to numbers, words, logic, puzzles". Five games, always the same five in the same order, the same puzzles for
+  everyone that day, 100 points each (500 a day). № 1 is December 11, 2026. It has its own card on the Games tab, its own
+  leaderboard tab and its own share text ("Daily Vibe Puzzles № 1: 372 of 500" and five squares).
+  1. **One Line.** A 6 by 6 grid. Drag one path from 1 through every cell, meeting the numbered stops in order and ending on the
+     last; thick bars are walls. Solved inside 30 seconds scores 100, each further half minute costs 10 down to 50, a hint
+     (three more cells of the true path) costs 15, giving up scores 0. In the style of LinkedIn's Zip; the puzzles are this game's own.
+  2. **Word Board.** A part-filled 7 by 7 board, seven tiles, 45 seconds. Tap a square, then tiles, to write across or down.
+     The best valid word placed counts, scored as a share of par, where par is the best play whose main word is a common word.
+     Tile values and bonus squares are this game's own: values come from letter frequency in 17,773 common words
+     (1.5 x log2 of how often E appears over how often the letter does, from 1 to 9), and the sixteen bonus squares sit in a
+     pattern made for this board. The owner's brief said 30 seconds; 45 is used because placing tiles on a phone takes time
+     (`WORD_SECS` in `src/puz.js`).
+  3. **Number Target.** Six number tiles (one or two of 25, 50, 75, 100, the rest 1 to 10) and a three-digit target, 60 seconds.
+     Any two tiles combine with + − × ÷ into one; whole numbers above zero only. The closest tile made counts: exact 100,
+     within 2 scores 85, within 5 scores 70, within 10 scores 50, within 25 scores 25. Every day's target can be made exactly
+     and needs three or four steps at the least. The format is the numbers round of the television game Countdown.
+  4. **Card Square.** A 24-card deck (nine to ace, four suits). Sixteen cards arrive one at a time, with the next one in view,
+     and go into a 4 by 4 square; each row and column scores as a four-card hand: four of a kind 60, straight flush 50, flush 30,
+     three of a kind 15, two pair 12, straight 10, pair 2. No clock. Par is six tenths of a strong total found by a long
+     search over arrangements with the whole deal in view; reaching par scores 100. A stand-in for a careful player, run on
+     24 deals, averaged 54% of that strong total (from 32% to 80%), which is why par sits at 60%. The idea is the old
+     solitaire Poker Squares.
+  5. **Split It.** A shape with six to ten corners. Draw one straight line to cut it into two equal parts, 30 seconds, and the
+     split is shown only after it is locked in. Within half a point of 50/50 scores 100; each point further off costs 9.
+  **How the puzzles are made and checked.** `node build/puzzles.js` makes 400 days ahead of time from seeds (the game's name
+  and the day number), so the same command always gives the same puzzles, and writes `dist/puzzles.js`. Nothing is made on a
+  player's phone. `test/puz-unit.js` then solves every stored day again with the rules in `src/puz.js`, the same file the
+  screens use: each One Line is proved to have exactly one path; every legal play on each Word Board is listed again and par
+  and the top play recomputed; each Number Target is re-solved for its fewest steps; the hand counts behind the Card Square
+  points are counted over all 10,626 four-card hands; each Split It outline is checked not to cross itself and a level
+  halving line is found. `test/puzzles.js` plays all five in a phone-sized browser with the stored answers and checks the rules,
+  the three clocks, refreshes in the middle of each game, the result and the share text.
+  **Word list.** `dist/lex.js` (51,948 words of two to seven letters) loads when Word Board opens. Sources and licenses are in
+  `source/build/words/README.md`: ENABLE for what may be played (public domain as generally documented; the copy's own README
+  states no license), SCOWL sizes 10 to 35 for common words (its copyright notice is kept beside the lists), and the LDNOOBW
+  list (CC-BY-4.0) for 101 words that stay playable but are never laid out or shown by the game.
+  **Database.** One migration, `daily_puzzles_board` (at the end of `supabase.sql`): the scores table and its two functions accept
+  a third mode, `puzzle`, 0 to 500 points with a five-square pattern the score must fit. A day's first puzzle score stays.
+  **Limits.** Card Square's "strong total" is the best a search found, not a proven maximum. Par for Word Board depends on
+  which words count as common. A puzzle result shares as text and a link to the site, not as a picture card. A puzzle day
+  already played on another phone is not yet recognized the way a trivia day is, though the board keeps the first score.
+  Puzzle data runs to day 400 (January 14, 2028); run the build with a larger number before then.
 - **Hints encouraged, Final Clue flagged as hard** (December 11, 2026). On that day 12 of the 30 rounds played scored 0 and three of six players lost their wager, one of them nearly the whole score. Now: the start screen and How To Play tell players to take a hint when unsure (20 points against a round that can be lost whole) and that the Final Clue is the hardest question of the day and has no hints. A player still on a question 20 seconds after its reading time, with no hint taken, sees both hint buttons light up with one line on the price. A round under 40 with no hint taken, where hints were on offer, gets one line on its reveal, the first two times in a day. A finished run with two or more such rounds says so once. The wager screen carries the warning and the player's own record ("So far you have answered 1 of 3 Final Clues right"), and its slider now starts at a quarter of the score, not half. The No Hints Used badge stays. `test/hints.js` checks all of it.
 - **Two modes renamed** (December 11, 2026, ahead of a second daily run made of puzzles). The daily is now **Daily Trivia** ("Daily Trivia № 7") and the endless run the **Endless Trivia Run**, on every screen, button, badge description, leaderboard tab and in the share text ("Daily Vibe Trivia № 7: 760 pts"). The pictures behind shared links still read "Daily № 7" and "points in the daily run": those are drawn by the card function and 1,501 stored images, left as they are until the puzzle run needs its own. Older notes in this file keep the names they were written with.
 - **Found again by name** (December 11, 2026). Two players' phones came back as strangers every day: the leaderboard
