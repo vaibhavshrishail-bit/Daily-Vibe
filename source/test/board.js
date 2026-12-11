@@ -71,7 +71,7 @@ let fails = 0;
     const T = await open({ anon: true, state: s, config }); const { page } = T;
     T.ok((await page.locator('.tabs button').allInnerTexts()).join('|') === 'Today|Games|Leaderboard', 'three tabs on the home screen');
     await page.locator('.tabs button', { hasText: 'Leaderboard' }).click(); await page.waitForTimeout(500);
-    T.ok(/Leaderboard/.test(await T.text()) && /Today, Daily № 1/.test(await T.text()), 'leaderboard header and day');
+    T.ok(/Leaderboard/.test(await T.text()) && /Today, Daily Trivia № 1/.test(await T.text()), 'leaderboard header and day');
     T.ok((await page.locator('.board .rows li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')).join('; ') === '1 Mira 780; 2 Jonas 455', 'board lists other players, best first');
     T.ok(/Your score on this device: 640/.test(await T.text()), 'own score shown before joining');
     T.ok(await page.locator('.step button').first().isDisabled() && await page.locator('.step button').last().isDisabled(), 'no days before the first or after today');
@@ -108,10 +108,10 @@ let fails = 0;
     T.ok((await page.locator('.board .rows li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')).join('; ') === '1 Mira 9', 'endless board is separate'); T.ok(await page.locator('svg.ridge').count() === 1 && await page.locator('.place').count() === 0, 'a one-summit podium, and no place card without a streak'); await T.shot('b-board-2');
     await T.reload(); T.ok(/Leaderboard/.test(await T.text()) && (await T.state()).name === 'Vaibhav S', 'refresh keeps the tab and the name');
     await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(300);
-    T.ok(/Daily Vibe № 1/.test(await page.locator('#share-text').inputValue()) && /example\.test\/daily-vibe/.test(await page.locator('#share-text').inputValue()), 'share text carries the new name and the site link');
+    T.ok(/Daily Vibe Trivia № 1/.test(await page.locator('#share-text').inputValue()) && /example\.test\/daily-vibe/.test(await page.locator('#share-text').inputValue()), 'share text carries the new name and the site link');
     T.ok(!/Kailash|nile|wakhan/i.test(await page.locator('#share-text').inputValue()), 'share text still gives nothing away');
     { const t = await page.locator('#share-text').inputValue(); console.log('--- share text ---\n' + t + '\n------------------');
-      T.ok(t.split('\n').length === 4 && /^Daily Vibe № 1: 640 pts\n■ ◧ ■ ■ ◧ ◆\n2nd of 3\nhttps:\/\/example\.test\/daily-vibe\/$/.test(t), 'share text is four short lines with the rank'); }
+      T.ok(t.split('\n').length === 4 && /^Daily Vibe Trivia № 1: 640 pts\n■ ◧ ■ ■ ◧ ◆\n2nd of 3\nhttps:\/\/example\.test\/daily-vibe\/$/.test(t), 'share text is four short lines with the rank'); }
     T.ok(/2nd of 3 on today’s board/.test(await page.locator('.rankline').innerText()), 'the result screen shows the standing'); await T.shot('b-summary');
     { await page.evaluate(() => { window.__shared = null; navigator.share = d => { window.__shared = d; return Promise.resolve(); }; });
       T.ok(await page.locator('#dock .btn').count() === 1 && /^Share result$/.test((await page.locator('#dock .btn').innerText()).trim()), 'the one button at the bottom of the result screen is Share result');
@@ -120,7 +120,7 @@ let fails = 0;
       await page.locator('details.more summary').click(); await page.waitForTimeout(200); await page.locator('details.more .btn', { hasText: 'Picture of the result' }).click(); await page.waitForTimeout(900);
       T.ok(await page.locator('.cardview canvas').count() === 1, 'the picture is still there for anyone who wants it');
       { const c = await page.locator('.cardview canvas').evaluate(el => ({ w: el.width, h: el.height, label: el.getAttribute('aria-label'), ink: (() => { const d = el.getContext('2d').getImageData(0, 0, el.width, el.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4000) if (d[i] > 200) lit++; return lit; })() }));
-        T.ok(c.w === 1080 && c.h === 1350 && c.ink > 40 && /Daily Vibe № 1: 640 pts/.test(c.label) && /2nd of 3/.test(c.label), 'the card is drawn and carries a text description: ' + c.label.slice(0, 90)); }
+        T.ok(c.w === 1080 && c.h === 1350 && c.ink > 40 && /Daily Vibe Trivia № 1: 640 pts/.test(c.label) && /2nd of 3/.test(c.label), 'the card is drawn and carries a text description: ' + c.label.slice(0, 90)); }
       await page.screenshot({ path: require('path').join(__dirname, 'shots', 'b-card.png') });
       await page.locator('.cardview .btn', { hasText: 'Close' }).click(); await page.waitForTimeout(200); T.ok(await page.locator('.cardview').count() === 0, 'the card closes'); }
     // how hard was it: one tap per question, saved on the device and sent to the database
@@ -238,7 +238,7 @@ let fails = 0;
     const T2 = await open({ anon: true, state: s2, config, date: new Date(2026, 11, 6, 9, 0, 0) });
     T2.ok(/No scores for this day yet/.test(await T2.text()), 'an empty day says so');
     await T2.page.locator('.step button').first().click(); await T2.page.waitForTimeout(500);
-    T2.ok(/Daily № 1/.test(await T2.text()) && /Mira/.test(await T2.text()), 'the previous day’s board loads');
+    T2.ok(/Daily Trivia № 1/.test(await T2.text()) && /Mira/.test(await T2.text()), 'the previous day’s board loads');
     fails += await T2.done(); }
 
   // ---- moving to another phone with a transfer code
@@ -256,7 +256,7 @@ let fails = 0;
     await p2.locator('#move-code').fill('0000000000'); await p2.locator('.move .btn', { hasText: 'Find my progress' }).click(); await p2.waitForTimeout(500);
     T2.ok(/No progress was found under that code/.test(await T2.text()), 'a wrong code says so');
     await p2.locator('#move-code').fill('ab12c-d34ef'); await p2.locator('.move .btn', { hasText: 'Find my progress' }).click(); await p2.waitForTimeout(500);
-    T2.ok(/Found: Vaibhav S, with 1 finished daily run/.test((await T2.text()).replace(/\s+/g, ' ')) && /nothing is lost/.test(await T2.text()), 'the right code, typed in lower case with a dash, finds the player');
+    T2.ok(/Found: Vaibhav S, with 1 finished daily trivia run/.test((await T2.text()).replace(/\s+/g, ' ')) && /nothing is lost/.test(await T2.text()), 'the right code, typed in lower case with a dash, finds the player');
     await T2.shot('m-take');
     await p2.locator('.move .btn', { hasText: 'Bring it to this phone' }).click(); await p2.waitForTimeout(1200);
     const st2 = await T2.state();
@@ -304,11 +304,11 @@ let fails = 0;
     const T = await open({ anon: true, state: { ...base(), view: 'daily' }, config }); const { page } = T;
     T.ok(/Welcome To Daily Vibe/.test(await T.text()), 'a browser with nothing saved asks for a name');
     await type(page, 'akshay'); const t1 = (await T.text()).replace(/\s+/g, ' ');
-    T.ok(/Welcome back\?/.test(t1) && /akshay has played before/i.test(t1) && /1 daily run on the leaderboard, the latest today/.test(t1) && (await T.state()).name === '', 'a name already on the leaderboard is recognized, in any capitals, and nothing is assumed yet: ' + t1.slice(0, 150));
+    T.ok(/Welcome back\?/.test(t1) && /akshay has played before/i.test(t1) && /1 daily trivia run on the leaderboard, the latest today/.test(t1) && (await T.state()).name === '', 'a name already on the leaderboard is recognized, in any capitals, and nothing is assumed yet: ' + t1.slice(0, 150));
     await T.shot('k-known');
     await page.locator('#dock .btn', { hasText: 'That is me' }).click(); await page.waitForTimeout(1200); const st = await T.state();
-    T.ok(st.name === 'Akshay' && st.dev === OLD && st.daily[DAY] && st.daily[DAY].done && st.life.runs === 3 && st.badges['runs:1'] === '2026-12-03' && st.rev === 4, 'That is me: the same player on the leaderboard, with the streak, the badges and today’s run: ' + JSON.stringify({ name: st.name, dev: st.dev, done: st.daily[DAY] && st.daily[DAY].done, runs: st.life && st.life.runs }));
-    T.ok(/640/.test(await T.text()) && !/Start the clock|Round 1 of 5/.test(await T.text()) && await page.locator('.stamp, .verdict, .rankline').count() > 0, 'today’s run opens on its result: it cannot be played again');
+    T.ok(st.name === 'Akshay' && st.dev === OLD && st.daily[DAY] && st.daily[DAY].done && st.life.runs === 3 && st.badges['runs:1'] === '2026-12-03' && st.rev === 4, 'That is me: the same player on the leaderboard, with the streak, the badges and today’s trivia: ' + JSON.stringify({ name: st.name, dev: st.dev, done: st.daily[DAY] && st.daily[DAY].done, runs: st.life && st.life.runs }));
+    T.ok(/640/.test(await T.text()) && !/Start the clock|Round 1 of 5/.test(await T.text()) && await page.locator('.stamp, .verdict, .rankline').count() > 0, 'today’s trivia opens on its result: it cannot be played again');
     T.ok(db.posts.length === 0, 'and nothing new was posted to the leaderboard');
     fails += await T.done();
     // b. the same, for a player from before saves existed: the place on the leaderboard carries over, and a day already on the board is not offered again
@@ -316,7 +316,7 @@ let fails = 0;
     const T2 = await open({ anon: true, state: { ...base(), view: 'daily' }, config }); const p2 = T2.page;
     await type(p2, 'Akshay'); await p2.locator('#dock .btn', { hasText: 'That is me' }).click(); await p2.waitForTimeout(900); const s2 = await T2.state(), x2 = (await T2.text()).replace(/\s+/g, ' ');
     T2.ok(s2.name === 'Akshay' && s2.dev === OLD && s2.played && s2.played[DAY] && s2.played[DAY].score === 940, 'with no save to bring back, the browser still carries on as that player: ' + JSON.stringify({ dev: s2.dev, played: s2.played }));
-    T2.ok(/Already Played Today/.test(x2) && /940 Points/.test(x2) && !/Start the clock/.test(x2) && await p2.locator('.sq i').count() === 6, 'today’s run, already on the board, is shown as played with its squares, and is not offered again: ' + x2.slice(0, 120));
+    T2.ok(/Already Played Today/.test(x2) && /940 Points/.test(x2) && !/Start the clock/.test(x2) && await p2.locator('.sq i').count() === 6, 'today’s trivia, already on the board, is shown as played with its squares, and is not offered again: ' + x2.slice(0, 120));
     await T2.shot('k-played');
     await p2.locator('.tabs button', { hasText: 'Games' }).click(); await p2.waitForTimeout(300); T2.ok(/Already played: 940 points/.test(await T2.text()), 'the Games tab says so too');
     await p2.locator('.today .btn').first().click(); await p2.waitForTimeout(300); T2.ok(/Already Played Today/.test(await T2.text()), 'and its button leads to the score, not to a new run');

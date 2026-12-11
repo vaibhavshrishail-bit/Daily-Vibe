@@ -1,4 +1,4 @@
-// Plays the endless run at iPhone size: computed questions only, every family, nothing repeated, refresh mid-round, streak and stats.
+// Plays the endless trivia run at iPhone size: computed questions only, every family, nothing repeated, refresh mid-round, streak and stats.
 const { open } = require('./lib'); const path = require('path'), esbuild = require('esbuild'), ROOT = path.join(__dirname, '..');
 // the same question code as the game, to read each dealt question's rating and right answer
 global.window = global; global.localStorage = { getItem: () => null, setItem() {} }; global.matchMedia = () => ({ matches: false });
@@ -8,22 +8,22 @@ const Q = require('./.quick.cjs'), flatT = t => t.replace(/\s+/g, ' ').trim();
 const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [], exp: [] }, daily: {}, free: null, view: 'home', day: '2026-12-05' };
 (async () => {
   const T = await open({ state: { ...seed, runHow: 0 }, wait: 500 }); const { page } = T;
-  T.ok(/Endless run/.test(await T.text()) && /More than 3,900,000 computed questions/.test(await T.text()) && /none comes from the daily/.test(await T.text()), 'map room describes the endless bank: ' + (await page.locator('.today.run').innerText()).replace(/\s+/g, ' '));
-  T.ok(/The goal: your longest streak\. A round of 60 points or more adds 1\. A round under 60 sets it back to 0\. The questions get harder at a streak of 5, and again at 15\./.test(flatT(await page.locator('.today.run').innerText())) && await page.locator('.today.run .ladder').count() === 0, 'the Games tab states the goal of the endless run and that it gets harder');
+  T.ok(/Endless Trivia Run/.test(await T.text()) && /More than 3,900,000 computed questions/.test(await T.text()) && /none comes from the daily/.test(await T.text()), 'map room describes the endless bank: ' + (await page.locator('.today.run').innerText()).replace(/\s+/g, ' '));
+  T.ok(/The goal: your longest streak\. A round of 60 points or more adds 1\. A round under 60 sets it back to 0\. The questions get harder at a streak of 5, and again at 15\./.test(flatT(await page.locator('.today.run').innerText())) && await page.locator('.today.run .ladder').count() === 0, 'the Games tab states the goal of the endless trivia run and that it gets harder');
   await T.shot('e-home-0');
   await page.locator('.today.run .btn').click(); await page.waitForTimeout(500);
   { const body = flatT(await T.text()); // the run's own first screen, once
     T.ok(/Build The Longest Streak/.test(body) && /A solid round, 60 points or more, adds 1 to your streak\./.test(body) && /A round under 60 sets the streak back to 0\./.test(body) && /Each round is worth 100 points, and a hint costs 20\./.test(body), 'the first screen gives the goal and how a streak grows and breaks');
-    T.ok(/Three Levels/.test(body) && /Streak 0 to 4/.test(body) && /From a streak of 5/.test(body) && /From a streak of 15/.test(body) && await page.locator('.lvls li').count() === 3 && /Endless Streak leaderboard/.test(body), 'and the three levels with the streak at which each begins');
-    T.ok(!(await T.state()).run && /^Start the endless run$/.test(flatT(await page.locator('#dock').innerText())), 'no question is dealt until the player starts'); await T.shot('e-how');
-    await T.dock(); await page.waitForTimeout(500); T.ok((await T.state()).runHow === 1 && /Endless run, round 1\b/.test(await T.text()), 'Start leads to round 1');
-    await T.reload(); T.ok(/Endless run, round 1\b/.test(await T.text()) && !/Build The Longest Streak/.test(await T.text()), 'the first screen does not come back'); }
+    T.ok(/Three Levels/.test(body) && /Streak 0 to 4/.test(body) && /From a streak of 5/.test(body) && /From a streak of 15/.test(body) && await page.locator('.lvls li').count() === 3 && /Endless Trivia leaderboard/.test(body), 'and the three levels with the streak at which each begins');
+    T.ok(!(await T.state()).run && /^Start the endless trivia run$/.test(flatT(await page.locator('#dock').innerText())), 'no question is dealt until the player starts'); await T.shot('e-how');
+    await T.dock(); await page.waitForTimeout(500); T.ok((await T.state()).runHow === 1 && /Endless trivia, round 1\b/.test(await T.text()), 'Start leads to round 1');
+    await T.reload(); T.ok(/Endless trivia, round 1\b/.test(await T.text()) && !/Build The Longest Streak/.test(await T.text()), 'the first screen does not come back'); }
   const ids = [], fam = {}, shot = {}; let refreshed = false, widened = false;
   const setRange = async v => page.$eval('input[type=range]', (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
   for (let n = 1; n <= 24; n++) {
     let st = await T.state(); const id = st.run.cur.id, t = id.split(':')[2], f = id.startsWith('q:math:') && t === 'signal' ? 'math-sky' : id.startsWith('q:math:') && ['thunder', 'fall', 'halflife'].includes(t) ? 'math-earth' : id.split(':')[1]; ids.push(id); fam[f] = (fam[f] || 0) + 1;
     T.ok(id.startsWith('q:') && st.run.cur.no === n && st.asked.length === n, `round ${n} is a computed question and is recorded as asked (${id})`);
-    T.ok(new RegExp(`Endless run, round ${n}\\b`).test(await T.text()), 'round label ' + n);
+    T.ok(new RegExp(`Endless trivia, round ${n}\\b`).test(await T.text()), 'round label ' + n);
     const lvl = Q.levelFor(st.run.streak) + 1, rate = Q.ratingOf(id), strip = k => `Streak ${k.run.streak} Level ${Q.levelFor(k.run.streak) + 1} of 3 Best ${k.best.streak}`;
     T.ok(rate === null ? Q.GAMEFAM.geo.includes(id.split(':')[1]) || ['n4', 'c4', 'a4', 'capof'].includes(id.split(':')[1]) : rate === lvl, `round ${n} is rated for Level ${lvl}, the level of a streak of ${st.run.streak} (${id}: ${rate === null ? 'geography' : rate})`);
     T.ok(await page.locator('.ladder').count() === 1 && flatT(await page.locator('.ladder').innerText()) === strip(st) && !(await page.locator('.speedline').count()), `round ${n}: the strip under the round label reads "${strip(st)}"`);
@@ -82,14 +82,14 @@ const seed = { v: 1, mute: false, calm: false, seen: { geo: [], lang: [], est: [
   T.ok(Object.keys(perGame).length === 14 && Object.values(perGame).every(n => n === 1 || n === 2) && Object.values(perGame).reduce((a, b) => a + b, 0) === 24 && Object.keys(fam).length >= 16, 'in 24 rounds the fourteen games are dealt strictly in turn, once or twice each: ' + JSON.stringify(perGame) + ' ' + JSON.stringify(fam));
   T.ok(Object.values(st.seen).flat().length === 0, 'no written round is used, so none is spent for the daily or the single games');
   T.ok(st.run.pts >= 0 && st.run.n === 24 && st.best.streak >= st.run.streak, 'run totals saved');
-  T.ok(!st.daily['2026-12-05'] || !st.daily['2026-12-05'].results.length, 'the daily run is untouched');
+  T.ok(!st.daily['2026-12-05'] || !st.daily['2026-12-05'].results.length, 'the daily trivia run is untouched');
   await page.locator('#menu').click(); await page.waitForTimeout(400);
   T.ok(/24 rounds so far/.test(await T.text()) && /Keep going/.test(await T.text()) && /The goal: your longest streak/.test(await T.text()) && await page.locator('.today.run .ladder').count() === 1 && (await T.state()).asked.length === 25, 'the Games tab shows the run, and the questions asked are on record'); await T.shot('e-home-1');
   await page.locator('.today.run .report').click(); await page.waitForTimeout(400);
   T.ok(/Build The Longest Streak/.test(await T.text()) && /Three Levels/.test(await T.text()) && /^Back$/.test(flatT(await page.locator('#dock').innerText())), 'the Games tab can show how the run works again'); await T.dock(); await page.waitForTimeout(300);
   T.ok(/Games/.test(await T.text()) && await page.locator('.today.run').count() === 1, 'and Back returns to the Games tab');
   await page.locator('.today.run .btn').click(); await page.waitForTimeout(400);
-  T.ok(/Endless run, round 25/.test(await T.text()), 'the run picks up where it stopped');
+  T.ok(/Endless trivia, round 25/.test(await T.text()), 'the run picks up where it stopped');
   console.log(ids.map((id, i) => `${String(i + 1).padStart(2)} ${id}`).join('\n'));
   // difficulty follows the streak: the same slot in the rota gives two easy options at streak 0 and four options from streak 5
   for (const [streak, kind, n] of [[0, 'ns', 2], [6, 'n4', 4], [20, 'n4', 4]]) {

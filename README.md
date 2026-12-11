@@ -155,6 +155,7 @@ A mobile-first educational arcade. Open it on a phone:
   deals only its own rating, the kinds taking turns; if a game has nothing left at a level the nearest rating steps in.
   The ratings are first estimates made from the questions themselves, like the written rounds' difficulty figures.
   The daily run and the single games do not use the ladder, so no past or future daily changes.
+- **Two modes renamed** (December 11, 2026, ahead of a second daily run made of puzzles). The daily is now **Daily Trivia** ("Daily Trivia № 7") and the endless run the **Endless Trivia Run**, on every screen, button, badge description, leaderboard tab and in the share text ("Daily Vibe Trivia № 7: 760 pts"). The pictures behind shared links still read "Daily № 7" and "points in the daily run": those are drawn by the card function and 1,501 stored images, left as they are until the puzzle run needs its own. Older notes in this file keep the names they were written with.
 - **Found again by name** (December 11, 2026). Two players' phones came back as strangers every day: the leaderboard
   shows a new device id for each of their visits, sometimes twice in one day, so the browser that opens a shared link
   on those phones keeps nothing (a private tab or an in-app browser would do that; it could not be confirmed from

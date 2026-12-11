@@ -17,16 +17,16 @@ async function answer(T) {
 (async () => {
   const T = await open({ state: seed, date: new Date(2026, 11, 9, 10, 0, 0) }); const { page } = T;
   const tiles = (await page.locator('.tiles div').allInnerTexts()).map(t => t.replace(/\s+/g, ' '));
-  T.ok(tiles.join('|') === '2 daily runs|0 day streak|1 longest streak|420 average score|640 best score|7 best endless streak', 'the record adds up: ' + tiles.join(' | '));
-  T.ok(await page.locator('.cal i').count() === 28 && await page.locator('.cal i.on').count() === 2 && await page.locator('.cal i.now').count() === 1 && await page.locator('.cal i.pre').count() === 23 && /2 daily runs played on the day/.test(await page.locator('.cal').getAttribute('aria-label')), 'the four-week calendar marks the two days played, today, and the days before the game began');
+  T.ok(tiles.join('|') === '2 daily trivia runs|0 day streak|1 longest streak|420 average score|640 best score|7 best endless streak', 'the record adds up: ' + tiles.join(' | '));
+  T.ok(await page.locator('.cal i').count() === 28 && await page.locator('.cal i.on').count() === 2 && await page.locator('.cal i.now').count() === 1 && await page.locator('.cal i.pre').count() === 23 && /2 daily trivia runs played on the day/.test(await page.locator('.cal').getAttribute('aria-label')), 'the four-week calendar marks the two days played, today, and the days before the game began');
   const byg = (await page.locator('.rows.byg li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()); T.ok(byg.includes('Geography Detective 4 rounds 74 avg') && byg.includes('Language Detective 2 rounds 40 avg'), 'averages by game: ' + byg.join(' | '));
   const past = (await page.locator('.rows.past li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim());
   T.ok(past.length === 4 && /^№4 Tue, Dec 8 not played Play$/.test(past[0]) && /^№3 Mon, Dec 7 .* 200$/.test(past[1]) && /^№2 Sun, Dec 6 not played Play$/.test(past[2]) && /^№1 Sat, Dec 5 .* 640$/.test(past[3]), 'past dailies list each day back to the first: ' + past.join(' | '));
   await T.shot('r-home');
-  // play Daily № 4 late
+  // play Daily Trivia № 4 late
   await page.locator('.rows.past .btn').first().click(); await page.waitForTimeout(500);
-  T.ok(/Daily № 4, played late, round 1 of 5/.test(await T.text()) && await page.locator('.clock').count() === 0 && !/Start the clock/.test(await page.locator('#dock').innerText()), 'a past day opens straight on round 1, with no speed clock');
-  let st = await T.state(); T.ok(st.daily['2026-12-08'].late === true && st.daily['2026-12-08'].speed === false && st.daily['2026-12-08'].rounds.length === 5 && st.daily['2026-12-08'].rounds[0] === 'fill:4:0' && st.daily['2026-12-08'].rounds.slice(1).every(id => !id.startsWith('fill')) && !st.daily['2026-12-09'], 'it is that day’s own run, marked late, and today’s run is untouched');
+  T.ok(/Daily Trivia № 4, played late, round 1 of 5/.test(await T.text()) && await page.locator('.clock').count() === 0 && !/Start the clock/.test(await page.locator('#dock').innerText()), 'a past day opens straight on round 1, with no speed clock');
+  let st = await T.state(); T.ok(st.daily['2026-12-08'].late === true && st.daily['2026-12-08'].speed === false && st.daily['2026-12-08'].rounds.length === 5 && st.daily['2026-12-08'].rounds[0] === 'fill:4:0' && st.daily['2026-12-08'].rounds.slice(1).every(id => !id.startsWith('fill')) && !st.daily['2026-12-09'], 'it is that day’s own run, marked late, and today’s trivia is untouched');
   for (let i = 1; i <= 5; i++) { T.ok(new RegExp(`played late, round ${i} of 5`).test(await T.text()), 'late round ' + i); await answer(T); T.ok(await page.locator('.stamp').count() === 1 && await page.locator('.speedline').count() === 0, `late round ${i} reaches its reveal with no speed line`); if (i === 2) { await T.reload(); T.ok(/played late, round 2 of 5/.test(await T.text()) && await page.locator('.stamp').count() === 1, 'a refresh keeps the late run in place'); } await page.locator('#dock .btn').last().click(); await page.waitForTimeout(400); }
   T.ok(/played late, Final Clue/.test(await T.text()), 'then its Final Clue'); await T.dock(); await page.locator('#final-answer').fill('zzz'); await T.dock(); T.ok(/See the result/.test(await page.locator('#dock').innerText()), 'the Final Clue resolves'); await T.dock();
   st = await T.state(); const L = st.daily['2026-12-08'];
@@ -34,8 +34,8 @@ async function answer(T) {
   T.ok(/played late, for practice/.test(await page.locator('#share-text').inputValue()), 'its share text says it was played late'); await T.shot('r-late');
   await page.locator('#view .btn', { hasText: /^Back$/ }).click(); await page.waitForTimeout(400);
   const t2 = (await page.locator('.tiles div').allInnerTexts()).map(t => t.replace(/\s+/g, ' '));
-  T.ok(t2[0] === '2 daily runs' && t2[1] === '0 day streak' && await page.locator('.cal i.late').count() === 1 && await page.locator('.cal i.on').count() === 2, 'a late run changes neither the count nor the streak, and shows as a ring on the calendar');
+  T.ok(t2[0] === '2 daily trivia runs' && t2[1] === '0 day streak' && await page.locator('.cal i.late').count() === 1 && await page.locator('.cal i.on').count() === 2, 'a late run changes neither the count nor the streak, and shows as a ring on the calendar');
   T.ok(/played late/.test((await page.locator('.rows.past li').first().innerText())) && await page.locator('.rows.past .btn').count() === 1, 'the day now shows as played late, and cannot be played again');
-  await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(400); T.ok(/Today’s Run/.test(await T.text()) && /Daily № 5/.test(await T.text()), 'today’s own run is still waiting at its start');
+  await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(400); T.ok(/Today’s Trivia/.test(await T.text()) && /Daily Trivia № 5/.test(await T.text()), 'today’s own run is still waiting at its start');
   const f = await T.done(); console.log(f ? `${f} FAILED` : 'RECORD AND PAST DAILIES: ALL CHECKS PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

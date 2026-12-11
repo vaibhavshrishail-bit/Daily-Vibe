@@ -51,7 +51,7 @@ const sfx = { pin: () => tone(540, 0.07, 'triangle', 0.04), hint: () => tone(330
 const chime = pct => (pct >= 0.85 ? sfx.good : pct >= 0.4 ? sfx.mid : sfx.miss)();
 
 /* ---------------------------------------------------------------- small UI helpers */
-let dress = null; // set by a view that adds its own furniture to every screen it mounts: the endless run's streak strip
+let dress = null; // set by a view that adds its own furniture to every screen it mounts: the endless trivia run's streak strip
 function mount(nodes) { $$('.sheetwrap').forEach(x => x.remove()); if (globe) { globe.destroy(); globe = null; } view.className = ''; view.replaceChildren(...nodes.filter(Boolean)); if (dress) dress(); window.scrollTo(0, 0); }
 function dock(...btns) { const list = btns.filter(Boolean); if (DOCKHINT && list.length) list.unshift(DOCKHINT); DOCKHINT = null; dockEl.replaceChildren(...list); } // a round with hints left puts its hint button first
 function button(label, fn, cls = '') { const b = el(`<button type="button" class="btn ${cls}">${label}</button>`); b.addEventListener('click', fn); return b; }
@@ -571,7 +571,7 @@ function expUI(r, ctx) {
   draw();
 }
 
-/* ---------------------------------------------------------------- quick pin (endless run only): a named city, straight onto the globe */
+/* ---------------------------------------------------------------- quick pin (endless trivia run only): a named city, straight onto the globe */
 function pinUI(r, ctx) {
   const sv = ctx.sv; sv.h ??= 0; const A = r.answer;
   const widen = () => { view.classList.toggle('wide'); requestAnimationFrame(() => globe && globe.size()); };
@@ -598,7 +598,7 @@ function pinUI(r, ctx) {
   draw();
 }
 
-/* ---------------------------------------------------------------- the endless run
+/* ---------------------------------------------------------------- the endless trivia run
    Every question here is computed: city positions, distances and country areas from map data, and arithmetic from the numbers on screen.
    None of the written rounds is dealt, so the run never overlaps the daily. Each device keeps a record of what it has been asked,
    and nothing on that record is asked again. Nothing is lost by stopping: the run waits where you left it.
@@ -618,7 +618,7 @@ function runDress() { // on every screen of a round: the strip under the round l
     : c.was ? `<b>Streak over at ${c.was}.</b> A round under ${SOLID} points starts the count again from 0${runLevel(c.was) > 1 ? ', back on Level 1' : ''}.` : `<b>No streak yet.</b> A round of ${SOLID} points or more starts one.`;
   st.insertAdjacentElement('afterend', el(`<p class="speedline${c.now ? ' won' : ''}">${t}</p>`));
 }
-const ROTA = ['geo', 'hist', 'lang', 'ideas', 'sky', 'est', 'life', 'matter', 'exp', 'arts', 'logic', 'world', 'earth', 'built']; // Field Guide has written rounds only, so it is not in the endless run // the endless run takes the games strictly in turn, so each gets an equal share
+const ROTA = ['geo', 'hist', 'lang', 'ideas', 'sky', 'est', 'life', 'matter', 'exp', 'arts', 'logic', 'world', 'earth', 'built']; // Field Guide has written rounds only, so it is not in the endless trivia run // the endless trivia run takes the games strictly in turn, so each gets an equal share
 const ASKED = new Set(S.asked);
 function runDeal() {
   const R = S.run; let got = null;
@@ -632,18 +632,18 @@ function runDeal() {
 // shown once, the first time the run is opened: the goal, how a streak grows and breaks, and the three levels
 function runHowUI(back) {
   const going = S.run && S.run.n > 0, li = (b, t, d) => `<li><b>${b}</b><div><strong>${d}</strong><span>${t}</span></div></li>`;
-  mount([tabs('home'), metaRow('Endless run', 'How it works'), el('<h1 class="h1">Build the longest streak</h1>'),
+  mount([tabs('home'), metaRow('Endless trivia run', 'How it works'), el('<h1 class="h1">Build the longest streak</h1>'),
     el(`<ul class="rules">${[`Each round is worth 100 points, and a hint costs ${HINT_COST}.`, `A solid round, ${SOLID} points or more, adds 1 to your streak.`, `A round under ${SOLID} sets the streak back to 0. The run itself goes on for as long as you like.`, 'The longer the streak, the harder the questions. A broken streak starts again on Level 1.'].map(t => `<li>${esc(t)}</li>`).join('')}</ul>`),
     el(`<div class="card"><h3>Three levels</h3><ul class="lvls">${LEVEL_SAYS.map((t, i) => li(i + 1, esc(t), i ? `From a streak of ${LEVEL_AT[i]}` : `Streak 0 to ${LEVEL_AT[1] - 1}`)).join('')}</ul></div>`),
-    P('fine', 'Your longest streak of the day goes on the Endless Streak leaderboard. Stop whenever you like: the run waits where you left it, and no question comes round twice.')]);
-  dock(button(back ? 'Back' : going ? 'Keep going' : 'Start the endless run', () => { S.runHow = 1; save(); if (back) go('home'); else render(); }));
+    P('fine', 'Your longest streak of the day goes on the Endless Trivia leaderboard. Stop whenever you like: the run waits where you left it, and no question comes round twice.')]);
+  dock(button(back ? 'Back' : going ? 'Keep going' : 'Start the endless trivia run', () => { S.runHow = 1; save(); if (back) go('home'); else render(); }));
 }
 function runUI() {
   if (!S.run) S.run = { n: 0, d: 0, pts: 0, streak: 0, q: 0, recent: [], cur: null };
   const R = S.run;
   if (!R.cur || !getRound(R.cur.id)) runDeal();
   const r = getRound(R.cur.id); dress = runDress;
-  play(r, { sv: R.cur.sv, left: `Endless run, round ${R.cur.no}`, save, nextLabel: 'Next round',
+  play(r, { sv: R.cur.sv, left: `Endless trivia, round ${R.cur.no}`, save, nextLabel: 'Next round',
     commit: res => {
       R.n++; R.pts += res.score;
       const was = R.streak || 0, bestWas = S.best.streak || 0;
@@ -658,11 +658,11 @@ function runUI() {
 const bankSize = () => QUICK.count ? `More than ${fmt(Math.floor(QUICK.count.total / 1e5) * 1e5)}` : 'Thousands of';
 function runCard() {
   const R = S.run, going = R && R.n > 0;
-  const card = el(`<div class="today run"><p class="n">Endless run</p><p><b>The goal: your longest streak.</b> A round of ${SOLID} points or more adds 1. A round under ${SOLID} sets it back to 0. The questions get harder at a streak of ${LEVEL_AT[1]}, and again at ${LEVEL_AT[2]}.</p></div>`);
+  const card = el(`<div class="today run"><p class="n">Endless Trivia Run</p><p><b>The goal: your longest streak.</b> A round of ${SOLID} points or more adds 1. A round under ${SOLID} sets it back to 0. The questions get harder at a streak of ${LEVEL_AT[1]}, and again at ${LEVEL_AT[2]}.</p></div>`);
   if (going) card.append(ladder(R));
   card.append(P('fine', going ? `${fmt(R.n)} round${R.n === 1 ? '' : 's'} so far, averaging ${fmt(R.pts / R.n)} points.` : `${bankSize()} computed questions across every game. None repeats, and none comes from the daily.`));
-  card.append(button(going ? 'Keep going' : 'Start the endless run', () => go('run')));
-  if (S.runHow) { const how = el('<button type="button" class="report">How the endless run works</button>'); how.addEventListener('click', () => { dress = null; runHowUI(true); }); card.append(how); } // the first screen again, for anyone who wants the three levels spelled out
+  card.append(button(going ? 'Keep going' : 'Start the endless trivia run', () => go('run')));
+  if (S.runHow) { const how = el('<button type="button" class="report">How the endless trivia run works</button>'); how.addEventListener('click', () => { dress = null; runHowUI(true); }); card.append(how); } // the first screen again, for anyone who wants the three levels spelled out
   return card;
 }
 
@@ -674,7 +674,7 @@ function tabs(active) {
   const wrap = el('<div style="display:flex;flex-direction:column;gap:10px"></div>'), up = el('<button type="button" class="update">A new version of Daily Vibe is ready. Tap to load it.</button>'); up.addEventListener('click', () => freshLoad(newBuild || BUILD)); wrap.append(bar, up); return wrap;
 }
 const ord = n => { const v = n % 100, s = ['th', 'st', 'nd', 'rd']; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
-// days in a row with a finished daily run, counting back from today (or from yesterday while today is still open)
+// days in a row with a finished daily trivia run, counting back from today (or from yesterday while today is still open)
 const onTime = k => { const D = S.daily[k]; return !!(D && D.done && !D.late); };
 function dayStreak() { let n = 0; const d = new Date(); if (!onTime(dayKey(d))) d.setDate(d.getDate() - 1); while (onTime(dayKey(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
 // a run as six characters: how full each of the five rounds was (0, 1 or 2) and whether the Final Clue was right. No answers in it.
@@ -944,7 +944,7 @@ function installNudge(top) {
   return box;
 }
 
-/* ---------------------------------------------------------------- your stats: worked out from the daily runs saved on this device */
+/* ---------------------------------------------------------------- your stats: worked out from the daily trivia runs saved on this device */
 function statsUI() {
   const days = Object.entries(S.daily).filter(([, d]) => d.results && d.results.length).sort((a, b) => a[0] < b[0] ? -1 : 1), G = {}, tiers = {}, miss = []; let rounds = 0, pts = 0, clock = 0, timed = 0, finR = 0, finN = 0, wagered = 0, held = 0;
   for (const [k, d] of days) {
@@ -953,14 +953,14 @@ function statsUI() {
       if (r.score < SOLID) miss.push({ k, d, i, r, diff: diffOf(r.id, g) }); });
     if (d.fin) { finN++; if (d.fin.ok) finR++; if (d.wager != null) { wagered += d.wager; held += (d.results.reduce((a, r) => a + r.score + (r.bonus || 0), 0)) || 0; } }
   }
-  const parts = [tabs('home'), el('<h1 class="h1">Your stats</h1>'), P('explain', `From the ${days.length} daily run${days.length === 1 ? '' : 's'} saved on this device.`)];
+  const parts = [tabs('home'), el('<h1 class="h1">Your stats</h1>'), P('explain', `From the ${days.length} daily trivia run${days.length === 1 ? '' : 's'} saved on this device.`)];
   parts.push(el(`<div class="statgrid"><div><b>${rounds ? Math.round(pts / rounds) : 0}</b><span>average points a round, out of 100</span></div><div><b>${fmt(S.life.qs || 0)}</b><span>questions answered in every mode</span></div><div><b>${finN ? `${finR} of ${finN}` : '0'}</b><span>Final Clues right</span></div><div><b>${held ? Math.round(100 * wagered / held) + '%' : '0%'}</b><span>of your points wagered, on average</span></div></div>`));
   const order = Object.keys(G).sort((a, b) => G[b].pts / G[b].n - G[a].pts / G[a].n);
   parts.push(el(`<section class="card"><h3>By game, in the daily</h3>${order.map(g => { const o = G[g], avg = Math.round(o.pts / o.n); return `<div class="statrow g-${g}"><div><b>${esc(MODES[g].name)}</b><small>${o.n} round${o.n === 1 ? '' : 's'}, ${o.solid} solid</small></div><div class="bar2" role="img" aria-label="${avg} of 100"><i style="width:${avg}%"></i></div><div class="v">${avg}</div></div>`; }).join('')}<p class="fine">Average points a round. Solid means 60 or more.</p></section>`));
   if (timed) { const names = [...SPEED.map(t => t[2]), 'Slow Solve'], all = names.reduce((a, t) => a + (tiers[t] || 0), 0) || 1;
     parts.push(el(`<section class="card"><h3>Speed</h3>${names.map(t => `<div class="statrow"><div><b>${esc(t)}</b></div><div class="bar2" role="img" aria-label="${tiers[t] || 0} of ${all}"><i style="width:${Math.round(100 * (tiers[t] || 0) / all)}%"></i></div><div class="v">${tiers[t] || 0}</div></div>`).join('')}<p class="fine">Your clock averaged ${(clock / timed / 1000).toFixed(1)} seconds a round, after the reading time.</p></section>`)); }
   miss.sort((a, b) => b.diff - a.diff || a.r.score - b.r.score);
-  if (miss.length) { const list = el(`<ol class="rows tap">${miss.slice(0, 6).map((m, n) => `<li><button type="button" data-n="${n}" aria-label="See the question and the answer"><span class="k">${m.diff}</span> <span>${esc(MODES[gameOf(m.r.mode)].name)}<br><span class="d">Daily № ${m.d.n}: ${esc((getRound(m.r.id) || {}).title || '')}</span></span><span class="v">${m.r.score}</span></button></li>`).join('')}</ol>`);
+  if (miss.length) { const list = el(`<ol class="rows tap">${miss.slice(0, 6).map((m, n) => `<li><button type="button" data-n="${n}" aria-label="See the question and the answer"><span class="k">${m.diff}</span> <span>${esc(MODES[gameOf(m.r.mode)].name)}<br><span class="d">Daily Trivia № ${m.d.n}: ${esc((getRound(m.r.id) || {}).title || '')}</span></span><span class="v">${m.r.score}</span></button></li>`).join('')}</ol>`);
     $$('button', list).forEach(b => b.addEventListener('click', () => { const m = miss[+b.dataset.n]; reviewUI(m.d, m.i, true); }));
     parts.push(el('<h2 class="h1" style="font-size:22px">Your hardest misses</h2>'), P('sub', 'Rounds under 60 points, hardest first. The number on the left is the difficulty out of 10. Tap one to see it again.'), list); }
   mount(parts); dock(button('Back', () => go('me')));
@@ -1019,9 +1019,9 @@ function boardUI() {
   const me = S.view === 'me', head = el(`<div class="bhead"><h1 class="h1">${me ? 'Personal' : 'Leaderboard'}</h1>${!me && isToday && BV.mode === 'daily' ? `<span>Next run in ${nextRunIn()}</span>` : ''}</div>`);
   const parts = [tabs('board'), head];
   const seg = el('<div class="seg" role="group" aria-label="Which board"></div>');
-  [['daily', 'Daily Run'], ['endless', 'Endless Streak'], ['me', 'Personal']].forEach(([m, label]) => { const b = el(`<button type="button" aria-pressed="${me ? m === 'me' : BV.mode === m}">${label}</button>`); b.addEventListener('click', () => { if (m === 'me') return go('me'); BV.mode = m; go('board'); }); seg.append(b); });
+  [['daily', 'Daily Trivia'], ['endless', 'Endless Trivia'], ['me', 'Personal']].forEach(([m, label]) => { const b = el(`<button type="button" aria-pressed="${me ? m === 'me' : BV.mode === m}">${label}</button>`); b.addEventListener('click', () => { if (m === 'me') return go('me'); BV.mode = m; go('board'); }); seg.append(b); });
   if (me) { parts.push(seg, ...personalParts()); mount(parts); dock(); return; }
-  const step = el(`<div class="step"><button type="button" class="icon" aria-label="Previous day"${n <= 1 ? ' disabled' : ''}>‹</button><span>${isToday ? 'Today' : dayLabel(d)}, Daily № ${n}</span><button type="button" class="icon" aria-label="Next day"${isToday ? ' disabled' : ''}>›</button></div>`);
+  const step = el(`<div class="step"><button type="button" class="icon" aria-label="Previous day"${n <= 1 ? ' disabled' : ''}>‹</button><span>${isToday ? 'Today' : dayLabel(d)}, Daily Trivia № ${n}</span><button type="button" class="icon" aria-label="Next day"${isToday ? ' disabled' : ''}>›</button></div>`);
   const [prev, next] = $$('button', step); prev.addEventListener('click', () => { BV.back++; render(); }); next.addEventListener('click', () => { BV.back = Math.max(0, BV.back - 1); render(); });
   parts.push(seg, step);
   // whose scores: everyone, or one of this player's friends boards
@@ -1044,9 +1044,9 @@ function boardUI() {
   const unit = BV.mode === 'daily' ? 'points' : 'solid rounds in a row';
   const list = el('<div class="board" aria-live="polite"></div>'); parts.push(list);
   const own = () => mine == null ? '' : `<p class="fine">Your ${BV.mode === 'daily' ? 'score' : 'best streak'} on this device: <b>${fmt(mine)}</b>.</p>`;
-  const explain = (BV.mode === 'daily' ? 'Everyone plays the same five rounds and Final Clue. Your score posts once, when you finish.' : 'The longest streak of solid rounds (60 points or more) in the endless run that day. The questions get harder as a streak grows.');
+  const explain = (BV.mode === 'daily' ? 'Everyone plays the same five rounds and Final Clue. Your score posts once, when you finish.' : 'The longest streak of solid rounds (60 points or more) in the endless trivia run that day. The questions get harder as a streak grows.');
   const invite = () => { const b = button('Invite friends', () => { const t = inviteText(G); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else copyText(t, 'Invite copied. Paste it to your friends.'); }, 'small'); b.style.alignSelf = 'flex-start'; return b; };
-  const empty = msg => { list.innerHTML = `<div class="nobody"><p class="explain">${msg}</p><p class="sub">${esc(explain)}</p>${own()}</div>`; if (G) $('.nobody', list).append(invite()); if (isToday && mine == null) { const b = button(BV.mode === 'daily' ? 'Play today’s run' : 'Start the endless run', () => go(BV.mode === 'daily' ? 'daily' : 'run'), 'small'); b.style.alignSelf = 'flex-start'; $('.nobody', list).append(b); } };
+  const empty = msg => { list.innerHTML = `<div class="nobody"><p class="explain">${msg}</p><p class="sub">${esc(explain)}</p>${own()}</div>`; if (G) $('.nobody', list).append(invite()); if (isToday && mine == null) { const b = button(BV.mode === 'daily' ? 'Play today’s trivia' : 'Start the endless trivia run', () => go(BV.mode === 'daily' ? 'daily' : 'run'), 'small'); b.style.alignSelf = 'flex-start'; $('.nobody', list).append(b); } };
   const fill = data => {
     list.innerHTML = '';
     const place = placeIn(data, mine), meTop = data.slice(0, 3).findIndex(e => S.name && e.name === S.name && e.score === mine);
@@ -1056,7 +1056,7 @@ function boardUI() {
       if (!G) { S.place = { k: day + '|' + BV.mode, score: mine, ...place }; save(); }
       const card = el(`<div class="place"><div class="big">${ord(place.rank)}</div><div class="what"><b>of ${fmt(place.total)} ${isToday ? 'so far today' : 'that day'}</b>${place.ahead != null ? `<span>Ahead of ${place.ahead}% of players</span>` : ''}<span>${fmt(mine)} ${unit}${BV.mode === 'daily' && dayStreak() >= 2 && isToday ? `, ${dayStreak()}-day streak` : ''}</span>${BV.mode === 'daily' && D ? squares(pattern(D)) : ''}</div></div>`);
       const acts = el('<div class="acts"></div>');
-      const mineBtn = button('Share my result', () => { if (BV.mode === 'daily' && D) shareResult(D, place); else showCard({ tag: dayLabel(d), big: fmt(mine), bigLabel: 'solid rounds in a row', lines: [`${ord(place.rank)} of ${place.total} in the endless run`], site: siteShort() }, [`Daily Vibe endless run, ${dayLabel(d)}`, `${fmt(mine)} solid rounds in a row`, `${ord(place.rank)} of ${place.total}`, ...(SITE ? [SITE] : [])].join('\n'), 'Endless streak card'); }, 'small');
+      const mineBtn = button('Share my result', () => { if (BV.mode === 'daily' && D) shareResult(D, place); else showCard({ tag: dayLabel(d), big: fmt(mine), bigLabel: 'solid rounds in a row', lines: [`${ord(place.rank)} of ${place.total} in the endless trivia run`], site: siteShort() }, [`Daily Vibe endless trivia run, ${dayLabel(d)}`, `${fmt(mine)} solid rounds in a row`, `${ord(place.rank)} of ${place.total}`, ...(SITE ? [SITE] : [])].join('\n'), 'Endless streak card'); }, 'small');
       if (BV.mode === 'daily' && D) shareGate(mineBtn, D, prepShare(D, place)); // the button waits for the card's link
       acts.append(mineBtn);
       card.append(acts); list.append(card);
@@ -1068,7 +1068,7 @@ function boardUI() {
       const top = data.slice(0, 5).map((e, i) => ({ rank: data.filter(q => q.score > e.score).length + 1, name: e.name, score: e.score, me: S.name && e.name === S.name && e.score === mine }));
       if (place && place.rank > 5) top[4] = { rank: place.rank, name: S.name, score: mine, me: true };
       const title = G ? (G.name.length > 22 ? G.name.slice(0, 21) + '…' : G.name) : BV.mode === 'daily' ? `${isToday ? 'Today’s' : dayLabel(d)} leaderboard` : `Endless streaks, ${isToday ? 'today' : dayLabel(d)}`;
-      showCard({ tag: `№ ${n}`, title, list: top, foot: `${fmt(data.length)} player${data.length === 1 ? '' : 's'} so far`, site: siteShort() }, [`Daily Vibe № ${n}: ${BV.mode === 'daily' ? 'leaderboard' : 'endless streaks'}`, ...top.map(e => `${e.rank}. ${e.name}  ${fmt(e.score)}`), ...(SITE ? [SITE + '#board'] : [])].join('\n'), 'Leaderboard card');
+      showCard({ tag: `№ ${n}`, title, list: top, foot: `${fmt(data.length)} player${data.length === 1 ? '' : 's'} so far`, site: siteShort() }, [`Daily Vibe Trivia № ${n}: ${BV.mode === 'daily' ? 'leaderboard' : 'endless streaks'}`, ...top.map(e => `${e.rank}. ${e.name}  ${fmt(e.score)}`), ...(SITE ? [SITE + '#board'] : [])].join('\n'), 'Leaderboard card');
     }, 'ghost small'); sb.style.alignSelf = 'flex-start'; list.append(sb);
     if (!place && mine != null) list.insertAdjacentHTML('beforeend', own());
   };
@@ -1079,7 +1079,7 @@ function boardUI() {
     flushScores().then(() => G ? fetchGroup(G.code, day, BV.mode) : fetchBoard(day, BV.mode)).then(data => {
       data = Array.isArray(data) ? data : [];
       if (S.view !== 'board' || want !== BV.mode + dayKey(d) + (BV.grp || '') || !list.isConnected) return;
-      if (data.length) fill(data); else empty(G ? `No scores from ${esc(G.name)} for this day yet.` : `No scores for this day yet.${isToday ? (BV.mode === 'daily' ? ' Finish today’s run to plant the first flag.' : ' Put solid rounds together in the endless run to plant the first flag.') : ''}`);
+      if (data.length) fill(data); else empty(G ? `No scores from ${esc(G.name)} for this day yet.` : `No scores for this day yet.${isToday ? (BV.mode === 'daily' ? ' Finish today’s trivia to plant the first flag.' : ' Put solid rounds together in the endless trivia run to plant the first flag.') : ''}`);
     }).catch(() => { if (S.view !== 'board' || !list.isConnected) return; list.innerHTML = '<p class="explain">Could not reach the leaderboard. Check your connection and try again.</p>' + own(); const again = button('Try again', () => render(), 'ghost small'); again.style.alignSelf = 'flex-start'; list.append(again); });
   }
 
@@ -1128,17 +1128,17 @@ function header() {
     pts.innerHTML = `${fmt(D.done ? D.total : sum(D))}<small>pts</small>`;
   } else if (S.view === 'run' && S.run) pts.innerHTML = `${S.run.streak}<small>streak</small>`;
   else pts.textContent = '';
-  $('#menu').setAttribute('aria-label', S.view === 'home' ? 'Back to today’s run' : 'Games');
+  $('#menu').setAttribute('aria-label', S.view === 'home' ? 'Back to today’s trivia' : 'Games');
   const snd = $('#snd'); snd.setAttribute('aria-pressed', String(S.mute)); snd.setAttribute('aria-label', S.mute ? 'Sound is off. Turn sound on' : 'Sound is on. Turn sound off');
   snd.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${S.mute ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'}</svg>`;
   document.documentElement.classList.toggle('calm', !!S.calm);
 }
 function go(v) { S.view = v; save(); render(); }
-/* Name first. Nobody starts the daily run, the endless run or a single game without a leaderboard name, so no finished run goes unrecorded.
+/* Name first. Nobody starts the daily trivia run, the endless trivia run or a single game without a leaderboard name, so no finished run goes unrecorded.
    The Games and Leaderboard tabs stay open for looking around. */
 function nameUI(to) {
   let other = null; if (to && typeof to === 'object') { other = to.name; to = to.to; } // sent back from “Welcome back?”: the name belongs to someone else
-  const going = to === 'run' ? 'the endless run' : to.startsWith('free:') ? 'this game' : to === 'late' ? 'this run' : 'today’s run';
+  const going = to === 'run' ? 'the endless trivia run' : to.startsWith('free:') ? 'this game' : to === 'late' ? 'this run' : 'today’s trivia';
   const box = el(`<div class="card namebox"><h3>Your leaderboard name</h3><div class="entry"><input id="player-name" type="text" maxlength="20" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go" aria-label="Name shown on the leaderboard" placeholder="Your name or a nickname"></div><p class="err" role="alert" hidden>Type a name to start.</p></div>`);
   let busy = false;
   const input = $('input', box), err = $('.err', box), start = () => {
@@ -1151,15 +1151,15 @@ function nameUI(to) {
   };
   if (other) { input.value = other; err.textContent = 'That name belongs to another player. Add an initial, or pick another name.'; err.hidden = false; }
   input.addEventListener('input', () => { err.hidden = true; }); input.addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
-  mount([tabs(to === 'daily' ? 'daily' : 'home'), installNudge('bar'), el('<h1 class="h1">Welcome to Daily Vibe</h1>'), P('explain', 'A five-round run each day with a wagered Final Clue, the same for everyone. Then an endless run and fifteen single games, from maps and languages to science, history, music and logic.'),
+  mount([tabs(to === 'daily' ? 'daily' : 'home'), installNudge('bar'), el('<h1 class="h1">Welcome to Daily Vibe</h1>'), P('explain', 'A five-round trivia run each day with a wagered Final Clue, the same for everyone. Then an endless trivia run and fifteen single games, from maps and languages to science, history, music and logic.'),
     box, P('fine', `Your scores in ${going} go on the leaderboard under this name, and anyone who opens the leaderboard can see it. No account and no email. You can change the name later.`)]);
   if (boardOn()) { const have = el('<button type="button" class="linkb">Played on another phone? Bring your progress here</button>'); have.addEventListener('click', () => { moveUI(true); header(); }); view.append(have); }
-  dock(button(to === 'run' ? 'Start the endless run' : to.startsWith('free:') ? 'Start playing' : 'Start today’s run', start));
+  dock(button(to === 'run' ? 'Start the endless trivia run' : to.startsWith('free:') ? 'Start playing' : 'Start today’s trivia', start));
 }
 // The name typed is a player already. If that is this person, the browser carries on as them; if not, they pick another name.
 function knownUI(name, who, to) {
   const last = who.last ? (who.last === today() ? 'today' : who.last === dayKey(new Date(Date.now() - 864e5)) ? 'yesterday' : 'on ' + dateOf(who.last).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })) : '';
-  const runs = who.runs ? `${who.runs} daily run${who.runs === 1 ? '' : 's'} on the leaderboard${last ? ', the latest ' + last : ''}` : 'a place on the leaderboard';
+  const runs = who.runs ? `${who.runs} daily trivia run${who.runs === 1 ? '' : 's'} on the leaderboard${last ? ', the latest ' + last : ''}` : 'a place on the leaderboard';
   const err = el('<p class="err" role="alert" hidden></p>');
   mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">Welcome back?</h1>'),
     el(`<div class="card"><h3>${esc(name)} has played before</h3><p class="explain">That name has ${runs}.</p><p class="fine">If that is you, carry on: your place on the leaderboard, your streak and your badges come with you, and a run you have already played today stays played. If it is someone else, pick a different name.</p></div>`), err]);
@@ -1171,9 +1171,9 @@ function knownUI(name, who, to) {
 // Today's run is already on the leaderboard for this player, from a browser this one did not see. It is not offered again.
 function playedUI(p) {
   const sq = squares(p.detail || '') ? `<p>${squares(p.detail)}</p>` : '';
-  mount([tabs('daily'), metaRow(`Daily № ${dayNo()}`, dayLabel()), el('<h1 class="h1">Already played today</h1>'),
-    el(`<div class="card"><h3>${fmt(p.score)} points</h3>${sq}<p class="explain">${esc(S.name)} finished today’s run in another browser on this phone, or on another phone. A daily run counts once, and the leaderboard keeps that score.</p></div>`),
-    P('fine', 'The endless run and the single games are open, and a new daily run arrives tomorrow.')]);
+  mount([tabs('daily'), metaRow(`Daily Trivia № ${dayNo()}`, dayLabel()), el('<h1 class="h1">Already played today</h1>'),
+    el(`<div class="card"><h3>${fmt(p.score)} points</h3>${sq}<p class="explain">${esc(S.name)} finished today’s trivia in another browser on this phone, or on another phone. A daily trivia run counts once, and the leaderboard keeps that score.</p></div>`),
+    P('fine', 'The endless trivia run and the single games are open, and a new daily trivia run arrives tomorrow.')]);
   dock(button('See today’s leaderboard', () => go('board')), button('Play a single game', () => go('home'), 'ghost'));
 }
 function render() {
@@ -1181,17 +1181,17 @@ function render() {
   const v = S.view || 'daily';
   if (!S.name && v !== 'home' && v !== 'board' && v !== 'me') { nameUI(v); header(); return; }
   dress = null;
-  if (v === 'run') { if (!S.runHow) { runHowUI(); header(); return; } } // the endless run has its own first screen, which covers the scoring too
+  if (v === 'run') { if (!S.runHow) { runHowUI(); header(); return; } } // the endless trivia run has its own first screen, which covers the scoring too
   else if (!S.how && v !== 'home' && v !== 'board' && v !== 'me') { howUI(v); header(); return; }
   const pl = S.played && S.played[today()], D0 = S.daily[today()];
   if (v === 'home') homeUI(); else if (v === 'board' || v === 'me') boardUI(); else if (v === 'late' && S.late && S.late < today()) dailyUI(dailyFor(S.late)); else if (v === 'run') runUI(); else if (v.startsWith('free:')) freeUI(v.slice(5)); else if (pl && !(D0 && D0.done)) { S.view = 'daily'; playedUI(pl); } else { S.view = 'daily'; dailyUI(); }
   header();
 }
-/* Speed bonus (daily run only). A solid answer, 60 points or more, earns extra for being quick. Each round opens with its reading
+/* Speed bonus (daily trivia run only). A solid answer, 60 points or more, earns extra for being quick. Each round opens with its reading
    time, shown counting down; the clock the player sees starts at 0:00 when that runs out. Both stop while the game is hidden. */
 const speedRules = () => SPEED.map(t => `+${t[1]} within ${t[0]} seconds`).join(', ');
 function startUI(D) {
-  const parts = [tabs('daily'), metaRow(`Daily № ${D.n}`, dayLabel()), el('<h1 class="h1">Today’s run</h1>'),
+  const parts = [tabs('daily'), metaRow(`Daily Trivia № ${D.n}`, dayLabel()), el('<h1 class="h1">Today’s trivia</h1>'),
     P('explain', 'Five rounds from five different games, then a Final Clue with a wager. Everyone gets the same run today.'),
     el(`<div class="card"><h3>Speed bonus</h3><ul class="speedtiers">${SPEED.map(t => `<li><b>+${t[1]}</b> <span>${esc(t[2])}</span> <span>within ${t[0]} seconds</span></li>`).join('')}<li><b>+0</b> <span>Slow Solve</span> <span>after 30 seconds</span></li></ul><p class="fine">Every question begins with reading time: a quarter of a second for every word on screen. It counts down beside the answer button, and the clock starts at 0:00 only when it runs out. The bonus needs 60 points or more on the round. The Final Clue has no clock.</p></div>`)];
   mount(parts); dock(button('Start the clock', () => { D.go = 1; save(); render(); }));
@@ -1231,7 +1231,7 @@ function dailyUI(D = daily()) {
   if (D.idx >= 5) return finalUI(D);
   if (D.speed && !D.go) { if (D.idx === 0 && !D.cur.r && !D.cur.t) return startUI(D); D.go = 1; }
   const r = getRound(D.rounds[D.idx]);
-  play(r, { sv: D.cur, left: `Daily № ${D.n}${D.late ? ', played late' : ''}, round ${D.idx + 1} of 5`, save, nextLabel: D.idx === 4 ? 'On to the Final Clue' : 'Next round',
+  play(r, { sv: D.cur, left: `Daily Trivia № ${D.n}${D.late ? ', played late' : ''}, round ${D.idx + 1} of 5`, save, nextLabel: D.idx === 4 ? 'On to the Final Clue' : 'Next round',
     commit: res => {
       if (D.speed) { const ms = Math.round(D.cur.t || 0), read = readSecs(r) * 1000, t = speedTier(Math.max(0, ms - read)); res.ms = ms; res.read = read; res.tier = t[2]; res.bonus = res.score >= SOLID ? t[1] : 0; if (res.bonus) toast(`${t[2]}: +${t[1]}`); }
       res.said = saidOf(D.cur); D.results[D.idx] = res; lifeRound(res, D.late); checkBadges(); save(); header(); queueMicrotask(() => { tick(); speedNote(D); });
@@ -1240,7 +1240,7 @@ function dailyUI(D = daily()) {
   if (D.speed) { tickAt = 0; tick(); speedNote(D); }
 }
 // The single games deal only written rounds that have already appeared in a daily, so nobody meets a daily round early. A round this
-// player met in one of their own daily runs is never dealt again here: it counts as seen, like one already met in a single game.
+// player met in one of their own daily trivia runs is never dealt again here: it counts as seen, like one already met in a single game.
 const openIds = mode => { const past = new Set(pastRounds(dayNo())); return BANK[mode].filter(r => past.has(r.id)).map(r => r.id); };
 const metInDaily = () => new Set(Object.values(S.daily).flatMap(d => d && Array.isArray(d.rounds) ? d.rounds.slice(0, d.done ? 5 : Math.min(5, (d.idx || 0) + 1)) : []));
 const unseen = (mode, held = []) => { const met = metInDaily(); return openIds(mode).filter(id => !S.seen[mode].includes(id) && !held.includes(id) && !met.has(id)); };
@@ -1253,7 +1253,7 @@ function freeUI(mode) {
     const computed = () => { const got = nextFor(mode, ASKED, S.fn[mode], S.fr || [], 1); if (got) { id = got.id; ASKED.add(got.sig); S.asked.push(got.sig); if (id.startsWith('q:math:')) S.fr = [...(S.fr || []), id.split(':')[2]].slice(-6); } }; // arithmetic kinds are spread out
     if (left.length && (gameCount(mode) === 0 || Math.random() < 0.6)) { id = left[Math.floor(Math.random() * left.length)]; S.seen[mode].push(id); }
     else { computed(); if (!id && left.length) { id = left[Math.floor(Math.random() * left.length)]; S.seen[mode].push(id); } }
-    if (!id) { mount([tabs('home'), el(`<h1 class="h1">${esc(MODES[mode].name)}</h1>`), P('explain', gameCount(mode) === 0 && !pool.length ? `${MODES[mode].name} is new. Its questions arrive through the daily run, and each one opens here once its day has passed.` : 'You have answered every question this game has. More arrive with each daily run.')]); dock(button('Back to the games', () => go('home'))); return; }
+    if (!id) { mount([tabs('home'), el(`<h1 class="h1">${esc(MODES[mode].name)}</h1>`), P('explain', gameCount(mode) === 0 && !pool.length ? `${MODES[mode].name} is new. Its questions arrive through the daily trivia run, and each one opens here once its day has passed.` : 'You have answered every question this game has. More arrive with each daily trivia run.')]); dock(button('Back to the games', () => go('home'))); return; }
     S.fn[mode]++; S.free = { mode, id, sv: {}, no: S.fn[mode] }; save();
   }
   const r = getRound(S.free.id);
@@ -1263,7 +1263,7 @@ function freeUI(mode) {
 /* ---------------------------------------------------------------- Final Clue with a wager */
 function finalUI(D) {
   const F = getFinal(D.fid), bank = sum(D); D.fs ??= 'wager'; D.wager ??= Math.round(bank / 2 / 5) * 5;
-  const parts = [metaRow(`Daily № ${D.n}${D.late ? ', played late' : ''}, Final Clue`, 'Wager and answer')];
+  const parts = [metaRow(`Daily Trivia № ${D.n}${D.late ? ', played late' : ''}, Final Clue`, 'Wager and answer')];
   if (D.fs === 'wager') {
     parts.push(P('sub', 'The category is'), el(`<h1 class="cat">${esc(F.category)}</h1>`), P('explain', `You have <b>${fmt(bank)}</b> points. You know the category but not the clue. Choose how many points to risk on it, then the clue appears.`));
     const box = el(`<div style="display:flex;flex-direction:column;gap:10px"><div class="readout"><span>${D.wager}</span><small>points wagered</small></div><div class="slide"><button type="button" aria-label="Wager less">−</button><input type="range" id="wager" min="0" max="${bank}" step="5" value="${D.wager}" aria-label="Your wager"><button type="button" aria-label="Wager more">+</button></div><div class="wchips">${[['None', 0], ['Quarter', 0.25], ['Half', 0.5], ['All of it', 1]].map(([n, f]) => `<button type="button" class="btn ghost small" data-f="${f}">${n}</button>`).join('')}</div></div>`);
@@ -1296,7 +1296,7 @@ const SQ = ['□', '◧', '■'];
 function shareText(D, place) {
   const streak = dayStreak(), speed = D.results.reduce((a, r) => a + (r.bonus || 0), 0);
   const bits = [...(D.late ? ['played late, for practice'] : []), ...(place ? [`${ord(place.rank)} of ${fmt(place.total)}`] : []), ...(streak >= 2 && !D.late ? [`${streak}-day streak`] : []), ...(speed ? [`speed bonus +${speed}`] : []), ...(D.fin.appeal ? ['final counted on appeal'] : [])];
-  return [`Daily Vibe № ${D.n}: ${fmt(D.total)} pts`, `${D.results.map(r => SQ[band(r.score)]).join(' ')} ${D.fin.ok ? '◆' : '◇'}`, ...(bits.length ? [bits.join(', ')] : []), ...(SITE ? [SITE] : [])].join('\n');
+  return [`Daily Vibe Trivia № ${D.n}: ${fmt(D.total)} pts`, `${D.results.map(r => SQ[band(r.score)]).join(' ')} ${D.fin.ok ? '◆' : '◇'}`, ...(bits.length ? [bits.join(', ')] : []), ...(SITE ? [SITE] : [])].join('\n');
 }
 const rankText = p => `${ord(p.rank)} of ${fmt(p.total)} on today’s board${p.ahead != null ? `, ahead of ${p.ahead}% of players` : ''}.`;
 const depth = m => { const c = gameCount(m); return c === 0 ? `${BANK[m].length} questions, arriving through the daily` : c === Infinity ? 'Fresh numbers every time' : c >= 1e6 ? `${(Math.floor(c / 1e5) / 10).toFixed(1)} million questions` : `${fmt(c)} questions`; };
@@ -1316,7 +1316,7 @@ function modeList() {
 function summaryUI(D) {
   const key = Object.keys(S.daily).find(q => S.daily[q] === D) || today();
   let place = !D.late && S.place && S.place.k === today() + '|daily' && S.place.score === D.total ? S.place : null;
-  const parts = [tabs(D.late ? 'home' : 'daily'), metaRow(`Daily № ${D.n}`, dayLabel(dateOf(key))), el(`<div class="total">${fmt(D.total)} <small>of a possible ${D.speed ? '1,500' : '1,000'}</small></div>`)];
+  const parts = [tabs(D.late ? 'home' : 'daily'), metaRow(`Daily Trivia № ${D.n}`, dayLabel(dateOf(key))), el(`<div class="total">${fmt(D.total)} <small>of a possible ${D.speed ? '1,500' : '1,000'}</small></div>`)];
   const rank = el(`<p class="rankline" aria-live="polite">${place ? esc(rankText(place)) : ''}</p>`); parts.push(rank, el(`<div class="bigsq">${squares(pattern(D))}</div>`));
   if (Object.keys(D.rate || {}).length < D.results.length + 1) { const b = button('Rate today’s questions: it takes 30 seconds', () => { const r = $('.rate', view); if (r) { r.open = true; r.scrollIntoView({ block: 'start', behavior: S.calm ? 'auto' : 'smooth' }); } }, 'ghost small ratenudge'); parts.push(b); }
   if (D.late) parts.push(P('sub', 'Played late, for practice. This run is not on the leaderboard and does not count toward your streak.'));
@@ -1328,7 +1328,7 @@ function summaryUI(D) {
   const ta = el(`<textarea class="share" id="share-text" readonly aria-label="Result as text">${esc(shareText(D, place))}</textarea>`);
   const more = el('<details class="more"><summary>Other ways to share</summary><div></div></details>');
   $('div', more).append(P('fine', 'The button at the bottom of the screen sends your result as one link. These are for when a link will not do.'), button('Picture of the result', () => shareCard(D, place), 'ghost'), ta, button('Copy as text', () => copyText(ta.value, 'Copied. No answers in it.'), 'ghost'));
-  parts.push(rateBlock(D, key), D.late ? button('Back', () => go('me'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily run unlocks at midnight, your time. Missing a day costs nothing.'), more, installNudge(), button('More to play: the endless run and single games', () => go('home'), 'ghost'));
+  parts.push(rateBlock(D, key), D.late ? button('Back', () => go('me'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily trivia run unlocks at midnight, your time. Missing a day costs nothing.'), more, installNudge(), button('More to play: the endless trivia run and single games', () => go('home'), 'ghost'));
   const shareBtn = button('Share result', () => shareResult(D, place)); mount(parts); dock(shareBtn);
   // where the score stands today, once it has reached the board
   const placed = boardOn() && S.name && !D.late ? flushScores().then(() => fetchBoard(today(), 'daily')).then(data => {
@@ -1346,11 +1346,11 @@ function recordBlock() {
   const totals = keys.map(k => S.daily[k].total), avg = totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : 0;
   let longest = 0, run = 0, prev = null; for (const k of keys) { const d = dateOf(k); run = prev && Math.round((d - prev) / 864e5) === 1 ? run + 1 : 1; longest = Math.max(longest, run); prev = d; }
   const tile = (v, label) => `<div><b>${v}</b> <span>${label}</span></div>`;
-  const out = [el('<h2 class="h1" style="font-size:22px">Your record</h2>'), el(`<div class="tiles">${tile(fmt(keys.length), keys.length === 1 ? 'daily run' : 'daily runs')}${tile(fmt(dayStreak()), 'day streak')}${tile(fmt(Math.max(longest, S.life.sm || 0)), 'longest streak')}${tile(totals.length ? fmt(Math.round(avg)) : '–', 'average score')}${tile(totals.length ? fmt(Math.max(...totals)) : '–', 'best score')}${tile(fmt(S.best.streak || 0), 'best endless streak')}</div>`)];
+  const out = [el('<h2 class="h1" style="font-size:22px">Your record</h2>'), el(`<div class="tiles">${tile(fmt(keys.length), keys.length === 1 ? 'daily trivia run' : 'daily trivia runs')}${tile(fmt(dayStreak()), 'day streak')}${tile(fmt(Math.max(longest, S.life.sm || 0)), 'longest streak')}${tile(totals.length ? fmt(Math.round(avg)) : '–', 'average score')}${tile(totals.length ? fmt(Math.max(...totals)) : '–', 'best score')}${tile(fmt(S.best.streak || 0), 'best endless streak')}</div>`)];
   // the last four weeks, oldest first: a filled square for a run played on its day, a ring for one played late, a dot for a miss
   const cells = []; for (let i = 27; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = dayKey(d), n = dayNo(d), D = S.daily[k], st = n < 1 ? 'pre' : onTime(k) ? 'on' : D && D.done ? 'late' : i === 0 ? 'now' : 'miss'; cells.push(`<i class="${st}" title="${esc(dayLabel(d))}"></i>`); }
   const played = cells.filter(c => c.includes('"on"')).length;
-  out.push(el(`<div class="card"><h3>The last four weeks</h3><div class="cal" role="img" aria-label="${played} daily run${played === 1 ? '' : 's'} played on the day in the last four weeks">${cells.join('')}</div><p class="fine">Filled: played that day. Ring: played late. Today is outlined.</p></div>`));
+  out.push(el(`<div class="card"><h3>The last four weeks</h3><div class="cal" role="img" aria-label="${played} daily trivia run${played === 1 ? '' : 's'} played on the day in the last four weeks">${cells.join('')}</div><p class="fine">Filled: played that day. Ring: played late. Today is outlined.</p></div>`));
   const by = {}; for (const k of keys) for (const r of S.daily[k].results) { (by[r.mode] = by[r.mode] || []).push(r.score); }
   const rows = Object.keys(MODES).filter(m => by[m]).map(m => { const a = by[m].reduce((x, y) => x + y, 0) / by[m].length; return `<li><span class="k"></span> <span>${esc(MODES[m].name)}<br><span class="d">${by[m].length} round${by[m].length === 1 ? '' : 's'}</span></span> <span class="v">${Math.round(a)}<small> avg</small></span></li>`; });
   if (rows.length) out.push(el(`<ol class="rows byg">${rows.join('')}</ol>`));
@@ -1370,13 +1370,13 @@ function homeUI() {
   const D = S.daily[today()], n = dayNo();
   const parts = [tabs('home'), installNudge(true), el('<h1 class="h1">Games</h1>')];
   const PL = !(D && D.done) && S.played && S.played[today()];
-  const card = el(`<div class="today"><p class="n">Daily № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points.` : PL ? `Already played: ${fmt(PL.score)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a Final Clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily № ${SPEED_FROM}.`}`}</p></div>`);
-  card.append(button(D && D.done ? 'See today’s result' : PL ? 'See today’s score' : D && D.idx > 0 ? 'Pick up where you left off' : 'Start today’s run', () => go('daily')));
+  const card = el(`<div class="today"><p class="n">Daily Trivia № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points.` : PL ? `Already played: ${fmt(PL.score)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a Final Clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily Trivia № ${SPEED_FROM}.`}`}</p></div>`);
+  card.append(button(D && D.done ? 'See today’s result' : PL ? 'See today’s score' : D && D.idx > 0 ? 'Pick up where you left off' : 'Start today’s trivia', () => go('daily')));
   parts.push(card, runCard(), el('<h2 class="h1" style="font-size:22px">Single games</h2>'), modeList());
   mount(parts); dock();
 }
 
-/* ---------------------------------------------------------------- a finished daily run, question by question.
+/* ---------------------------------------------------------------- a finished daily trivia run, question by question.
    Each page shows what was asked, the answer, what the player said where that was kept, the explanation and the source.
    Runs finished before December 8, 2026 kept only the score and a short note, so those pages show the result without the player's own answer. */
 const saidOf = sv => { const o = {}; for (const k of ['g', 'g1', 'g2', 'a1', 'a2', 'o', 's', 'm']) if (sv[k] != null) o[k] = sv[k]; return o; };
@@ -1385,7 +1385,7 @@ const estWords = r => { // the estimate screen's own wording for a value, for us
   return { ans, exact: inp.type === 'range' ? `${f(ans, 0)}%` : unit(minus(f(ans, r.digits ?? 0))), show: v => inp.type === 'range' ? inp.buckets[v].label : unit(minus(f(v, Number.isInteger(v) ? 0 : 1))) };
 };
 function reviewUI(D, i, fromGames) {
-  const n = D.results.length, isF = i >= n, where = `Daily № ${D.n}, ${isF ? 'Final Clue' : `round ${i + 1} of ${n}`}`;
+  const n = D.results.length, isF = i >= n, where = `Daily Trivia № ${D.n}, ${isF ? 'Final Clue' : `round ${i + 1} of ${n}`}`;
   const back = fromGames ? () => go('me') : () => render(), backLabel = fromGames ? 'Back' : 'Back to the result';
   const exit = button(backLabel, back, 'ghost small'); exit.style.alignSelf = 'flex-start';
   const parts = [tabs(fromGames || D.late ? 'home' : 'daily')], asked = t => el(`<h1 class="prompt">${esc(t)}</h1>`);
@@ -1485,7 +1485,7 @@ function moveUI(arriving) {
     loadBackup(code).then(p => {
       if (!p || typeof p !== 'object' || !p.dev || typeof p.daily !== 'object') { tErr.textContent = 'No progress was found under that code. Check it, or get a new one: a code works for 14 days.'; tErr.hidden = false; return; }
       const runs = d => Object.values(d || {}).filter(x => x && x.done).length, mine = runs(S.daily), theirs = runs(p.daily);
-      found.replaceChildren(P('explain', `Found: <b>${esc(p.name || 'a player with no name yet')}</b>, with ${theirs} finished daily run${theirs === 1 ? '' : 's'}.`), P('fine', mine || S.name ? `Bringing it here replaces what this phone has now (${S.name ? esc(S.name) + ', ' : ''}${mine} finished daily run${mine === 1 ? '' : 's'}). That cannot be undone.` : 'This phone has nothing saved yet, so nothing is lost.'),
+      found.replaceChildren(P('explain', `Found: <b>${esc(p.name || 'a player with no name yet')}</b>, with ${theirs} finished daily trivia run${theirs === 1 ? '' : 's'}.`), P('fine', mine || S.name ? `Bringing it here replaces what this phone has now (${S.name ? esc(S.name) + ', ' : ''}${mine} finished daily trivia run${mine === 1 ? '' : 's'}). That cannot be undone.` : 'This phone has nothing saved yet, so nothing is lost.'),
         button('Bring it to this phone', () => { try { localStorage.setItem(KEY, JSON.stringify({ ...p, view: 'home' })); } catch (e) { tErr.textContent = 'This browser would not save it. Free some space and try again.'; tErr.hidden = false; return; } location.reload(); }));
       found.hidden = false;
     }).catch(() => { tErr.textContent = navigator.onLine === false ? 'You are offline. Try again when you are connected.' : 'The code could not be checked just now. Try again in a minute.'; tErr.hidden = false; }).finally(() => { look.disabled = false; });
@@ -1498,7 +1498,7 @@ function moveUI(arriving) {
 
 /* ---------------------------------------------------------------- how to play: shown once, after the name and before the first game */
 function howUI(to) {
-  const label = to === 'run' ? 'Start the endless run' : to && to.startsWith('free:') ? 'Start playing' : to ? 'Start today’s run' : 'Back';
+  const label = to === 'run' ? 'Start the endless trivia run' : to && to.startsWith('free:') ? 'Start playing' : to ? 'Start today’s trivia' : 'Back';
   const steps = ['Five rounds, each from a different game. A round is worth 100 points, and a hint costs 20.',
     `A solid answer inside ${SPEED[SPEED.length - 1][0]} seconds earns a speed bonus of up to ${SPEED[0][1]}.`,
     'Then one Final Clue. You see its category, wager any part of your score, and answer. Right adds the wager. Wrong takes it away.',
@@ -1506,13 +1506,13 @@ function howUI(to) {
   const sq = c => `<span class="sq"><i class="${c}"></i></span>`;
   mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">How to play</h1>'), notesList(steps),
     el(`<div class="card legend"><h3>Reading the squares</h3><ul><li>${sq('b2')} <span>85 points or more</span></li><li>${sq('b1')} <span>40 to 84 points</span></li><li>${sq('b0')} <span>Under 40</span></li><li>${sq('fin b2')} <span>The Final Clue, filled when you get it right</span></li></ul></div>`),
-    P('fine', 'Everyone gets the same run each day, and a new one unlocks at midnight, your time. Miss a day and nothing is lost. The endless run and the single games are open any time.')]);
+    P('fine', 'Everyone gets the same run each day, and a new one unlocks at midnight, your time. Miss a day and nothing is lost. The endless trivia run and the single games are open any time.')]);
   dock(button(label, () => { S.how = 1; save(); if (to) render(); else go('me'); }));
 }
 
 /* ---------------------------------------------------------------- the hall of badges: ladders to climb, a ladder for every game,
    and a few one-off feats. A badge is kept once earned. The counts behind them are kept for good, because the device only stores
-   the last 60 daily runs. Every badge is a struck medal (medal, below); the metal says how far up its ladder it is. */
+   the last 60 daily trivia runs. Every badge is a struck medal (medal, below); the metal says how far up its ladder it is. */
 const BICON = {
   days: '<path d="M4 25h26"/><path d="M9 25a8 8 0 0 1 16 0"/><path d="M17 9v4M7 14.500l2.800 2.800M27 14.500l-2.800 2.800"/>',
   runs: '<rect x="6" y="8" width="22" height="20" rx="2"/><path d="M6 14h22M12 5v6M22 5v6"/><path d="M12 21l3.500 3.500 6.500-7"/>',
@@ -1531,22 +1531,22 @@ const BICON = {
 };
 const TRACKS = [
   { id: 'days', name: 'Days In A Row', steps: [3, 7, 14, 30, 60, 100], val: L => L.sm, now: L => `Best ${fmt(L.sm)}`, goal: s => `${s} days in a row` },
-  { id: 'runs', name: 'Daily Runs', steps: [1, 10, 25, 50, 100], val: L => L.runs, now: L => fmt(L.runs), goal: s => s === 1 ? 'your first daily run' : `${s} daily runs` },
-  { id: 'top', name: 'Best Daily Score', steps: [600, 800, 1000, 1200, 1400], val: L => L.top, now: L => fmt(L.top), goal: s => `${fmt(s)} points in a daily run` },
+  { id: 'runs', name: 'Daily Trivia Runs', steps: [1, 10, 25, 50, 100], val: L => L.runs, now: L => fmt(L.runs), goal: s => s === 1 ? 'your first daily trivia run' : `${s} daily trivia runs` },
+  { id: 'top', name: 'Best Daily Score', steps: [600, 800, 1000, 1200, 1400], val: L => L.top, now: L => fmt(L.top), goal: s => `${fmt(s)} points in a daily trivia run` },
   { id: 'fin', name: 'Final Clues Right', steps: [1, 5, 25, 50], val: L => L.fin, now: L => fmt(L.fin), goal: s => s === 1 ? 'a Final Clue answered right' : `${s} Final Clues right` },
   { id: 'hard', name: 'Hard Final Clues', steps: [1, 5, 15, 40], val: L => L.hard || 0, now: L => fmt(L.hard || 0), goal: s => s === 1 ? `a Final Clue rated ${FINAL_MIN} or harder answered right` : `${s} Final Clues rated ${FINAL_MIN} or harder answered right` },
   { id: 'light', name: 'Lightning Solves', steps: [1, 10, 50, 100], val: L => L.light, now: L => fmt(L.light), goal: s => s === 1 ? 'a Lightning Solve' : `${s} Lightning Solves` },
-  { id: 'chain', name: 'Endless Streak', steps: [5, 10, 25, 50, 100], val: () => S.best.streak || 0, now: () => `Best ${fmt(S.best.streak || 0)}`, goal: s => `${s} solid rounds in a row in the endless run` },
+  { id: 'chain', name: 'Endless Streak', steps: [5, 10, 25, 50, 100], val: () => S.best.streak || 0, now: () => `Best ${fmt(S.best.streak || 0)}`, goal: s => `${s} solid rounds in a row in the endless trivia run` },
   { id: 'qs', name: 'Questions Answered', steps: [50, 250, 1000, 5000], val: L => L.qs, now: L => fmt(L.qs), goal: s => `${fmt(s)} questions answered` },
 ].map(t => ({ ...t, icon: BICON[t.id] }));
 // a ladder for every game, counted in questions answered there
 const GAME_TRACKS = Object.keys(MODES).map(m => ({ id: 'g-' + m, game: m, name: MODES[m].name, label: MODES[m].short || MODES[m].name, icon: ICON[m], steps: [5, 25, 100, 250], val: L => L.games[m] || 0, now: L => fmt(L.games[m] || 0), goal: s => `${s} questions answered in ${MODES[m].name}` }));
 const LADDERS = [...TRACKS, ...GAME_TRACKS];
 const FEATS = [
-  { id: 'sweep', name: 'Five Full Squares', how: 'Score a full square on all five rounds of one daily run', val: L => L.sweep },
+  { id: 'sweep', name: 'Five Full Squares', how: 'Score a full square on all five rounds of one daily trivia run', val: L => L.sweep },
   { id: 'allin', name: 'Full Wager Won', how: 'Wager every point on the Final Clue and answer it right', val: L => L.allin },
-  { id: 'nohint', name: 'No Hints Used', how: 'Finish a daily run without taking a hint', val: L => L.nohint },
-  { id: 'bolt5', name: 'Five Lightning Solves', how: 'Five Lightning Solves in one daily run', val: L => L.bolt5 },
+  { id: 'nohint', name: 'No Hints Used', how: 'Finish a daily trivia run without taking a hint', val: L => L.nohint },
+  { id: 'bolt5', name: 'Five Lightning Solves', how: 'Five Lightning Solves in one daily trivia run', val: L => L.bolt5 },
   { id: 'eight', name: 'Every Game Played', how: 'Answer a question in every one of the games', val: L => Object.keys(MODES).every(m => L.games[m] > 0) },
   { id: 'board', name: 'Friends Board Joined', how: 'Join or start a friends board', val: () => S.groups.length > 0 },
 ].map(f => ({ ...f, icon: BICON[f.id] }));
@@ -1568,10 +1568,10 @@ const haveB = id => !!S.badges[id], rankOf = t => t.steps.filter(s => haveB(`${t
 const ladderMedal = (t, i = rankOf(t) - 1, num = true) => i < 0 ? medal({ icon: t.icon, locked: true, num: num ? fmt(t.steps[0]) : null }) : medal({ icon: t.icon, metal: metalOf(i, t.steps.length), num: num ? fmt(t.steps[i]) : null });
 const featMedal = f => medal({ icon: f.icon, metal: 'gold', star: true, locked: !haveB(f.id) });
 const whenText = d => d === 'before' ? 'earlier' : d ? dateOf(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
-const gameOf = m => MODES[m] ? m : 'geo'; // a city pinned in the endless run is a geography question
+const gameOf = m => MODES[m] ? m : 'geo'; // a city pinned in the endless trivia run is a geography question
 // one question answered, in any part of the game
 function lifeRound(res, late) { const L = S.life, g = gameOf(res.mode); L.qs++; L.games[g] = (L.games[g] || 0) + 1; if (!late && res.bonus && res.tier === SPEED[0][2]) L.light++; }
-// a daily run finished on its own day
+// a daily trivia run finished on its own day
 function lifeDaily(D, k) {
   const L = S.life; if (L.sl === k) return;
   L.runs++; L.top = Math.max(L.top, D.total || 0); if (D.fin && D.fin.ok) L.fin++;

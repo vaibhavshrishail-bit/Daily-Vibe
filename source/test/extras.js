@@ -34,9 +34,9 @@ let fails = 0;
     T.ok(/How To Play/.test(t) && /Five rounds/.test(t) && /speed bonus of up to 50/.test(t) && /wager/.test(t) && /squares/.test(t) && /nothing is lost/.test(t), 'then how to play: rounds, speed, the wager, the squares, no penalty for a missed day');
     T.ok(await page.locator('.notes li').count() === 4 && await page.locator('.legend li').count() === 4 && await page.locator('.legend .sq i').count() === 4, 'four steps and a four-line key to the squares');
     const words = t.split(/\s+/).filter(w => /[a-z0-9]/i.test(w)).length; T.ok(words < 150, `short enough to read in well under a minute: ${words} words on the screen`);
-    T.ok(s.name === 'Mira' && s.how === 0 && Object.keys(s.daily).length === 0 && /Start today’s run/.test(await page.locator('#dock').innerText()), 'no run has started behind it');
+    T.ok(s.name === 'Mira' && s.how === 0 && Object.keys(s.daily).length === 0 && /Start today’s trivia/.test(await page.locator('#dock').innerText()), 'no run has started behind it');
     await T.shot('x-how'); await T.dock(); s = await T.state();
-    T.ok(s.how === 1 && /Today’s Run/.test(await T.text()), 'one tap and the run begins');
+    T.ok(s.how === 1 && /Today’s Trivia/.test(await T.text()), 'one tap and the run begins');
     await T.reload(); T.ok(!/How To Play/.test(await T.text()), 'it does not come back');
     await page.locator('.tabs button', { hasText: 'Leaderboard' }).click(); await page.waitForTimeout(300); await page.locator('.seg button', { hasText: 'Personal' }).click(); await page.waitForTimeout(300);
     await page.locator('.toggles .btn', { hasText: 'How to play' }).click(); await page.waitForTimeout(300);
@@ -45,13 +45,13 @@ let fails = 0;
     fails += await T.done(); }
   { const T = await open({ state: { ...base(), view: 'run' }, anon: true, date: at(8) }); const { page } = T;
     await page.locator('#player-name').fill('Mira'); await T.dock();
-    T.ok(/Build The Longest Streak/.test(await T.text()) && /Three Levels/.test(await T.text()) && !/How To Play/.test(await T.text()) && /Start the endless run/.test(await page.locator('#dock').innerText()) && !(await T.state()).run, 'a visitor headed for the endless run reads that run’s own rules instead');
-    await T.dock(); T.ok(!!(await T.state()).run && (await T.state()).runHow === 1 && /Endless run, round 1/.test(await T.text()), 'and then lands in the endless run');
+    T.ok(/Build The Longest Streak/.test(await T.text()) && /Three Levels/.test(await T.text()) && !/How To Play/.test(await T.text()) && /Start the endless trivia run/.test(await page.locator('#dock').innerText()) && !(await T.state()).run, 'a visitor headed for the endless trivia run reads that run’s own rules instead');
+    await T.dock(); T.ok(!!(await T.state()).run && (await T.state()).runHow === 1 && /Endless trivia, round 1/.test(await T.text()), 'and then lands in the endless trivia run');
     await page.locator('#menu').click(); await page.waitForTimeout(300); await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(300);
-    T.ok(/How To Play/.test(await T.text()) && /Start today’s run/.test(await page.locator('#dock').innerText()), 'the daily run’s how-to still greets them the first time they open it');
+    T.ok(/How To Play/.test(await T.text()) && /Start today’s trivia/.test(await page.locator('#dock').innerText()), 'the daily trivia run’s how-to still greets them the first time they open it');
     fails += await T.done(); }
   { const T = await open({ state: base(), date: at(8) }); const s = await T.state();
-    T.ok(s.how === 1 && !/How To Play/.test(await T.text()) && /Today’s Run/.test(await T.text()), 'a player who already had a name is not stopped by it');
+    T.ok(s.how === 1 && !/How To Play/.test(await T.text()) && /Today’s Trivia/.test(await T.text()), 'a player who already had a name is not stopped by it');
     fails += await T.done(); }
 
   // ---- milestones
@@ -68,7 +68,7 @@ let fails = 0;
     await page.locator('h2', { hasText: 'Hall Of Badges' }).evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 70)); await T.shot('x-miles');
     await page.locator('.mdl[data-b="runs"]').click(); await page.waitForTimeout(200);
     let sh = await page.locator('.sheet').innerText().catch(() => '');
-    T.ok(/Daily Runs/.test(sh) && /Next: 10 daily runs\. You are at 2\./.test(sh) && await page.locator('.sheet li').count() === 5 && await page.locator('.sheet li.off').count() === 4 && /earlier/.test(sh), 'tapping a ladder opens its steps, with what was earned and what comes next: ' + sh.replace(/\n+/g, ' | ').slice(0, 160));
+    T.ok(/Daily Trivia Runs/.test(sh) && /Next: 10 daily trivia runs\. You are at 2\./.test(sh) && await page.locator('.sheet li').count() === 5 && await page.locator('.sheet li.off').count() === 4 && /earlier/.test(sh), 'tapping a ladder opens its steps, with what was earned and what comes next: ' + sh.replace(/\n+/g, ' | ').slice(0, 160));
     await T.shot('x-sheet'); await page.keyboard.press('Escape');
     T.ok(await page.locator('.sheetwrap').count() === 0, 'Escape closes it');
     await page.locator('.mdl[data-b="board"]').click(); await page.waitForTimeout(200); sh = await page.locator('.sheet').innerText().catch(() => '');
@@ -90,9 +90,9 @@ let fails = 0;
     T.ok(L.runs === 3 && L.sm === 3 && L.sn === 3 && L.sl === '2026-12-08' && L.top === 1100 && L.fin === 3 && L.sweep === 1 && L.allin === 1, 'the finished run is counted: ' + JSON.stringify(L));
     T.ok(['days:3', 'top:600', 'top:800', 'top:1000', 'sweep', 'allin'].every(k => s.badges[k] === '2026-12-08') && !s.badges['days:7'] && !s.badges['top:1200'], 'milestones reached today carry today’s date');
     const toast = await page.locator('.toast.wide').innerText().catch(() => '');
-    T.ok(/4 Badges Earned/.test(toast) && /3 Days In A Row, 1,000 Points In A Daily Run and more/.test(toast) && await page.locator('.toast.won .medal').count() === 1, 'one announcement covers them, with a medal: ' + toast.replace(/\n/g, ' | '));
+    T.ok(/4 Badges Earned/.test(toast) && /3 Days In A Row, 1,000 Points In A Daily Trivia Run and more/.test(toast) && await page.locator('.toast.won .medal').count() === 1, 'one announcement covers them, with a medal: ' + toast.replace(/\n/g, ' | '));
     const e = await page.locator('.earned').innerText().catch(() => '');
-    T.ok(/Badges Earned/.test(e) && await page.locator('.earned .medal').count() === 4 && /3 Days In A Row/.test(e) && /1,000 Points In A Daily Run/.test(e) && /Five Full Squares/.test(e) && /Full Wager Won/.test(e) && !/600 Points/.test(e), 'the result screen names them, top step of each ladder only: ' + e.replace(/\n/g, ' | '));
+    T.ok(/Badges Earned/.test(e) && await page.locator('.earned .medal').count() === 4 && /3 Days In A Row/.test(e) && /1,000 Points In A Daily Trivia/.test(e) && /Five Full Squares/.test(e) && /Full Wager Won/.test(e) && !/600 Points/.test(e), 'the result screen names them, top step of each ladder only: ' + e.replace(/\n/g, ' | '));
     await T.shot('x-earned');
     await T.reload(); s = await T.state(); T.ok(s.life.runs === 3 && s.life.qs === 15, 'reloading does not count the run twice');
     T.ok(await page.locator('.toast').count() === 0, 'or announce it twice');
@@ -129,11 +129,11 @@ let fails = 0;
     T.ok(await page.locator('.mark svg text').textContent() === 'DV', 'the header logo is the DV monogram');
     await page.locator('#view .btn', { hasText: 'Your stats' }).click(); await page.waitForTimeout(250);
     const t = (await T.text()).replace(/\n/g, ' ');
-    T.ok(/Your Stats/.test(t) && /From the 2 daily runs/.test(t) && /61\s*average points a round/.test(t) && /31\s*questions answered/.test(t) && /2 of 2\s*Final Clues right/.test(t), 'the stats page totals the saved runs: ' + t.slice(0, 220));
+    T.ok(/Your Stats/.test(t) && /From the 2 daily trivia runs/.test(t) && /61\s*average points a round/.test(t) && /31\s*questions answered/.test(t) && /2 of 2\s*Final Clues right/.test(t), 'the stats page totals the saved runs: ' + t.slice(0, 220));
     T.ok(await page.locator('.statrow.g-geo').count() === 1 && /3 rounds, 3 solid/.test(await page.locator('.statrow.g-geo').innerText()) && (await page.locator('.statrow.g-geo .v').innerText()) === '100', 'each game shows its rounds and its average');
     T.ok(/Slow Solve/.test(t) && !/Slowww/.test(t) && /averaged 14\.0 seconds/.test(t), 'speed tiers are counted, the old tier name is shown as Slow Solve, and the clock average leaves out reading time');
     const rows = page.locator('.rows.tap button'); T.ok(await rows.count() === 4 && /^8\s*Call The Experiment/.test(await rows.nth(0).innerText()) && /Night Sky/.test(await rows.nth(2).innerText()), 'four misses, hardest first: ' + (await rows.allInnerTexts()).join(' | ').replace(/\n/g, ' '));
-    await T.shot('x-stats'); await rows.nth(0).click(); await page.waitForTimeout(250); { const rt = (await T.text()).replace(/\n/g, ' '); T.ok(/Daily № 3, round 2 of 5/.test(rt) && /half-height mirror|mirror/i.test(rt), 'a miss opens its review page: ' + rt.slice(0, 160)); }
+    await T.shot('x-stats'); await rows.nth(0).click(); await page.waitForTimeout(250); { const rt = (await T.text()).replace(/\n/g, ' '); T.ok(/Daily Trivia № 3, round 2 of 5/.test(rt) && /half-height mirror|mirror/i.test(rt), 'a miss opens its review page: ' + rt.slice(0, 160)); }
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('dailyvibe.v1')); s.view = 'daily'; localStorage.setItem('dailyvibe.v1', JSON.stringify(s)); }); await T.reload();
     T.ok(await page.locator('.ratenudge').count() === 1, 'the result screen asks for ratings until they are given'); await page.locator('.ratenudge').click(); await page.waitForTimeout(300);
     T.ok(await page.locator('details.rate').evaluate(e => e.open && e.getBoundingClientRect().top < innerHeight), 'and the button brings the rating card into view');

@@ -1,4 +1,4 @@
-// Full daily run at iPhone size: hint, near miss, wrong answer, refresh at every stage, final wager, share text.
+// Full daily trivia run at iPhone size: hint, near miss, wrong answer, refresh at every stage, final wager, share text.
 const { open } = require('./lib');
 (async () => {
   const T = await open(); const { page, ok } = T;
@@ -8,7 +8,7 @@ const { open } = require('./lib');
   await T.dock(); ok(!(await T.state()).name && /Type a name to start/.test(await T.text()), 'a blank name is refused');
   await T.shot('d00-name');
   await page.locator('.tabs button', { hasText: 'Games' }).click(); await page.waitForTimeout(300); ok(/Games/.test(await T.text()), 'the Games tab can still be opened without a name');
-  await page.locator('.today.run .btn').click(); await page.waitForTimeout(300); ok(/Welcome To Daily Vibe/.test(await T.text()) && /Start the endless run/.test(await page.locator('#dock').innerText()) && !(await T.state()).run, 'the endless run asks for the name first too');
+  await page.locator('.today.run .btn').click(); await page.waitForTimeout(300); ok(/Welcome To Daily Vibe/.test(await T.text()) && /Start the endless trivia run/.test(await page.locator('#dock').innerText()) && !(await T.state()).run, 'the endless trivia run asks for the name first too');
   await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(300);
   await page.locator('#player-name').fill('  Vaibhav   S  '); await T.dock(); ok((await T.state()).name === 'Vaibhav S', 'the name is saved, trimmed: ' + (await T.state()).name);
   ok(/How To Play/.test(await T.text()) && await page.locator('.notes li').count() === 4 && await page.locator('.plate, .opt, .globe').count() === 0 && Object.keys((await T.state()).daily).length === 0, 'a new player reads how to play before the first round');
@@ -74,7 +74,7 @@ const { open } = require('./lib');
   // ---- summary and share
   const share = await page.locator('#share-text').inputValue(); console.log('--- share text ---\n' + share + '\n------------------');
   ok(/of a possible 1,000/.test(await T.text()) && parseInt(await page.locator('.total').innerText()) === 0, 'blown wager leaves zero');
-  ok(!/Cairo|Kailash|Everest|Afghan|China|Wakhan|メトロ|katakana|Tokyo|31\.6|narrower|Nile/i.test(share), 'share text carries no answers'); ok(share.split('\n').length <= 4 && /^Daily Vibe № 1: [\d,]+ pts\n[□◧■]( [□◧■]){4} [◆◇]/.test(share), 'share text is short: the day, the score and a square per round');
+  ok(!/Cairo|Kailash|Everest|Afghan|China|Wakhan|メトロ|katakana|Tokyo|31\.6|narrower|Nile/i.test(share), 'share text carries no answers'); ok(share.split('\n').length <= 4 && /^Daily Vibe Trivia № 1: [\d,]+ pts\n[□◧■]( [□◧■]){4} [◆◇]/.test(share), 'share text is short: the day, the score and a square per round');
   await T.shot('d18-summary'); await T.reload(); ok(/of a possible 1,000/.test(await T.text()), 'refresh keeps the finished result');
   ok(/^Share result$/.test((await page.locator('#dock .btn').innerText()).trim()) && await page.locator('.rate .rq').count() === 6 && !(await page.locator('#share-text').isVisible()), 'the finished run offers one Share button, a difficulty rating for each question, and the text version folded away');
   await page.locator('.rate .rq').nth(1).locator('button', { hasText: /^8$/ }).click(); await page.waitForTimeout(200); ok((await T.state()).daily[s.day].rate['1'] === 8, 'a rating is kept on the device even with no leaderboard to send it to');
@@ -82,19 +82,19 @@ const { open } = require('./lib');
   await page.locator('#view .btn').filter({ hasText: 'Copy as text' }).click(); await page.waitForTimeout(300); ok(await page.locator('.toast').count() === 1, 'copy gives feedback: ' + (await page.locator('.toast').innerText().catch(() => '')));
   // ---- map room and free play
   await page.locator('#home').click(); await page.waitForTimeout(300); ok(/Games/.test(await T.text()) && /Finished with 0 points/.test(await T.text()) && !/Your Record|Settings|Hall Of Badges/.test(await T.text()) && await page.locator('#view > .fine').count() === 0, 'the Games tab shows the finished daily and nothing but games'); // small print inside a game's own card is part of the game; none stands loose on the page
-  await page.locator('.tabs button', { hasText: 'Leaderboard' }).click(); await page.waitForTimeout(300); await page.locator('.seg button', { hasText: 'Personal' }).click(); await page.waitForTimeout(300); ok(/Personal/.test(await T.text()) && /Your Record/.test(await T.text()) && /Hall Of Badges/.test(await T.text()) && /Settings/.test(await T.text()) && /1 daily run/.test((await page.locator('.tiles').innerText()).replace(/\s+/g, ' ')), 'the record, badges and settings are in the Personal section of the Leaderboard tab'); await page.locator('#home').click(); await page.waitForTimeout(300); await T.shot('d19-home');
+  await page.locator('.tabs button', { hasText: 'Leaderboard' }).click(); await page.waitForTimeout(300); await page.locator('.seg button', { hasText: 'Personal' }).click(); await page.waitForTimeout(300); ok(/Personal/.test(await T.text()) && /Your Record/.test(await T.text()) && /Hall Of Badges/.test(await T.text()) && /Settings/.test(await T.text()) && /1 daily trivia run/.test((await page.locator('.tiles').innerText()).replace(/\s+/g, ' ')), 'the record, badges and settings are in the Personal section of the Leaderboard tab'); await page.locator('#home').click(); await page.waitForTimeout(300); await T.shot('d19-home');
   ok((await page.locator('.mode em').allInnerTexts()).every(t => /questions$|^Fresh numbers|^\d+ questions, arriving through the daily$/.test(t)), 'every single game says how many questions it has');
   await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); const f1 = (await T.state()).free; ok(f1 && f1.id.startsWith('q:') && /Geography, question 1/.test(await T.text()), 'on day 1 a single game deals a computed question, never a round from the daily: ' + (f1 && f1.id));
   await page.locator('#menu').click(); await page.waitForTimeout(300);
   // next day: a new run, nothing lost for the gap
-  await page.clock.setFixedTime(new Date(2026, 11, 8, 9, 0, 0)); await T.reload(); ok(/Daily № 4/.test(await T.text()) && /Today’s Run/.test(await T.text()) && /Start the clock/.test(await page.locator('#dock').innerText()), 'three days later opens Daily № 4 with no penalty, waiting at its start screen');
-  await T.dock(); ok(/Daily № 4, round 1 of 5/.test(await T.text()), 'and starts on round 1');
+  await page.clock.setFixedTime(new Date(2026, 11, 8, 9, 0, 0)); await T.reload(); ok(/Daily Trivia № 4/.test(await T.text()) && /Today’s Trivia/.test(await T.text()) && /Start the clock/.test(await page.locator('#dock').innerText()), 'three days later opens Daily Trivia № 4 with no penalty, waiting at its start screen');
+  await T.dock(); ok(/Daily Trivia № 4, round 1 of 5/.test(await T.text()), 'and starts on round 1');
   // single games on day 4: only rounds from days 1 to 3
   await page.locator('#menu').click(); await page.waitForTimeout(300); const labels = await page.locator('.mode em').allInnerTexts(); ok(labels.length === 15 && labels.every(t => /questions$|^Fresh numbers|^\d+ questions, arriving through the daily$/.test(t)), 'the game tiles: ' + labels.join(' | '));
   await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); ok((await T.state()).free.id === f1.id && /Geography, question 1/.test(await T.text()), 'a single game picks up the question that was left open');
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('dailyvibe.v1')); s.free = null; localStorage.setItem('dailyvibe.v1', JSON.stringify(s)); }); await T.reload(); const fid = (await T.state()).free.id;
   { const met = Object.values((await T.state()).daily).flatMap(d => d.rounds || []);
-    ok(/Geography, question 2/.test(await T.text()) && (fid.startsWith('q:') || (['nile-fan', 'wakhan', 'africa-equator', 'nyc-delhi', 'dover', 'thames'].includes(fid) && !met.includes(fid))), 'a single game deals a computed question or a written round from a past daily, never one this player met in their own daily runs: ' + fid); }
+    ok(/Geography, question 2/.test(await T.text()) && (fid.startsWith('q:') || (['nile-fan', 'wakhan', 'africa-equator', 'nyc-delhi', 'dover', 'thames'].includes(fid) && !met.includes(fid))), 'a single game deals a computed question or a written round from a past daily, never one this player met in their own daily trivia runs: ' + fid); }
   await T.reload(); ok((await T.state()).free.id === fid && /Geography, question 2/.test(await T.text()), 'refresh keeps the same single-game round');
   const f = await T.done(); console.log(f ? `${f} FAILED` : 'DAILY RUN: ALL CHECKS PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

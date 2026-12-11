@@ -25,7 +25,7 @@ const result = (r, mode, said) => ({ id: r.id, mode, score: 60, max: 100, hints:
 const dayWith = (results, more = {}) => ({ n: 4, rounds: results.map(r => r.id), fid: 'f-hemoglobin', themed: false, speed: true, idx: 5, go: 1, results, done: true, fs: 'done', wager: 100, fin: { text: 'my guess', ok: false }, total: 200, ...more });
 let fails = 0, pages = 0;
 (async () => {
-  // ---- a run finished before answers were kept: Daily № 4 exactly as it was dealt
+  // ---- a run finished before answers were kept: Daily Trivia № 4 exactly as it was dealt
   { const ids = [['fill:4:0', 'geo'], ['h-musa', 'hist'], ['bengali-script', 'lang'], ['s-venus-hot', 'sky'], ['pace', 'est']];
     const D = dayWith(ids.map(([id, mode], i) => ({ id, mode, score: i === 4 ? 0 : 100, max: 100, hints: 0, detail: i === 4 ? '305% off' : 'right', pct: i === 4 ? 0 : 1, ...(i === 1 ? { bonus: 50, tier: 'Lightning Solve' } : {}) })), { wager: 580, fin: { text: 'hemoglobin', ok: true }, total: 1030 });
     const T = await open({ state: { ...base(), daily: { '2026-12-08': D } }, date: at(8) }); const { page } = T;
@@ -34,7 +34,7 @@ let fails = 0, pages = 0;
     T.ok(/A pilgrim king: right, lightning solve \+50/.test(t) && /Thirty seconds a mile: 305% off/.test(t), 'and its rows still read as before');
     await T.shot('v-summary');
     await page.locator('.rows.tap button').nth(1).click(); await page.waitForTimeout(300); t = await T.text();
-    T.ok(/Daily № 4, round 2 of 5/.test(t) && /Time Detective/.test(t) && (await page.locator('.prompt').innerText()).length > 20 && await page.locator('.opt.right').count() === 1 && await page.locator('.opt.wrong').count() === 0 && /Answer:/.test(t) && /lightning solve \+50/.test(t) && await page.locator('.srcwrap a').count() >= 1, 'round 2 opens with its question, the answer marked, the bonus and the source');
+    T.ok(/Daily Trivia № 4, round 2 of 5/.test(t) && /Time Detective/.test(t) && (await page.locator('.prompt').innerText()).length > 20 && await page.locator('.opt.right').count() === 1 && await page.locator('.opt.wrong').count() === 0 && /Answer:/.test(t) && /lightning solve \+50/.test(t) && await page.locator('.srcwrap a').count() >= 1, 'round 2 opens with its question, the answer marked, the bonus and the source');
     T.ok(!/You said/.test(t), 'with no answer on record, none is invented');
     await T.shot('v-round2');
     await T.dock(1); await page.waitForTimeout(300); t = await T.text(); T.ok(/round 3 of 5/.test(t) && /Which one is the language of Kolkata/.test(t) && await page.locator('.ev div').count() === 1, 'Next question moves on, and the evidence is shown again');
@@ -57,7 +57,7 @@ let fails = 0, pages = 0;
     const T = await open({ state: { ...base(), view: 'me', daily: { '2026-12-07': D3 } }, date: at(8) }); const { page } = T;
     T.ok(await page.locator('.rows.past .linkb').count() === 1, 'a finished past day offers “See the questions”');
     await page.locator('.rows.past .linkb').click(); await page.waitForTimeout(300); let t = await T.text();
-    T.ok(/Daily № 3, round 1 of 5/.test(t) && await page.locator('.plate .ov .pin').count() === 1 && await page.locator('.plate .ov .tgt').count() === 1 && /Pin: your guess/.test(t) && /Strait of Dover/.test(t), 'a map round shows the pin that was placed and the answer');
+    T.ok(/Daily Trivia № 3, round 1 of 5/.test(t) && await page.locator('.plate .ov .pin').count() === 1 && await page.locator('.plate .ov .tgt').count() === 1 && /Pin: your guess/.test(t) && /Strait of Dover/.test(t), 'a map round shows the pin that was placed and the answer');
     await T.shot('v-map');
     await T.dock(0); await page.waitForTimeout(400); t = await T.text();
     T.ok(/round 2 of 5/.test(t) && await page.locator('.prompt').count() === 2 && await page.locator('.opt.right').count() === 2 && await page.locator('.opt.wrong').count() === 1 && /1 of 2 called/.test(t) && await page.locator('.pair figure').count() === 2, 'a two-step experiment shows both questions, both answers, the miss, and the before and after');

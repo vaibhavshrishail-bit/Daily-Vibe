@@ -11,7 +11,7 @@ const base = { v: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: [],
   await T.dock(); await snap(T, '2start');
   await T.dock(); await T.page.waitForTimeout(600); await snap(T, '3round1');
   await T.page.locator('.tabs button', { hasText: 'Games' }).click().catch(() => {}); await T.browser.close();
-  // games tab with some history, the endless run, an estimate, a choice round and its reveal
+  // games tab with some history, the endless trivia run, an estimate, a choice round and its reveal
   const life = { runs: 12, top: 1040, fin: 7, light: 3, qs: 131, sm: 9, sn: 4, sl: '2026-12-07', sweep: 0, allin: 1, games: { geo: 30, hist: 14, lang: 15, sky: 14, est: 16, life: 14, exp: 14, arts: 14 } };
   const badges = Object.fromEntries(['days:3', 'days:7', 'runs:1', 'runs:10', 'top:600', 'top:800', 'top:1000', 'fin:1', 'fin:5', 'light:1', 'chain:5', 'chain:10', 'qs:50', 'allin', 'eight'].map(k => [k, 'before']));
   T = await open({ state: { ...base, view: 'home', life, badges, best: { streak: 12 } }, dark, date: new Date(2026, 11, 8, 10, 0, 0) }); await snap(T, '4games'); await T.page.evaluate(() => window.scrollTo(0, 620)); await snap(T, '5games2');

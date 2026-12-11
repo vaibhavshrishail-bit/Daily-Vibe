@@ -1,4 +1,4 @@
-// The daily speed bonus at iPhone size, on Daily № 4: start gate, the clock, each tier, the solid-answer rule, pausing, totals and sharing.
+// The daily speed bonus at iPhone size, on Daily Trivia № 4: start gate, the clock, each tier, the solid-answer rule, pausing, totals and sharing.
 const path = require('path'), { open } = require('./lib');
 global.window = global; require(path.join(__dirname, '../dist/bank-geo.js')); require(path.join(__dirname, '../dist/plates.js')); require(path.join(__dirname, '../src/bank.js')); require(path.join(__dirname, '../src/bank-more.js'));
 const GEO = Object.values(global).find(v => Array.isArray(v) && v[0] && v[0].kind && v[0].views), ALL = [...GEO, ...Object.values(window.OXBOW_BANK).filter(Array.isArray).flat()], R = id => ALL.find(r => r.id === id);
@@ -15,10 +15,10 @@ const tier0 = ms => ms <= 3000 ? ['Lightning Solve', 50] : ms <= 10000 ? ['Sprin
   const T = await open({ state: seed, date: new Date(2026, 11, 8, 10, 0, 0) }); const { page } = T;
   const D = async () => (await T.state()).daily[DAY];
   // start gate: nothing is timed until the player starts
-  T.ok(/Today’s Run/.test(await T.text()) && /Speed Bonus/.test(await T.text()) && /\+50\s*Lightning Solve\s*within 3 seconds/.test((await T.text()).replace(/\n/g, ' ')) && /Slow Solve/.test(await T.text()) && /60 points or more/.test(await T.text()) && /reading time: a quarter of a second for every word/.test(await T.text()), 'the start screen states the bonus, the reading time and the condition');
+  T.ok(/Today’s Trivia/.test(await T.text()) && /Speed Bonus/.test(await T.text()) && /\+50\s*Lightning Solve\s*within 3 seconds/.test((await T.text()).replace(/\n/g, ' ')) && /Slow Solve/.test(await T.text()) && /60 points or more/.test(await T.text()) && /reading time: a quarter of a second for every word/.test(await T.text()), 'the start screen states the bonus, the reading time and the condition');
   await T.shot('s-start'); await page.waitForTimeout(1500);
   let d = await D(); T.ok(d.n === 4 && d.speed === true && !d.go && !d.cur.t && await page.locator('.clock').count() === 0, 'the clock does not run before the start');
-  T.ok(JSON.stringify(d.rounds) === JSON.stringify(PLAN) && PLAN[0] === 'ganges-delta' && PLAN[4] === 'fill:4:4' && PLAN.slice(1, 4).every(id => R(id) && (R(id).choices || R(id).answer)), 'Daily № 4 is the expected run: ' + d.rounds.join(', '));
+  T.ok(JSON.stringify(d.rounds) === JSON.stringify(PLAN) && PLAN[0] === 'ganges-delta' && PLAN[4] === 'fill:4:4' && PLAN.slice(1, 4).every(id => R(id) && (R(id).choices || R(id).answer)), 'Daily Trivia № 4 is the expected run: ' + d.rounds.join(', '));
   await T.dock(); await page.waitForTimeout(300);
   // round 1, a map tap: answered at once and on target
   T.ok(await page.locator('#dock .clock').count() === 1 && /^\d+ s\s*to read$/.test((await page.locator('.clock').innerText()).replace(/\n/g, ' ')), 'the reading time counts down beside the lock button before the clock starts: ' + (await page.locator('.clock').innerText()).replace(/\n/g, ' '));
@@ -61,8 +61,8 @@ const tier0 = ms => ms <= 3000 ? ['Lightning Solve', 50] : ms <= 10000 ? ['Sprin
   d = await D(); T.ok(d.results[3].score === 100 && d.results[3].tier === 'Slow Solve' && d.results[3].bonus === 0, `round 4: right but past 30 seconds is a ${d.results[3].tier}, +${d.results[3].bonus}`);
   T.ok(/Slow Solve: \+0/.test(await page.locator('.speedline').innerText()), 'the slow reveal says so');
   await T.dock();
-  // round 5 is the day's computed question, the same for everyone: on Daily № 4 that slot belongs to Close Enough
-  { const st = await T.state(), id = st.daily[DAY].rounds[4]; T.ok(id === 'fill:4:4' && /Daily № 4, round 5 of 5/.test(await T.text()) && /Close Enough/.test(await T.text()) && await page.locator('#dock .clock').count() === 1, 'round 5 is the computed round of that slot’s game, on the clock');
+  // round 5 is the day's computed question, the same for everyone: on Daily Trivia № 4 that slot belongs to Close Enough
+  { const st = await T.state(), id = st.daily[DAY].rounds[4]; T.ok(id === 'fill:4:4' && /Daily Trivia № 4, round 5 of 5/.test(await T.text()) && /Close Enough/.test(await T.text()) && await page.locator('#dock .clock').count() === 1, 'round 5 is the computed round of that slot’s game, on the clock');
     await T.shot('s-round5');
     if (await page.locator('.opt').count()) { T.ok(await page.locator('.opt').count() === 4, 'it offers four options'); await page.locator('.opt').first().click(); }
     else if (await page.locator('.entry input').count()) await page.locator('.entry input').fill('100');

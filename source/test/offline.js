@@ -13,7 +13,7 @@ const { open } = require('./lib');
   await page.context().setOffline(true); await T.reload(); await page.waitForTimeout(600);
   T.ok(/Games/.test(await T.text()) && await page.locator('.tabs button').count() === 3, 'with no connection the game still opens');
   T.ok(await page.evaluate(() => fetch('data/land-50m.json').then(r => r.ok)) && await page.evaluate(() => fetch('img/nile.jpg').then(r => r.ok)), 'maps and images come from the stored copy');
-  await page.locator('.today.run .btn').click(); await page.waitForTimeout(900); T.ok(/Endless run, round 1/.test(await T.text()) && await page.locator('.globe canvas').count() === 1, 'the endless run starts offline');
+  await page.locator('.today.run .btn').click(); await page.waitForTimeout(900); T.ok(/Endless trivia, round 1/.test(await T.text()) && await page.locator('.globe canvas').count() === 1, 'the endless trivia run starts offline');
   const b = await page.locator('.globe canvas').boundingBox(); await page.touchscreen.tap(b.x + b.width * 0.6, b.y + b.height * 0.4); await page.waitForTimeout(900); await T.dock(); await page.waitForTimeout(700); T.ok(await page.locator('.stamp').count() === 1, 'and a round can be played to its result');
   await page.locator('.tabs button, #menu').first().click().catch(() => {}); await page.locator('#menu').click().catch(() => {}); await page.waitForTimeout(300);
   T.errs.splice(0, T.errs.length, ...T.errs.filter(e => !/ERR_INTERNET_DISCONNECTED|Failed to fetch|supabase/.test(e))); // the leaderboard is rightly unreachable offline
