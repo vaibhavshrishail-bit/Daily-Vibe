@@ -52,7 +52,7 @@ const chime = pct => (pct >= 0.85 ? sfx.good : pct >= 0.4 ? sfx.mid : sfx.miss)(
 
 /* ---------------------------------------------------------------- small UI helpers */
 let dress = null; // set by a view that adds its own furniture to every screen it mounts: the endless trivia run's streak strip
-function mount(nodes) { $$('.sheetwrap').forEach(x => x.remove()); if (globe) { globe.destroy(); globe = null; } view.className = ''; view.replaceChildren(...nodes.filter(Boolean)); if (dress) dress(); window.scrollTo(0, 0); }
+function mount(nodes) { $$('.sheetwrap').forEach(x => x.remove()); if (globe) { globe.destroy(); globe = null; } view.className = ''; view.replaceChildren(...nodes.filter(Boolean)); if (dress) dress(); missTip(); window.scrollTo(0, 0); }
 function dock(...btns) { const list = btns.filter(Boolean); if (DOCKHINT && list.length) list.unshift(DOCKHINT); DOCKHINT = null; dockEl.replaceChildren(...list); } // a round with hints left puts its hint button first
 function button(label, fn, cls = '') { const b = el(`<button type="button" class="btn ${cls}">${label}</button>`); b.addEventListener('click', fn); return b; }
 function toast(msg, ms = 1800, cls = '') { $$('.toast').forEach(t => t.remove()); const t = el(`<div class="toast${cls ? ' ' + cls : ''}" role="status">${esc(msg)}</div>`); document.body.append(t); setTimeout(() => t.remove(), ms); }
@@ -83,6 +83,33 @@ const ringNote = r => r.reveal && /pl-badge/.test(r.reveal.svg || '') ? P('fine 
 // the answer button, and in the page with the hints already taken.
 const BULB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.300 1 2.200h5.200c0-.900.400-1.700 1-2.200A6 6 0 0 0 12 3z"/></svg>';
 let DOCKHINT = null;
+/* Hints are there to be used: a hint costs 20 points and a missed round can cost all 100. Three things say so at the moment it matters.
+   1. A player still on a question 20 seconds after its reading time, with no hint taken, sees the hint buttons light up and one line
+      on the price of a hint against a miss (stuckWatch).
+   2. A round that scores under 40 with no hint taken, where hints were on offer, gets one line on the reveal: the first two times in
+      a day only, so a long endless session is not nagged (missTip).
+   3. A finished daily trivia run with two or more such rounds says so once, under the list of rounds. */
+const STUCK_AFTER = 20, HINT_PRICE = `A hint costs ${HINT_COST} points. A miss can cost the whole round.`;
+let STUCK = { id: null, t0: 0, timer: 0 };
+function stuckWatch(round, sv, box) {
+  if (STUCK.id !== round.id) STUCK = { id: round.id, t0: performance.now(), timer: 0 };
+  clearTimeout(STUCK.timer);
+  const due = () => {
+    if (sv.r || sv.h || !box.isConnected || $('.hinttip', box)) return;
+    const chip = $('.hintchip', box), lab = chip && $('span', chip), dk = $('.dockhint', dockEl);
+    if (!chip) return; chip.classList.add('due'); if (dk) dk.classList.add('due');
+    if (lab && lab.firstChild) lab.firstChild.textContent = 'Stuck? Take a hint ';
+    box.append(P('fine hinttip', HINT_PRICE));
+  };
+  STUCK.timer = setTimeout(due, Math.max(0, (readSecs(round) + STUCK_AFTER) * 1000 - (performance.now() - STUCK.t0)));
+}
+function missTip() {
+  const c = CUR, st = $('.stamp', view), meta = view.firstElementChild; if (!c || !c.ctx.commit || !st || $('.misstip', view)) return;
+  if (!meta || !meta.classList.contains('meta') || !meta.textContent.includes(c.ctx.left)) return; // only on that round's own reveal
+  const sv = c.ctx.sv, res = sv && sv.r; if (!res || res.score >= 40 || res.hints || !(c.r.hints || []).length) return;
+  if (!sv.tip) { const k = today(); if (!S.tips || S.tips.k !== k) S.tips = { k, n: 0 }; if (S.tips.n >= 2) return; S.tips.n++; sv.tip = 1; c.ctx.save(); }
+  ($('.speedline', view) || st).insertAdjacentElement('afterend', el(`<p class="misstip"><b>No hint taken.</b> When you are unsure, try one first: a hint costs ${HINT_COST} points, and a miss can cost the whole round.</p>`));
+}
 function hintsBlock(round, sv, ctx, redraw) {
   const box = el('<div class="hints" aria-live="polite"></div>');
   for (let i = 0; i < sv.h; i++) box.append(P('hint', `<b>Hint ${i + 1}.</b> ${esc(round.hints[i])}`));
@@ -98,6 +125,7 @@ function hintsBlock(round, sv, ctx, redraw) {
     b.addEventListener('click', take);
     const row = el('<div class="hint-row"></div>'); row.append(b); box.append(row);
     DOCKHINT = el(`<button type="button" class="dockhint" aria-label="Take a hint for ${HINT_COST} points. ${left} left.">${BULB}<span>Hint</span><b>−${HINT_COST}</b></button>`); DOCKHINT.addEventListener('click', take);
+    if (!sv.h) stuckWatch(round, sv, box);
   }
   return box;
 }
@@ -633,7 +661,7 @@ function runDeal() {
 function runHowUI(back) {
   const going = S.run && S.run.n > 0, li = (b, t, d) => `<li><b>${b}</b><div><strong>${d}</strong><span>${t}</span></div></li>`;
   mount([tabs('home'), metaRow('Endless trivia run', 'How it works'), el('<h1 class="h1">Build the longest streak</h1>'),
-    el(`<ul class="rules">${[`Each round is worth 100 points, and a hint costs ${HINT_COST}.`, `A solid round, ${SOLID} points or more, adds 1 to your streak.`, `A round under ${SOLID} sets the streak back to 0. The run itself goes on for as long as you like.`, 'The longer the streak, the harder the questions. A broken streak starts again on Level 1.'].map(t => `<li>${esc(t)}</li>`).join('')}</ul>`),
+    el(`<ul class="rules">${[`Each round is worth 100 points, and a hint costs ${HINT_COST}. A right answer after two hints is still a solid round, so use them.`, `A solid round, ${SOLID} points or more, adds 1 to your streak.`, `A round under ${SOLID} sets the streak back to 0. The run itself goes on for as long as you like.`, 'The longer the streak, the harder the questions. A broken streak starts again on Level 1.'].map(t => `<li>${esc(t)}</li>`).join('')}</ul>`),
     el(`<div class="card"><h3>Three levels</h3><ul class="lvls">${LEVEL_SAYS.map((t, i) => li(i + 1, esc(t), i ? `From a streak of ${LEVEL_AT[i]}` : `Streak 0 to ${LEVEL_AT[1] - 1}`)).join('')}</ul></div>`),
     P('fine', 'Your longest streak of the day goes on the Endless Trivia leaderboard. Stop whenever you like: the run waits where you left it, and no question comes round twice.')]);
   dock(button(back ? 'Back' : going ? 'Keep going' : 'Start the endless trivia run', () => { S.runHow = 1; save(); if (back) go('home'); else render(); }));
@@ -1193,6 +1221,7 @@ const speedRules = () => SPEED.map(t => `+${t[1]} within ${t[0]} seconds`).join(
 function startUI(D) {
   const parts = [tabs('daily'), metaRow(`Daily Trivia № ${D.n}`, dayLabel()), el('<h1 class="h1">Today’s trivia</h1>'),
     P('explain', 'Five rounds from five different games, then a Final Clue with a wager. Everyone gets the same run today.'),
+    el(`<ul class="rules"><li><b>Not sure? Take a hint.</b> ${esc(HINT_PRICE)} A right answer after two hints can still earn the speed bonus.</li><li><b>The Final Clue is the hardest question of the day.</b> It has no hints, so wager what you can afford to lose.</li></ul>`),
     el(`<div class="card"><h3>Speed bonus</h3><ul class="speedtiers">${SPEED.map(t => `<li><b>+${t[1]}</b> <span>${esc(t[2])}</span> <span>within ${t[0]} seconds</span></li>`).join('')}<li><b>+0</b> <span>Slow Solve</span> <span>after 30 seconds</span></li></ul><p class="fine">Every question begins with reading time: a quarter of a second for every word on screen. It counts down beside the answer button, and the clock starts at 0:00 only when it runs out. The bonus needs 60 points or more on the round. The Final Clue has no clock.</p></div>`)];
   mount(parts); dock(button('Start the clock', () => { D.go = 1; save(); render(); }));
 }
@@ -1262,10 +1291,12 @@ function freeUI(mode) {
 
 /* ---------------------------------------------------------------- Final Clue with a wager */
 function finalUI(D) {
-  const F = getFinal(D.fid), bank = sum(D); D.fs ??= 'wager'; D.wager ??= Math.round(bank / 2 / 5) * 5;
+  const F = getFinal(D.fid), bank = sum(D); D.fs ??= 'wager'; D.wager ??= Math.round(bank / 4 / 5) * 5; // the slider starts at a quarter: the Final Clue is the hardest question of the day
   const parts = [metaRow(`Daily Trivia № ${D.n}${D.late ? ', played late' : ''}, Final Clue`, 'Wager and answer')];
   if (D.fs === 'wager') {
     parts.push(P('sub', 'The category is'), el(`<h1 class="cat">${esc(F.category)}</h1>`), P('explain', `You have <b>${fmt(bank)}</b> points. You know the category but not the clue. Choose how many points to risk on it, then the clue appears.`));
+    { const past = Object.values(S.daily).filter(d => d && d !== D && d.done && d.fin), won = past.filter(d => d.fin.ok).length;
+      parts.push(el(`<p class="caution"><b>The Final Clue is the hardest question of the day, and it has no hints.</b>${past.length ? ` So far you have answered ${won} of ${past.length} Final Clue${past.length === 1 ? '' : 's'} right.` : ''}</p>`)); }
     const box = el(`<div style="display:flex;flex-direction:column;gap:10px"><div class="readout"><span>${D.wager}</span><small>points wagered</small></div><div class="slide"><button type="button" aria-label="Wager less">−</button><input type="range" id="wager" min="0" max="${bank}" step="5" value="${D.wager}" aria-label="Your wager"><button type="button" aria-label="Wager more">+</button></div><div class="wchips">${[['None', 0], ['Quarter', 0.25], ['Half', 0.5], ['All of it', 1]].map(([n, f]) => `<button type="button" class="btn ghost small" data-f="${f}">${n}</button>`).join('')}</div></div>`);
     const odds = el('<div class="odds" aria-live="polite"><div class="win"><small>If you are right</small><b></b><span></span></div><div class="lose"><small>If you are wrong</small><b></b><span></span></div></div>');
     const showOdds = () => { const [w, l] = $$('.odds > div', odds); $('b', w).textContent = fmt(bank + D.wager); $('span', w).textContent = `${fmt(bank)} + ${fmt(D.wager)}`; $('b', l).textContent = fmt(bank - D.wager); $('span', l).textContent = `${fmt(bank)} − ${fmt(D.wager)}`; };
@@ -1325,6 +1356,8 @@ function summaryUI(D) {
   const rows = el(`<ol class="rows tap">${D.results.map((r, i) => `<li><button type="button" data-i="${i}" aria-label="Round ${i + 1}: see the question and the answer"><span class="k">${i + 1}</span> <span>${MODES[r.mode].name}<br><span class="d">${esc((getRound(r.id) || {}).title || '')}: ${esc(r.detail)}${r.hints ? `, ${r.hints} hint${r.hints > 1 ? 's' : ''}` : ''}${r.bonus ? `, ${esc(r.tier.toLowerCase())} +${r.bonus}` : ''}</span></span> <span class="v">${r.score + (r.bonus || 0)}</span></button></li>`).join('')}<li><button type="button" data-i="${D.results.length}" aria-label="Final Clue: see the clue and the answer"><span class="k">F</span> <span>Final Clue<br><span class="d">wagered ${fmt(D.wager)}, ${D.fin.ok ? 'right' : 'wrong'}</span></span> <span class="v">${D.fin.ok ? '+' : '−'}${fmt(D.wager)}</span></button></li></ol>`);
   $$('button', rows).forEach(b => b.addEventListener('click', () => reviewUI(D, +b.dataset.i)));
   parts.push(P('sub', 'Tap a round to see its question, the answer and the source.'), rows);
+  { const cold = D.results.filter(r => r.score < 40 && !r.hints && ((getRound(r.id) || {}).hints || []).length).length; // rounds missed with hints left untouched
+    if (!D.late && key === today() && cold >= 2) parts.push(P('fine coldtip', `${cold} rounds today scored under 40 with no hint taken. ${HINT_PRICE}`)); }
   const ta = el(`<textarea class="share" id="share-text" readonly aria-label="Result as text">${esc(shareText(D, place))}</textarea>`);
   const more = el('<details class="more"><summary>Other ways to share</summary><div></div></details>');
   $('div', more).append(P('fine', 'The button at the bottom of the screen sends your result as one link. These are for when a link will not do.'), button('Picture of the result', () => shareCard(D, place), 'ghost'), ta, button('Copy as text', () => copyText(ta.value, 'Copied. No answers in it.'), 'ghost'));
@@ -1499,9 +1532,9 @@ function moveUI(arriving) {
 /* ---------------------------------------------------------------- how to play: shown once, after the name and before the first game */
 function howUI(to) {
   const label = to === 'run' ? 'Start the endless trivia run' : to && to.startsWith('free:') ? 'Start playing' : to ? 'Start today’s trivia' : 'Back';
-  const steps = ['Five rounds, each from a different game. A round is worth 100 points, and a hint costs 20.',
+  const steps = [`Five rounds from five games, 100 points each. Unsure? Take a hint: it costs ${HINT_COST}, and a miss can cost the round.`,
     `A solid answer inside ${SPEED[SPEED.length - 1][0]} seconds earns a speed bonus of up to ${SPEED[0][1]}.`,
-    'Then one Final Clue. You see its category, wager any part of your score, and answer. Right adds the wager. Wrong takes it away.',
+    'Then one Final Clue, the hardest question of the day. You see its category, wager any part of your score, and answer. Right adds the wager. Wrong takes it away.',
     'Your result shares as a row of squares. It never gives away an answer.'];
   const sq = c => `<span class="sq"><i class="${c}"></i></span>`;
   mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">How to play</h1>'), notesList(steps),
