@@ -40,6 +40,12 @@ export const rateRound = body => rpc('rate_round', body);
 // moving saved progress to another phone: a copy goes up and a ten-character code comes back; the code brings the copy down for 14 days
 export const saveBackup = (device, payload) => rpc('save_backup', { p_device: device, p_payload: payload });
 export const loadBackup = code => rpc('load_backup', { p_code: code });
+// Progress kept with the leaderboard under the player's name, so that a browser with nothing saved can find the player again.
+// save: rev is the revision this browser last saw; the answer is { rev } or, if another browser saved since, { rev, stale, payload }.
+export const saveProgress = (device, name, payload, rev) => rpc('save_progress', { p_device: device, p_name: name, p_payload: payload, p_rev: rev || 0 });
+export const findPlayer = (name, device) => rpc('find_player', { p_name: name, p_device: device || null });   // { known, runs, last }
+export const takePlayer = name => rpc('take_player', { p_name: name });                                       // { device, name, rev, payload, runs }
+export const pullProgress = (device, rev) => rpc('pull_progress', { p_device: device, p_rev: rev || 0 });     // { rev, payload or null, runs }
 export const joinGroup = (code, device) => rpc('join_group', { p_code: code, p_device: device });
 export const fetchGroup = (code, day, mode) => rpc('group_board', { p_code: code, p_day: day, p_mode: mode });
 // the database's name rule, repeated here so a refusal shows before anything is sent (supabase.sql: clean_name)

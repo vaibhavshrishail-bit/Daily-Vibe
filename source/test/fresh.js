@@ -18,7 +18,7 @@ const state = { v: 1, mute: true, calm: true, seen: { geo: [], lang: [], est: []
   // 3. a shared result link opens the game itself and previews with its own score card
   { const T = await open({ state, wait: 400 }); await T.page.goto('http://127.0.0.1:8767/dist/s/721/'); await T.page.waitForTimeout(900);
     const a = await T.page.evaluate(() => ({ path: location.pathname, tabs: document.querySelectorAll('.tabs button').length, og: document.querySelector('meta[property="og:image"]').content, title: document.title, styled: getComputedStyle(document.querySelector('.tabs')).borderRadius }));
-    T.ok(a.path === '/dist/' && a.tabs === 3 && /\/s\/721\.png$/.test(a.og) && /^721 points on Daily Vibe/.test(a.title) && a.styled === '14px', `a result link opens the game in place (${a.path}, ${a.title})`);
+    T.ok(a.path === '/dist/' && a.tabs === 3 && /\/s\/721\.png\?v=2$/.test(a.og) && /^721 points on Daily Vibe/.test(a.title) && a.styled === '14px', `a result link opens the game in place (${a.path}, ${a.title})`);
     const img = await T.page.request.get('http://127.0.0.1:8767/dist/s/721.png'), hi = await T.page.request.get('http://127.0.0.1:8767/dist/s/1500/'); T.ok(img.ok() && (await img.body()).length > 8000 && hi.ok(), 'score cards exist from 0 to 1,500');
     T.ok(await T.page.evaluate(() => fetch('data/land-50m.json').then(r => r.ok)), 'and the game finds its own files from there'); fails += await T.done(); }
   // 4. the Sun round: the line under the box says how the answer will be read, whatever the unit chip says

@@ -93,7 +93,8 @@ const { open } = require('./lib');
   await page.locator('#menu').click(); await page.waitForTimeout(300); const labels = await page.locator('.mode em').allInnerTexts(); ok(labels.length === 15 && labels.every(t => /questions$|^Fresh numbers|^\d+ questions, arriving through the daily$/.test(t)), 'the game tiles: ' + labels.join(' | '));
   await page.locator('.mode').nth(0).click(); await page.waitForTimeout(500); ok((await T.state()).free.id === f1.id && /Geography, question 1/.test(await T.text()), 'a single game picks up the question that was left open');
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('dailyvibe.v1')); s.free = null; localStorage.setItem('dailyvibe.v1', JSON.stringify(s)); }); await T.reload(); const fid = (await T.state()).free.id;
-  ok(/Geography, question 2/.test(await T.text()) && ['nile-fan', 'wakhan', 'africa-equator', 'nyc-delhi', 'dover', 'thames'].includes(fid), 'a single game first offers the written rounds from past dailies: ' + fid);
+  { const met = Object.values((await T.state()).daily).flatMap(d => d.rounds || []);
+    ok(/Geography, question 2/.test(await T.text()) && (fid.startsWith('q:') || (['nile-fan', 'wakhan', 'africa-equator', 'nyc-delhi', 'dover', 'thames'].includes(fid) && !met.includes(fid))), 'a single game deals a computed question or a written round from a past daily, never one this player met in their own daily runs: ' + fid); }
   await T.reload(); ok((await T.state()).free.id === fid && /Geography, question 2/.test(await T.text()), 'refresh keeps the same single-game round');
   const f = await T.done(); console.log(f ? `${f} FAILED` : 'DAILY RUN: ALL CHECKS PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

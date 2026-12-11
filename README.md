@@ -34,9 +34,14 @@ A mobile-first educational arcade. Open it on a phone:
 - **Sharing a result is one tap.** The finished run has one button, Share result, fixed at the bottom of the screen.
   It opens the phone's share sheet with one link, which arrives as a card showing the score, the squares and each
   round (`c/<code>/`, drawn by the `card` function from numbers registered through `new_share`). The link is
-  prepared as soon as the result is on screen so that the share sheet can open in the same tap; until it is ready,
-  or without a database, the link is the plain score card (`s/<score>/`). A picture and a text version sit folded
-  away under "Other ways to share".
+  prepared as soon as the result is on screen, and the button waits for it: it reads "Preparing your card…" for the
+  second or two that takes (December 9, 2026: a friend's link had arrived as the plain score card because he tapped
+  before the card's link came back). If the numbers cannot be registered, or after six seconds with no answer, the
+  button opens with the plain score card (`s/<score>/`), which was redrawn in the current look the same day. A score
+  already being sent is waited for before the rank is read, so the card carries the rank. From December 11 a score of
+  1,000 or more is set a size smaller on the card (`BIG4` in the kit), so it no longer runs into the squares, and a
+  card whose total differs from the score on the board is refused. A picture and a text version sit folded away
+  under "Other ways to share".
 - **Ten games.** On December 8, 2026, Sky and Stone became two games: Night Sky (stars, planets, the Moon, spacecraft) and
   Restless Earth (oceans, seasons, weather, rocks, earthquakes). Round ids are unchanged, so days already played still find
   their rounds. The daily reads five games at a time from a ring of ten, stepping by three, so every ten runs give each game five rounds.
@@ -120,6 +125,48 @@ A mobile-first educational arcade. Open it on a phone:
   empty socket is a badge not yet earned. Each cell shows the distance to the next step; tapping one opens its ladder with
   the day each step was earned. Earning one shows the medal, and the day's result lists the medals earned that day. A badge
   is kept once earned. A device whose counts predate the hall gets the newer counts from its saved runs, marked quietly.
+- **Question first** (December 9, 2026, from a player's note that boxes shown ahead of the question were confusing). On
+  choice, order, sort, match and estimate rounds the question is now the first thing on the screen; the cards, sign, figure
+  or table of givens follow it, then the hint and the answers. Review pages use the same order. Forty-three written
+  questions and the computed templates that leaned on the boxes ("Which film was it?", "How far is that in miles?") were
+  reworded to read on their own, and the experiment templates label their box as the starting values. Map rounds still
+  show the map first, and the drawn experiments still show the scene and its description before the question.
+- **Found again by name** (December 11, 2026). Two players' phones came back as strangers every day: the leaderboard
+  shows a new device id for each of their visits, sometimes twice in one day, so the browser that opens a shared link
+  on those phones keeps nothing (a private tab or an in-app browser would do that; it could not be confirmed from
+  here). They were asked for a name each time, their streak and badges were gone, and one replayed the day's run and
+  posted a second, perfect score under the same name. A browser's storage can no longer be the only copy:
+  - A named player's progress is saved with the leaderboard a few seconds after it changes, and at once when a daily
+    run ends (`saves` table, `save_progress`).
+  - The name screen asks whether the name is a player already (`find_player`). If it is: "Welcome back?", with
+    "That is me" (`take_player`: the browser carries on as that player, with the place on the leaderboard, the streak,
+    the badges and today's run) or "I am someone else" (pick another name).
+  - There is no password. The name is the key, as on an arcade machine: anyone who types a name can carry on as
+    that player. What is kept is game progress only. A name belongs to one player: the database refuses a score
+    under a name another device has used in the last 60 days.
+  - A browser that already holds a player asks when it opens whether another browser has saved since
+    (`pull_progress`), and merges: a finished day beats an unfinished one, counters take the larger figure, lists are
+    joined. So a second browser on the same phone opens on today's finished run, not on a new one.
+  - **A daily run counts once.** A day already on the board for this player, which this browser did not see played,
+    shows "Already played today" with the score and squares, and is not offered again. The database already kept the
+    first score for a device; with the player found again by name, a replay no longer gets a second row.
+- **Every daily is a blend** (December 10, 2026). The themed run of December 10 came out nearly all geography.
+  Themed days are gone: every daily is five rounds from five different games. The rounds written for the other themes
+  went back into the ordinary decks.
+- **Single games deal in no fixed order.** A category used to open on the written rounds from past dailies, which are
+  exactly the ones a daily player has already answered. Now a round met in any of the player's own daily runs counts
+  as seen, and each next question is drawn at random: six times in ten a written round not yet met, otherwise a
+  computed question.
+- **From orbit** (December 11, 2026). Ten Geography Detective rounds show a satellite view and ask which sea,
+  peninsula or island it is: the Black Sea, Sinai, Korea, Kamchatka, Baja California, Sulawesi, Sri Lanka, Iceland,
+  Yucatán and New Guinea. The views are cut from NASA's Blue Marble by longitude and latitude, about 7 km to a
+  pixel, which is enough for a region and far too coarse for a city. City-scale views (a bay, a harbor, a river
+  through a town) need sharper imagery, such as NASA's Landsat mosaics served from `gibs.earthdata.nasa.gov`; the
+  workspace these rounds were built in could not reach that host, so none are in the bank yet.
+- **Add to Home Screen, up front.** The card sits at the top of the Games tab and of the Personal section, a one-line
+  version tops the first screen, and the finished run still shows it. "Not now" puts it away for three days. The
+  Home Screen app keeps its own storage, which is the surest way for a phone to stay recognized.
+- **What the rings are.** A revealed map now says, above its notes, that the numbered rings mark the places described.
 - **Thin areas built out** (December 9, 2026). Fifty-eight written rounds in two batches. Big Ideas: philosophy (the cave,
   the trolley problem, Occam's razor, the ship of Theseus, the Stoics, Confucius), law and government (Hammurabi, choosing by
   lot, the vote, the veto, monarchies and republics) and money. Matter Of Fact: the pH scale, alloys, plasma, salt, rust,
@@ -137,8 +184,8 @@ A mobile-first educational arcade. Open it on a phone:
 
 ## The written bank
 
-316 rounds (40 geography, 26 language, 24 estimation, 21 experiments, 18 history, 24 space, 23 Earth, 20 life,
-13 nature, 29 arts, 16 built, 23 ideas, 18 matter, 21 world), 83 Final Clues and 3 themed days. Sixty-five of the Final Clues are rated 8 or more out of 10. Every round was checked against the source linked on its reveal,
+326 rounds (50 geography, 26 language, 24 estimation, 21 experiments, 18 history, 24 space, 23 Earth, 20 life,
+13 nature, 29 arts, 16 built, 23 ideas, 18 matter, 21 world), 83 Final Clues and 3 themed sets (one themed day ran, on December 10, 2026; themed days were then dropped and their rounds are dealt like any others). Sixty-five of the Final Clues are rated 8 or more out of 10. Every round was checked against the source linked on its reveal,
 which was read on the day the round was written, and each carries a second, longer explanation. Rounds that could
 not be verified were left out. `source/src/shelf.json` lists rounds kept in the files but not dealt.
 
@@ -210,11 +257,16 @@ Supabase's publishable key: it is meant to be public. With it a visitor can read
 handful of functions. `submit_run` accepts a score only for yesterday, today or tomorrow, refuses offensive names,
 refuses a daily score that its own round pattern could not produce, keeps the first daily score per device and the
 best endless streak, and limits how many new players one network can add in a day. `create_group`, `join_group`
-and `group_board` run the friends boards. Device ids are never readable.
+and `group_board` run the friends boards. From December 11, 2026, `save_progress`, `find_player`, `take_player` and
+`pull_progress` keep a named player's progress and hand it back to a browser that types the name and says
+"that is me"; `submit_run` refuses a name that belongs to another player, and `new_share2` refuses a card whose
+total is not the score on the board. Device ids are not readable from the board. `take_player` does hand a player's
+device id, with their saved progress, to whoever types that player's name: that is what "the name is the key" means.
 
-What is stored: the name a player chose, their scores, each daily run's round pattern, a random device id, and a
-one-day fingerprint of the network a score came from (a hash that changes daily, never the address).
-No accounts, no email, no tracking.
+What is stored: the name a player chose, their scores, each daily run's round pattern, a random device id, a
+one-day fingerprint of the network a score came from (a hash that changes daily, never the address), and, for a
+named player, a copy of their game progress (runs played, streak, badges, which questions they have seen).
+No accounts, no email, no password, no tracking.
 
 Scores are sent by each player's own browser, so the board is for friends, not for prizes. To remove an entry,
 delete its row in the Supabase table editor.

@@ -823,6 +823,63 @@ module.exports = async function buildGeo() {
     'wallace-line': 'the gap between the two small islands',
   };
   const SHELVED = require('../src/shelf.json');
+  // ---------------------------------------------------------------- from orbit: name the place (December 11, 2026)
+  // A satellite view and one question: which sea, peninsula or island is this? The views are cut from NASA's Blue Marble by
+  // longitude and latitude, so each shows the place it claims to. Every figure in the notes was read on the page the round cites.
+  { const orbit = async (id, bbox, o) => { const fr = await sat(id, bbox);
+      R.push({ id, kind: 'choice', region: 'World', title: o.title, prompt: o.prompt, hints: o.hints, views: [imgView(fr, id)], answer: { choices: o.choices, correct: o.correct },
+        reveal: { svg: svg(fr, [L.img('img/' + id + '.jpg'), L.ring(o.rings[0], 1, 14, o.at && o.at[0]), L.ring(o.rings[1], 2, 12, o.at && o.at[1])]), notes: o.notes }, explain: o.explain, sources: [wp(o.page[0], o.page[1]), S.nasa] }); };
+    await orbit('orbit-black-sea', [25, 39, 45, 49], { title: 'A sea with a peninsula on its north shore', prompt: 'Which sea is this?',
+      hints: ['A large peninsula hangs from its northern shore, and a much smaller sea opens off its north-east corner.', 'Six countries share its coast, among them Turkey to the south and Ukraine to the north.'],
+      choices: ['The Caspian Sea', 'The Black Sea', 'The Baltic Sea', 'The Red Sea'], correct: 1, rings: [[34.3, 45.2], [29.1, 41.15]], at: [{ bx: 13, by: -12 }, { bx: -12, by: 12 }],
+      notes: ['The Crimean Peninsula, on the northern coast. Just east of it the Kerch Strait leads to the Sea of Azov.', 'The Bosporus, the strait that connects the Black Sea to the Sea of Marmara.'],
+      explain: 'The Black Sea covers 436,400 km², not counting the Sea of Azov, and is 2,212 m deep at its deepest. More than 90% of its deeper water holds no oxygen.', page: ['Black Sea', 'Black_Sea'] });
+    await orbit('orbit-sinai', [27, 21, 42, 33], { title: 'A triangle between two gulfs', prompt: 'A long sea forks into two narrow gulfs near the top of this view. Which peninsula is the triangle between them?',
+      hints: ['The Mediterranean is at the top of the view.', 'It belongs to Egypt, whose river delta is the green fan to the west.'],
+      choices: ['The Sinai Peninsula', 'The Crimean Peninsula', 'The Arabian Peninsula', 'The Horn of Africa'], correct: 0, rings: [[33.8, 29.3], [32.45, 30.7]], at: [{ bx: 14, by: 10 }, { bx: -12, by: -10 }],
+      notes: ['The Sinai Peninsula, about 60,000 km². The Gulf of Suez lies on its south-west shore and the Gulf of Aqaba on its south-east: both are arms of the Red Sea.', 'The Suez Canal marks the boundary between the Sinai and the part of Egypt that lies in Africa.'],
+      explain: 'Sinai is the only part of Egypt that lies in Asia, and a land bridge between Africa and Asia.', page: ['Sinai Peninsula', 'Sinai_Peninsula'] });
+    await orbit('orbit-korea', [117, 31, 135, 44], { title: 'A peninsula between two seas', prompt: 'Which peninsula fills the middle of this view?',
+      hints: ['It reaches south from the mainland of Asia, with a sea on either side.', 'The large islands at the right edge of the view belong to Japan.'],
+      choices: ['The Kamchatka Peninsula', 'The Malay Peninsula', 'The Korean Peninsula', 'The Indochina Peninsula'], correct: 2, rings: [[127.6, 37.6], [129.6, 34.4]], at: [{ bx: -13, by: -10 }, { bx: 12, by: 12 }],
+      notes: ['The Korean Peninsula runs about 1,100 km from north to south, with the Yellow Sea to its west and the Sea of Japan to its east.', 'The Korea Strait separates the peninsula from Japan, to the south-east.'],
+      explain: 'Two rivers mark its northern edge: the Amnok, or Yalu, to the north-west, and the Duman, or Tumen, to the north-east.', page: ['Korean Peninsula', 'Korean_Peninsula'] });
+    await orbit('orbit-kamchatka', [142, 49.5, 174, 62], { title: 'A peninsula of volcanoes', prompt: 'Which peninsula is this?',
+      hints: ['It hangs south from the far north-east of Asia.', 'It belongs to Russia, and has around 160 volcanoes.'],
+      choices: ['The Alaska Peninsula', 'The Kamchatka Peninsula', 'The Scandinavian Peninsula', 'The Korean Peninsula'], correct: 1, rings: [[159, 55.5], [151.5, 56]], at: [{ bx: 14, by: -10 }, { bx: -12, by: 10 }],
+      notes: ['The Kamchatka Peninsula, in the Russian Far East: 1,250 km long, with around 160 volcanoes, 29 of them still active. The highest, Klyuchevskaya Sopka, reaches 4,750 m.', 'The Sea of Okhotsk bounds the western coast. The eastern coast faces the Bering Sea and the Pacific.'],
+      explain: 'Offshore lies the Kuril–Kamchatka Trench, 9,600 m deep.', page: ['Kamchatka Peninsula', 'Kamchatka_Peninsula'] });
+    await orbit('orbit-baja', [-121, 20, -103, 34], { title: 'A long, thin peninsula', prompt: 'Which peninsula is this?',
+      hints: ['An ocean lies to its west and a long, narrow gulf to its east.', 'It belongs to Mexico.'],
+      choices: ['Florida', 'The Yucatán Peninsula', 'Baja California', 'The Malay Peninsula'], correct: 2, rings: [[-113.6, 28.2], [-109.9, 22.9]], at: [{ bx: -14, by: 10 }, { bx: 12, by: 10 }],
+      notes: ['The Baja California peninsula, in Mexico: 1,247 km long and between 40 and 320 km wide, with the Pacific on its west side and the Gulf of California on its east.', 'Cabo San Lucas, at the southern end.'],
+      explain: 'The peninsula was once part of the North American Plate. About 12 to 15 million years ago the East Pacific Rise began cutting into the edge of that plate, and the peninsula now rides on the Pacific Plate.', page: ['Baja California peninsula', 'Baja_California_peninsula'] });
+    await orbit('orbit-sulawesi', [112, -9, 130, 5], { title: 'An island with four arms', prompt: 'The island in the middle of this view has four long arms. Which island is it?',
+      hints: ['The much larger island at the left edge is Borneo.', 'It was long known in English as Celebes.'],
+      choices: ['Borneo', 'Java', 'Luzon', 'Sulawesi'], correct: 3, rings: [[121, -2], [118, -1.5]], at: [{ bx: 14, by: -10 }, { bx: -12, by: 10 }],
+      notes: ['Sulawesi, in Indonesia: the world’s 11th-largest island, made up of four peninsulas with three gulfs between them.', 'The Makassar Strait separates Sulawesi from Borneo, to the west.'],
+      explain: 'Portuguese explorers called the island Celebes. The name Sulawesi came into common use in English after Indonesian independence.', page: ['Sulawesi', 'Sulawesi'] });
+    await orbit('orbit-sri-lanka', [71, 3, 89, 17], { title: 'An island off the tip of a subcontinent', prompt: 'Which island lies off the southern tip of this mainland?',
+      hints: ['The mainland is India.', 'It was formerly called Ceylon.'],
+      choices: ['Taiwan', 'Sri Lanka', 'Hainan', 'Tasmania'], correct: 1, rings: [[80.7, 7.7], [79.6, 9.7]], at: [{ bx: 14, by: 8 }, { bx: -13, by: -9 }],
+      notes: ['Sri Lanka: 67,240 km², in the Indian Ocean, south-west of the Bay of Bengal. Its highest point is Pidurutalagala, 2,524 m.', 'The Palk Strait and the Gulf of Mannar separate the island from India. Between them runs Adam’s Bridge, a chain of limestone shoals, in places only 1 m under water.'],
+      explain: 'The island was formerly called Ceylon. It became a republic named Sri Lanka in 1972.', page: ['Sri Lanka', 'Sri_Lanka'] });
+    await orbit('orbit-iceland', [-31, 60, -7, 70], { title: 'An island on a mid-ocean ridge', prompt: 'Which island is this?',
+      hints: ['It lies in the North Atlantic, just south of the Arctic Circle.', 'It sits on a mid-ocean ridge, where two plates meet.'],
+      choices: ['Ireland', 'Newfoundland', 'Iceland', 'Tasmania'], correct: 2, rings: [[-18.5, 64.9], [-21.9, 64.15]], at: [{ bx: 14, by: -10 }, { bx: -13, by: 10 }],
+      notes: ['Iceland. The main island covers 101,826 km², and lakes and glaciers cover 14.3% of the country.', 'Reykjavík, the capital.'],
+      explain: 'Iceland sits on the Mid-Atlantic Ridge, the boundary between the Eurasian Plate and the North American Plate. The main island lies entirely south of the Arctic Circle, which passes through Grímsey, a small island off the north coast.', page: ['Iceland', 'Iceland'] });
+    await orbit('orbit-yucatan', [-97, 13, -79, 26], { title: 'A limestone peninsula', prompt: 'Which peninsula juts north in the middle of this view?',
+      hints: ['A gulf lies to its north and a sea to its east.', 'Three countries share it: Mexico, Belize and Guatemala.'],
+      choices: ['The Yucatán Peninsula', 'Florida', 'Baja California', 'The Iberian Peninsula'], correct: 0, rings: [[-89, 19.3], [-89.5, 21.4]], at: [{ bx: 14, by: 10 }, { bx: -12, by: -11 }],
+      notes: ['The Yucatán Peninsula, about 181,000 km², shared by Mexico, Belize and Guatemala. The Gulf of Mexico lies to its north and the Caribbean Sea to its east.', 'The Chicxulub crater lies buried here, centered just off the north coast. An asteroid 10 to 15 km across made it about 66 million years ago.'],
+      explain: 'The peninsula is almost entirely porous limestone. Its northern half has no rivers above ground: the groundwater is reached through sinkholes called cenotes.', page: ['Yucatán Peninsula', 'Yucat%C3%A1n_Peninsula'] });
+    await orbit('orbit-new-guinea', [128, -13, 154, 3], { title: 'An island shaped like a bird', prompt: 'Which island fills this view?',
+      hints: ['The land at the bottom edge is the northern tip of Australia.', 'Its outline is often compared to a bird.'],
+      choices: ['Borneo', 'Madagascar', 'Sumatra', 'New Guinea'], correct: 3, rings: [[132.6, -1.4], [142.3, -10]], at: [{ bx: 13, by: -11 }, { bx: -13, by: 10 }],
+      notes: ['The Bird’s Head Peninsula. The outline of New Guinea is often compared to a bird-of-paradise, with this head in the north-west and the Bird’s Tail Peninsula in the south-east.', 'The Torres Strait, about 150 km wide, separates New Guinea from Australia. When sea level was lower, the two were one landmass.'],
+      explain: 'New Guinea is the world’s second-largest island, 785,753 km². Indonesia holds the western half and Papua New Guinea the eastern.', page: ['New Guinea', 'New_Guinea'] });
+  }
   R.forEach(r => {
     r.mode = 'geo';
     if (r.kind === 'imgpin' || r.kind === 'globe') { if (TARGET[r.id]) r.target = TARGET[r.id]; else if (!SHELVED.includes(r.id)) throw new Error('pin round without a stated target: ' + r.id); }

@@ -4,5 +4,8 @@
   {"rounds":["dover","mirror","polynesian","sun-volume","thames"],"final":"f-greenland"},
   {"rounds":["fill:4:0","h-musa","bengali-script","s-venus-hot","pace"],"final":"f-hemoglobin","modes":["geo","hist","lang","sky","est"]},
   {"rounds":["l-abo","fill:5:1","a-buttress","ganges-delta","h-flight-moon"],"final":"f-mesopotamia","modes":["life","exp","arts","geo","hist"]},
-  {"rounds":["indus-ribbon","thames-drop","boat","niger","okavango"],"final":"f-thread-water","themed":true}
+  {"rounds":["indus-ribbon","thames-drop","boat","niger","okavango"],"final":"f-thread-water","themed":true},
+  {"rounds":["bw-web","aral","fill:7:2","swahili-verb","bi-match-days"],"final":"f-troposphere","modes":["built","geo","hist","lang","ideas"]},
+  {"rounds":["l-bones","mf-absolute-zero","x-young","a-numerals","fill:8:4"],"final":"f-punjab","modes":["life","matter","exp","arts","logic"]},
+  {"rounds":["fg-monarch","a-pantheon","andes-flip","fill:9:3","h-first"],"final":"f-hangul","modes":["field","built","geo","lang","hist"]}
 ]

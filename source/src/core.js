@@ -91,7 +91,9 @@ export function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0
 function shuffled(arr, seed) { const a = arr.slice(), r = rng(seed); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const ids = a => a.map(r => r.id);
 const mod = (n, m) => ((n % m) + m) % m;
-const THEME_EVERY = 6;                    // one run in six is built around a hidden connection
+// Themed runs, five rounds around one hidden connection, were dropped on December 10, 2026: the one that ran was nearly all
+// geography, and every daily is meant to be a blend of games. The themed day already played stays in the ledger, and the rounds
+// written for the other themes are dealt like any others.
 const RESERVE = ['f-fermi', 'f-meander']; // stand-ins when the scheduled final would be given away by a round that day
 // Fixed shuffles: everyone gets the same order, and each pool is used up before any of it repeats.
 // The seeds were chosen with test/seeds.js.
@@ -122,8 +124,8 @@ export const ROUND_BAND = [4, 8], FINAL_MIN = 8;
 const gcd = (a, b) => b ? gcd(b, a % b) : a, STEP = [5, 3, 7, 11].find(s => gcd(s, GAMES.length) === 1);
 export const ringGames = k => [0, 1, 2, 3, 4].map(j => GAMES[(STEP * k + j) % GAMES.length]);
 export function makeSchedule(seed, ledger = SERVED) {
-  const themed = new Set(B.themes.flatMap(t => t.rounds)), served = ledger.flatMap(d => d.rounds).filter(id => ROUND[id]);
-  const deck = (list, sd, head) => [...head.filter(id => list.some(r => r.id === id)), ...shuffled(ids(list.filter(r => !themed.has(r.id) && !head.includes(r.id))), sd)];
+  const served = ledger.flatMap(d => d.rounds).filter(id => ROUND[id]);
+  const deck = (list, sd, head) => [...head.filter(id => list.some(r => r.id === id)), ...shuffled(ids(list.filter(r => !head.includes(r.id))), sd)];
   const POOL = {};
   // Difficulty targets, set on December 8, 2026: a daily round is rated 4 to 8 out of 10, and the Final Clue is the hardest question of
   // the day, about 8.5 on average. Rounds outside that band are not dealt in the daily (days already played keep theirs). Final Clues
@@ -135,9 +137,8 @@ export function makeSchedule(seed, ledger = SERVED) {
   const ptr = Object.fromEntries(Object.keys(POOL).map(k => [k, 0])), plans = [], used = new Set(), usedFinal = new Set(); let turn = 0, themeNo = 0; // turn counts the variety days so far
   const take = keys => { for (const k of keys) while (ptr[k] < POOL[k].length) { const id = POOL[k][ptr[k]++]; if (!used.has(id)) { used.add(id); return id; } } return null; };
   const build = n => {
-    const i = n - 1, d = ledger[i], themeDay = mod(i, THEME_EVERY) === THEME_EVERY - 1;
+    const i = n - 1, d = ledger[i];
     if (d) { d.rounds.forEach(id => used.add(id)); usedFinal.add(d.final); if (d.themed) themeNo++; else if (d.modes) turn++; return { rounds: d.rounds.slice(), final: findFinal(d.final) || { id: d.final, fill: true }, themed: !!d.themed, ...(d.modes ? { modes: d.modes.slice() } : {}) }; }
-    if (themeDay && themeNo < B.themes.length) { const t = B.themes[themeNo++]; t.rounds.forEach(id => used.add(id)); usedFinal.add(t.final.id); return { rounds: t.rounds.slice(), final: t.final, themed: true }; }
     // Five games from the ring. One slot holds a computed question: the logic game's when it is in the day (all its questions are
     // computed), otherwise a slot that moves along the run. Then the five are put in order, gentlest first.
     const ring = ringGames(turn), li = ring.indexOf('logic'), computed = li >= 0 ? li : [0, 1, 2, 3, 4].map(j => (turn + j) % 5).find(j => !NOFILL.includes(ring[j])); turn++;

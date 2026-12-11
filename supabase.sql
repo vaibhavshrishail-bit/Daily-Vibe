@@ -352,3 +352,158 @@ alter table public.backups enable row level security; -- no policies: only save_
 revoke all on public.backups from anon, authenticated;
 -- save_backup(p_device uuid, p_payload jsonb) returns the code; load_backup(p_code text) returns the payload for 14 days.
 -- Their full text is in the migration "transfer_codes". new_share2() is in "share_round_bonuses".
+
+-- =====================================================================================================================
+-- December 11, 2026: a player is found again by name.
+-- Two players' phones came back as strangers every day: each time they opened the game from a shared link the browser had
+-- nothing saved, so they were asked for a name again, their streak and badges were gone, and one replayed the day's run and
+-- posted a second, perfect score under the same name. Browser storage cannot be relied on, so the game now keeps a copy of
+-- each named player's progress here and hands it back to a browser that types that name and says "that is me".
+-- There is no password: the name is the key, as it is on an arcade machine. Anyone who types a name can carry on as that
+-- player. What is kept is game progress only (scores, streak, badges, which questions were seen).
+-- =====================================================================================================================
+
+create table if not exists public.saves (
+  device  uuid primary key,
+  name    text not null,
+  payload jsonb not null,
+  rev     integer not null default 1,
+  src     text,
+  created timestamptz not null default now(),
+  updated timestamptz not null default now()
+);
+alter table public.saves enable row level security;
+revoke all on public.saves from anon, authenticated;
+create index if not exists saves_name_idx on public.saves (lower(name));
+create index if not exists scores_name_idx on public.scores (lower(name));
+
+-- The device that holds a name: the one that used it most recently, on the board or in a save, in the last 60 days.
+create or replace function public.name_owner(p_name text)
+returns uuid language sql stable security definer set search_path to '' as $$
+  select x.device from (
+    select s.device, max(s.updated_at) as at from public.scores s where lower(s.name) = lower(p_name) and s.day > current_date - 60 group by s.device
+    union all
+    select v.device, v.updated from public.saves v where lower(v.name) = lower(p_name) and v.updated > now() - interval '60 days'
+  ) x order by x.at desc limit 1;
+$$;
+revoke all on function public.name_owner(text) from public, anon, authenticated;
+
+-- The game saves after anything worth keeping. p_rev is the revision this browser last saw: if another browser holding the
+-- same player has saved since, nothing is written and that newer save is handed back to be merged first.
+create or replace function public.save_progress(p_device uuid, p_name text, p_payload jsonb, p_rev integer default 0)
+returns jsonb language plpgsql security definer set search_path to '' as $$
+declare
+  v_name text := public.clean_name(p_name);
+  v_rev integer;
+  v_ip text := nullif(split_part(coalesce(current_setting('request.headers', true)::json ->> 'x-forwarded-for', ''), ',', 1), '');
+  v_src text := case when v_ip is null then null else md5(v_ip || current_date::text) end;
+begin
+  if p_device is null or p_payload is null or jsonb_typeof(p_payload) <> 'object' or (p_payload ->> 'dev') is distinct from p_device::text then raise exception 'bad save'; end if;
+  if octet_length(p_payload::text) > 300000 then raise exception 'save too large'; end if;
+  select s.rev into v_rev from public.saves s where s.device = p_device for update;
+  if not found then
+    if (select count(*) from public.saves) >= 4000 then raise exception 'saves are full'; end if;
+    if v_src is not null and (select count(*) from public.saves s where s.src = v_src and s.created > now() - interval '1 day') >= 40 then raise exception 'too many new players from this network today'; end if;
+    insert into public.saves (device, name, payload, rev, src) values (p_device, v_name, p_payload, 1, v_src);
+    return jsonb_build_object('rev', 1);
+  end if;
+  if v_rev > coalesce(p_rev, 0) then
+    return (select jsonb_build_object('rev', s.rev, 'stale', true, 'payload', s.payload) from public.saves s where s.device = p_device);
+  end if;
+  update public.saves s set name = v_name, payload = p_payload, rev = s.rev + 1, updated = now() where s.device = p_device;
+  return jsonb_build_object('rev', v_rev + 1);
+end $$;
+
+-- Is this name a player already? Says so, with how much they have played, and nothing else. p_device is the asking browser:
+-- a name it holds itself is not "someone already".
+create or replace function public.find_player(p_name text, p_device uuid default null)
+returns jsonb language plpgsql stable security definer set search_path to '' as $$
+declare v_name text := public.clean_name(p_name); v_dev uuid := public.name_owner(v_name);
+begin
+  if v_dev is null or v_dev = p_device then return jsonb_build_object('known', false); end if;
+  return jsonb_build_object('known', true,
+    'runs', (select count(*) from public.scores s where s.device = v_dev and s.mode = 'daily'),
+    'last', (select max(s.day) from public.scores s where s.device = v_dev and s.mode = 'daily'));
+end $$;
+
+-- The daily scores a device has on the board, newest 60 days: enough to know which days are already played.
+create or replace function public.runs_of(p_device uuid)
+returns jsonb language sql stable security definer set search_path to '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('day', s.day, 'score', s.score, 'detail', s.detail) order by s.day), '[]'::jsonb)
+  from public.scores s where s.device = p_device and s.mode = 'daily' and s.day > current_date - 60;
+$$;
+revoke all on function public.runs_of(uuid) from public, anon, authenticated;
+
+-- "That is me": hands the named player to the asking browser: the device to carry on as, the save if there is one, and the
+-- days already on the board.
+create or replace function public.take_player(p_name text)
+returns jsonb language plpgsql stable security definer set search_path to '' as $$
+declare v_name text := public.clean_name(p_name); v_dev uuid := public.name_owner(v_name);
+begin
+  if v_dev is null then return null; end if;
+  return jsonb_build_object('device', v_dev,
+    'name', coalesce((select v.name from public.saves v where v.device = v_dev), (select s.name from public.scores s where s.device = v_dev and lower(s.name) = lower(v_name) order by s.updated_at desc limit 1), v_name),
+    'rev', coalesce((select v.rev from public.saves v where v.device = v_dev), 0),
+    'payload', (select v.payload from public.saves v where v.device = v_dev),
+    'runs', public.runs_of(v_dev));
+end $$;
+
+-- A browser that already holds a player asks, when it opens, whether another browser has saved since (rev) and which days
+-- are on the board, so that a run played elsewhere is not offered again.
+create or replace function public.pull_progress(p_device uuid, p_rev integer default 0)
+returns jsonb language plpgsql stable security definer set search_path to '' as $$
+declare v public.saves%rowtype;
+begin
+  if p_device is null then return null; end if;
+  select * into v from public.saves s where s.device = p_device;
+  return jsonb_build_object('rev', coalesce(v.rev, 0), 'payload', case when v.rev > coalesce(p_rev, 0) then v.payload else null end, 'runs', public.runs_of(p_device));
+end $$;
+
+revoke all on function public.save_progress(uuid, text, jsonb, integer) from public;
+revoke all on function public.find_player(text, uuid) from public;
+revoke all on function public.take_player(text) from public;
+revoke all on function public.pull_progress(uuid, integer) from public;
+grant execute on function public.save_progress(uuid, text, jsonb, integer) to anon, authenticated;
+grant execute on function public.find_player(text, uuid) to anon, authenticated;
+grant execute on function public.take_player(text) to anon, authenticated;
+grant execute on function public.pull_progress(uuid, integer) to anon, authenticated;
+
+-- A name belongs to one player. A browser that has never used a name cannot post under one that another device has used in
+-- the last 60 days: it is told to pick another (or to say "that is me" and carry on as that player). The message begins
+-- "name not allowed" so that a copy of the game from before this change also asks for another name.
+create or replace function public.submit_run(p_day date, p_mode text, p_device uuid, p_name text, p_score integer, p_detail text default null)
+returns void language plpgsql security definer set search_path to '' as $$
+declare
+  v_name text := public.clean_name(p_name);
+  v_detail text := case when p_mode = 'daily' and p_detail ~ '^[0-2]{5}[01]$' then p_detail else null end;
+  v_src text := public.guard_score(p_day, p_mode, p_device, p_score, v_detail);
+begin
+  if not exists (select 1 from public.scores s where s.device = p_device and lower(s.name) = lower(v_name))
+     and (exists (select 1 from public.scores s where lower(s.name) = lower(v_name) and s.device <> p_device and s.day > p_day - 60)
+       or exists (select 1 from public.saves v where lower(v.name) = lower(v_name) and v.device <> p_device and v.updated > now() - interval '60 days')) then
+    raise exception 'name not allowed: it belongs to another player';
+  end if;
+  insert into public.scores as s (day, mode, device, name, score, detail, src)
+  values (p_day, p_mode, p_device, v_name, p_score, v_detail, v_src)
+  on conflict (day, mode, device) do update
+    set name = excluded.name,
+        score = case when s.mode = 'endless' then greatest(s.score, excluded.score) else s.score end,
+        detail = coalesce(s.detail, excluded.detail),
+        updated_at = case when s.mode = 'endless' and excluded.score > s.score then now() else s.updated_at end;
+end $$;
+
+-- A result card must carry the score that is on the board. A daily run keeps its first score, so a card for a replay, with a
+-- different total, is refused.
+create or replace function public.new_share2(p_device uuid, p_day date, p_n integer, p_total integer, p_rounds integer[], p_bonus integer, p_fin integer, p_detail text, p_rank integer default null, p_of integer default null, p_streak integer default null, p_late boolean default false, p_bonuses integer[] default null)
+returns integer language plpgsql security definer set search_path to 'public' as $$
+declare v_code int;
+begin
+  if p_bonuses is not null and (array_length(p_bonuses, 1) is distinct from 5 or exists (select 1 from unnest(p_bonuses) v where v is null or v < 0 or v > 50)
+     or (select coalesce(sum(v), 0) from unnest(p_bonuses) v) <> coalesce(p_bonus, 0)) then raise exception 'bad bonuses'; end if;
+  if not coalesce(p_late, false) and exists (select 1 from public.scores s where s.day = p_day and s.mode = 'daily' and s.device = p_device and s.score <> p_total) then
+    raise exception 'not the score on the board';
+  end if;
+  v_code := public.new_share(p_device, p_day, p_n, p_total, p_rounds, p_bonus, p_fin, p_detail, p_rank, p_of, p_streak, p_late);
+  update public.shares set bonuses = p_bonuses where code = v_code;
+  return v_code;
+end $$;

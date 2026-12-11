@@ -39,7 +39,7 @@ for (let n = 1; n <= 400; n++) {
     // a variety day: five different games taken from the ring, and every round belongs to its slot's game
     ok(p.modes && p.modes.length === 5 && new Set(p.modes).size === 5 && (n <= LEDGER_DAYS || JSON.stringify([...p.modes].sort()) === JSON.stringify([...C.ringGames(variety)].sort()) || (subbed = true, C.ringGames(variety).every(g => p.modes.includes(g) || C.NOFILL.includes(g)) && p.modes.every(g => C.ringGames(variety).includes(g) || !C.NOFILL.includes(g)))), 'five different games on day ' + n + ': ' + (p.modes || []).join(' '));
     p.rounds.forEach((id, j) => { if (C.ROUND[id]) ok(C.ROUND[id].mode === p.modes[j], `day ${n} slot ${j}: ${id} is a ${p.modes[j]} round`); else { const f = Q0.fillRound(id); ok(f && f.mode === p.modes[j], `day ${n} slot ${j}: the computed round is a ${p.modes[j]} question (${f && f.mode})`); } });
-    const frozen = n <= LEDGER_DAYS, fills = p.rounds.filter(id => !C.ROUND[id]).length;
+    const frozen = n <= 5, fills = p.rounds.filter(id => !C.ROUND[id]).length; // days 4 and 5 were dealt, and frozen, under the first rule for the computed slot; later ledger days follow today’s
     if (frozen) ok(!C.ROUND[p.rounds[variety % 5]], 'a day in the ledger keeps its computed slot: day ' + n);
     else {
       // days dealt since the logic game joined: gentlest round first, and the logic slot is the computed one
@@ -54,7 +54,7 @@ for (let n = 1; n <= 400; n++) {
   console.log('share of daily rounds by game over', variety, 'variety days:', JSON.stringify(share));
   { const was = new Set(require('../src/served.json').flatMap(d => d.rounds)), due = Object.keys(C.ROUND).filter(id => was.has(id) || (C.diffOf(id) >= 4 && C.diffOf(id) <= 8));
   ok(usedR.size === due.length && due.every(id => usedR.has(id)), `every written round rated 4 to 8 is dealt exactly once (${usedR.size} of ${due.length})`); }
-  ok(themed === B.themes.length, 'each themed day runs once: ' + themed);
+  ok(themed === require('../src/served.json').filter(d => d.themed).length && themed === 1, 'the only themed day is the one already played; every later daily is a blend: ' + themed);
   console.log('daily runway: written rounds last to day', lastWritten, '| first day short of four written rounds:', firstGap, '| first computed final: day', firstFillFinal); }
 ok(JSON.stringify(C.dailyPlan(4).modes) === JSON.stringify(['geo', 'hist', 'lang', 'sky', 'est']) && JSON.stringify(C.dailyPlan(5).modes) === JSON.stringify(['life', 'exp', 'arts', 'geo', 'hist']), 'days 4 and 5 between them use all eight games');
 ok(C.dailyPlan(0) === C.dailyPlan(1) && C.dailyPlan(-5) === C.dailyPlan(1), 'days before the start fall back to day 1');

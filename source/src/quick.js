@@ -37,12 +37,12 @@ const MATH = {
   streak(r) {
     const p = pick(r, [60, 70, 80, 85, 90]), n = pick(r, [2, 3, 5, 6]), ans = Math.pow(p / 100, n) * 100;
     return { title: `${n} in a row`, given: [['Chance of making each shot', `${p}%`], ['Shots', String(n)]],
-      prompt: `What is the chance of making ${n === 2 ? 'both' : 'all ' + n}?`, unit: '%', answer: () => ans, input: { type: 'slider', min: 0, max: 100, step: 1 }, tol: { abs: [2.5, 25] }, digits: 1,
+      prompt: `What is the chance of making ${n === 2 ? 'both shots' : 'all ' + n + ' shots'}?`, unit: '%', answer: () => ans, input: { type: 'slider', min: 0, max: 100, step: 1 }, tol: { abs: [2.5, 25] }, digits: 1,
       mental: `Multiply by ${p / 100} once per shot: ${Array.from({ length: n }, (_, i) => fmt(Math.pow(p / 100, i + 1) * 100, 0) + '%').join(', then ')}.`, assumptions: INDEP };
   },
   double(r) {
     const g = pick(r, [2, 3, 4, 5, 6, 8, 9, 12]), ans = Math.log(2) / Math.log(1 + g / 100);
-    return { title: `Doubling at ${g}%`, given: [['Growth', `${g}% a year, compounding`]], prompt: 'How many years until it doubles?', unit: 'years', answer: () => ans,
+    return { title: `Doubling at ${g}%`, given: [['Growth', `${g}% a year, compounding`]], prompt: 'How many years does an amount growing at this rate take to double?', unit: 'years', answer: () => ans,
       input: { type: 'slider', min: 0, max: 60, step: 0.5 }, tol: { rel: [0.06, 0.6] }, digits: 1,
       mental: `The rule of 72: 72 ÷ ${g} = ${whole(72 / g)} years. The exact figure is ${fmt(ans, 1)}.`, assumptions: 'Steady growth, compounded once a year.' };
   },
@@ -54,13 +54,13 @@ const MATH = {
   },
   updown(r) {
     let a, b, ans; do { a = pick(r, [10, 20, 25, 30, 40, 50]); b = pick(r, [10, 20, 25, 30, 40, 50]); ans = ((1 + a / 100) * (1 - b / 100) - 1) * 100; } while (Math.abs(ans) < 0.5);
-    return { title: `Up ${a}, down ${b}`, given: [['First', `up ${a}%`], ['Then', `down ${b}%`]], prompt: 'What is the overall change, in percent?', unit: '%', answer: () => ans,
+    return { title: `Up ${a}, down ${b}`, given: [['First', `up ${a}%`], ['Then', `down ${b}%`]], prompt: 'What is the overall change after these two steps, in percent?', unit: '%', answer: () => ans,
       input: { type: 'slider', min: -60, max: 60, step: 1 }, tol: { abs: [1.5, 20] }, digits: 1,
       mental: `Start at 100. Up ${a}% makes ${100 + a}. Down ${b}% of that takes off ${whole((100 + a) * b / 100)}, leaving ${whole(100 + ans)}: a change of ${ans > 0 ? '+' : '−'}${whole(Math.abs(ans))}%.` };
   },
   convert(r) {
     const km = pick(r, [5, 8, 10, 21.1, 42.2, 50, 80, 100, 160]), ans = km / 1.609344;
-    return { title: `${km} km in miles`, given: [['Distance', `${km} km`]], prompt: 'How far is that in miles?', unit: 'miles', answer: () => ans,
+    return { title: `${km} km in miles`, given: [['Distance', `${km} km`]], prompt: 'How far is this in miles?', unit: 'miles', answer: () => ans,
       input: { type: 'number', unit: 'mi', units: ['mi'], alt: { miles: 1, mile: 1 } }, tol: { rel: [0.03, 0.4] }, digits: 1,
       mental: `A kilometer is about five-eighths of a mile: ${km} ÷ 8 × 5 = ${fmt(km / 8 * 5, 1)}.`, assumptions: 'One mile is exactly 1.609344 km.' };
   },
@@ -99,7 +99,7 @@ const MATH = {
   },
   temp(r) {
     const toF = r() < 0.5, v = toF ? -40 + 5 * Math.floor(r() * 18) : 5 * Math.floor(r() * 23), ans = toF ? v * 9 / 5 + 32 : (v - 32) * 5 / 9, deg = n => `${String(n).replace('-', '−')}°`;
-    return { title: toF ? `${deg(v)}C in Fahrenheit` : `${deg(v)}F in Celsius`, given: [['Temperature', `${deg(v)}${toF ? 'C' : 'F'}`]], prompt: `What is that in ${toF ? 'Fahrenheit' : 'Celsius'}?`, unit: toF ? '°F' : '°C', answer: () => ans,
+    return { title: toF ? `${deg(v)}C in Fahrenheit` : `${deg(v)}F in Celsius`, given: [['Temperature', `${deg(v)}${toF ? 'C' : 'F'}`]], prompt: `What is this temperature in ${toF ? 'Fahrenheit' : 'Celsius'}?`, unit: toF ? '°F' : '°C', answer: () => ans,
       input: { type: 'slider', min: toF ? -60 : -30, max: toF ? 130 : 60, step: 1 }, tol: { abs: [1.5, 20] }, digits: 0,
       mental: toF ? `Multiply by 9, divide by 5, add 32: ${deg(v)} × 9 ÷ 5 is ${whole(v * 9 / 5).replace('-', '−')}, plus 32 gives ${whole(ans).replace('-', '−')}.` : `Take off 32, then multiply by 5 and divide by 9: ${v} − 32 is ${String(v - 32).replace('-', '−')}, and five-ninths of that is ${whole(ans).replace('-', '−')}.`,
       assumptions: 'The exact rule: °F = °C × 9/5 + 32.' };
@@ -141,7 +141,7 @@ const MATH = {
   },
   heart(r) {
     const b = 45 + Math.floor(r() * 76), [nm, span, mins] = pick(r, [['an hour', '1 hour', 60], ['a day', '24 hours', 1440], ['a week', '7 days', 10080]]), ans = b * mins;
-    return { mode: 'life', title: `${b} beats a minute`, given: [['Heart rate', `${b} beats a minute`], ['Period', span]], prompt: `How many times does that heart beat in ${nm}?`, unit: 'beats', answer: () => ans,
+    return { mode: 'life', title: `${b} beats a minute`, given: [['Heart rate', `${b} beats a minute`], ['Period', span]], prompt: `How many times does a heart beat in ${nm} at this rate?`, unit: 'beats', answer: () => ans,
       input: { type: 'number', unit: '', units: [] }, tol: { rel: [0.04, 0.5] }, digits: 0,
       mental: mins === 60 ? `${b} × 60 = ${fmt(ans)}.` : mins === 1440 ? `A day has 24 × 60 = 1,440 minutes. ${b} × 1,440 = ${fmt(ans)}. For a quick figure, ${b} × 1,500 = ${fmt(b * 1500)}.` : `A week has 7 × 1,440 = 10,080 minutes, just over ten thousand. ${b} × 10,080 = ${fmt(ans)}.`,
       assumptions: 'A steady rate for the whole period.' };
@@ -156,7 +156,7 @@ const MATH = {
   },
   scale(r) {
     const N = pick(r, [25000, 50000, 100000, 250000, 500000, 1000000]), cm = (3 + Math.floor(r() * 56)) / 2, ans = cm * N / 100000;
-    return { mode: 'geo', title: `${whole(cm)} cm on a 1:${fmt(N)} map`, given: [['Map scale', `1:${fmt(N)}`], ['Distance on the map', `${whole(cm)} cm`]], prompt: 'How far is that on the ground?', unit: 'km', answer: () => ans,
+    return { mode: 'geo', title: `${whole(cm)} cm on a 1:${fmt(N)} map`, given: [['Map scale', `1:${fmt(N)}`], ['Distance on the map', `${whole(cm)} cm`]], prompt: 'How far is this map distance on the ground?', unit: 'km', answer: () => ans,
       input: { type: 'number', unit: 'km', units: ['km', 'm'], alt: { m: 0.001 } }, tol: { rel: [0.03, 0.4] }, digits: ans < 10 ? 2 : 1,
       mental: `At 1:${fmt(N)}, one centimeter on the map is ${fmt(N)} cm on the ground, which is ${whole(N / 100000)} km. ${whole(cm)} × ${whole(N / 100000)} = ${whole(ans)} km.` };
   },

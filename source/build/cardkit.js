@@ -2,7 +2,8 @@
 // Run when the look changes:  NODE_PATH=$(npm root -g) node build/cardkit.js      (needs the local test server on port 8767)
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs'), zlib = require('zlib'), sharp = require('sharp');
 const W = 1200, H = 630, ROOT = path.join(__dirname, '..');
-const layout = { tagX: 1116, tagY: 60, bigX: 80, bigY: 112, sqX: 650, sqY: 178, sq: 66, gap: 15, lineX: 650, lineY: 372, lineGap: 50 };
+// bigMax: the widest the score may run before it would crowd the squares. A wider one (1,000 and up) is set in BIG4, on the same baseline.
+const layout = { tagX: 1116, tagY: 60, bigX: 80, bigY: 112, bigMax: 530, big4Y: 168, sqX: 650, sqY: 178, sq: 66, gap: 15, lineX: 650, lineY: 372, lineGap: 50 };
 const FONTS = `@font-face{font-family:"Marcellus";src:url(fonts/marcellus.woff2) format("woff2");font-weight:400}@font-face{font-family:"Exo 2";src:url(fonts/exo2.woff2) format("woff2");font-weight:100 900}`;
 const MARK = w => `<svg viewBox="0 0 28 28" width="${w}" height="${w}" aria-hidden="true"><defs><linearGradient id="mk-n" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4de8ff"/><stop offset="1" stop-color="#ff4fa3"/></linearGradient><linearGradient id="mk-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f7a5c"/><stop offset="1" stop-color="#05120c"/></linearGradient><linearGradient id="mk-au" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c9"/><stop offset=".5" stop-color="#ecca74"/><stop offset="1" stop-color="#b98c30"/></linearGradient></defs><rect x="1" y="1" width="26" height="26" rx="7" fill="url(#mk-g)" stroke="url(#mk-n)" stroke-width="1.1"/><text x="14" y="19.3" text-anchor="middle" font-family="Marcellus,Georgia,serif" font-size="14.6" letter-spacing="-.5" fill="url(#mk-au)">DV</text></svg>`;
 const R = [[0, .945], [.14, .885], [.28, .955], [.44, .865], [.57, .945], [.71, .89], [.86, .96], [1, .905]].map(([x, y]) => `${(x * W).toFixed(0)} ${(y * H).toFixed(0)}`);
@@ -13,7 +14,7 @@ const base = TOPO => `<!DOCTYPE html><meta charset="utf-8"><body style="margin:0
 <div style="position:absolute;left:88px;top:398px;font:600 34px/1.35 'Exo 2';color:#e8f0ea">points in the daily run<br><span style="color:#ff4fa3;font-weight:700">Can you beat it?</span></div>
 <div style="position:absolute;left:${layout.sqX}px;top:${layout.sqY - 42}px;font:600 21px 'Exo 2';letter-spacing:.06em;color:#e6c36a">Round by round</div>
 </body>`; // no key to the squares: the line under each score is that round's speed bonus, in italics
-const SETS = { BIG: { font: '400 236px Marcellus', size: 236, chars: '0123456789,?' }, MID: { font: '600 33px "Exo 2"', size: 33, chars: ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz’№−·' }, SMALL: { font: '700 25px "Exo 2"', size: 25, chars: '0123456789+−-,?' }, ITAL: { font: 'italic 600 23px "Exo 2"', size: 23, chars: '0123456789+−-,?' } };
+const SETS = { BIG: { font: '400 236px Marcellus', size: 236, chars: '0123456789,?' }, BIG4: { font: '400 180px Marcellus', size: 180, chars: '0123456789,?' }, MID: { font: '600 33px "Exo 2"', size: 33, chars: ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz’№−·' }, SMALL: { font: '700 25px "Exo 2"', size: 25, chars: '0123456789+−-,?' }, ITAL: { font: 'italic 600 23px "Exo 2"', size: 23, chars: '0123456789+−-,?' } };
 (async () => {
   // contour lines behind the card (src/topo.mjs): a faint gold, every fifth line a little firmer
   const T = await import('../src/topo.mjs'), O = { w: W, h: H, seed: 11, hills: 8, step: 14, levels: 14 }, P = T.pathsOf(T.isolines(T.land(O), O));

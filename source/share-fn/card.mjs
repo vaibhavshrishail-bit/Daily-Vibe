@@ -21,7 +21,9 @@ export function render(kit, row) {
   const L = kit.layout, rounds = Array.isArray(row.rounds) ? row.rounds.slice(0, 5) : [], bands = String(row.detail || '');
   const bonuses = Array.isArray(row.bonuses) && kit.fonts.ITAL ? row.bonuses.slice(0, 5) : []; // each round's speed bonus, in small italics under its score
   text('MID', `Daily № ${row.n}`, L.tagX, L.tagY, DIM, 'right');
-  text('BIG', fmt(row.total), L.bigX, L.bigY, GOLD);
+  // a score of 1,000 or more is too wide for the big type beside the squares: it is set a size smaller, on the same baseline
+  const total = fmt(row.total), small = !!(kit.fonts.BIG4 && L.bigMax && width('BIG', total) > L.bigMax);
+  text(small ? 'BIG4' : 'BIG', total, L.bigX, small ? L.big4Y : L.bigY, GOLD);
   for (let k = 0; k < 5; k++) { const x = L.sqX + k * (L.sq + L.gap), b = bands[k];
     if (b === '2') rect(x, L.sqY, L.sq, L.sq, GOLD); else { frame(x, L.sqY, L.sq, 5, GOLD); if (b === '1') rect(x, L.sqY, L.sq / 2, L.sq, GOLD); }
     if (rounds[k] != null) text('SMALL', fmt(rounds[k]), x + L.sq / 2, L.sqY + L.sq + 10, IVORY, 'center');

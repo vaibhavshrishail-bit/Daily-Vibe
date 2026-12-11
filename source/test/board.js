@@ -3,7 +3,7 @@ const http = require('http');
 const { open } = require('./lib');
 const PORT = 8791, KEY = 'test-key', DAY = '2026-12-05';
 const db = { rows: [], posts: [], fail: false, gets: 0, shares: [], noShare: false, rates: [], failRate: false, backups: {}, saved: null };
-const reset = () => { db.rows = [{ day: DAY, mode: 'daily', name: 'Mira', score: 780, t: 1, device: 'a', detail: '221201' }, { day: DAY, mode: 'daily', name: 'Jonas', score: 455, t: 2, device: 'b' }, { day: DAY, mode: 'endless', name: 'Mira', score: 9, t: 3, device: 'a' }, { day: '2026-12-04', mode: 'daily', name: 'Old Timer', score: 300, t: 0, device: 'c' }]; db.posts = []; db.fail = false; db.gets = 0; db.old = false; db.groups = {}; };
+const reset = () => { db.rows = [{ day: DAY, mode: 'daily', name: 'Mira', score: 780, t: 1, device: 'a', detail: '221201' }, { day: DAY, mode: 'daily', name: 'Jonas', score: 455, t: 2, device: 'b' }, { day: DAY, mode: 'endless', name: 'Mira', score: 9, t: 3, device: 'a' }, { day: '2026-12-04', mode: 'daily', name: 'Old Timer', score: 300, t: 0, device: 'c' }]; db.posts = []; db.fail = false; db.gets = 0; db.old = false; db.groups = {}; db.saves = {}; db.calls = []; db.noSaves = false; db.noShare = false; db.shareDelay = 0; };
 const server = http.createServer((req, res) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, authorization, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
@@ -19,12 +19,13 @@ const server = http.createServer((req, res) => {
     if (u.pathname.endsWith('save_backup')) { db.backups.AB12CD34EF = p.p_payload; db.saved = p; return res.end('"AB12CD34EF"'); }
     const code = String(p.p_code || '').toUpperCase().replace(/[^0-9A-F]/g, ''); res.end(JSON.stringify(db.backups[code] || null)); }); return; }
   if (req.method === 'POST' && u.pathname === '/rest/v1/rpc/rate_round') { let body = ''; req.on('data', c => { body += c; }); req.on('end', () => { if (db.failRate) { res.writeHead(500, { ...cors, 'Content-Type': 'application/json' }); return res.end('{"message":"down"}'); } db.rates.push(JSON.parse(body)); res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end('{"n":3,"avg":6.3}'); }); return; }
-  if (req.method === 'POST' && (u.pathname === '/rest/v1/rpc/new_share' || u.pathname === '/rest/v1/rpc/new_share2')) { let body = ''; req.on('data', c => { body += c; }); req.on('end', () => { db.shares.push(JSON.parse(body)); if (db.noShare) { res.writeHead(400, { ...cors, 'Content-Type': 'application/json' }); return res.end('{"message":"does not add up"}'); } res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end('42'); }); return; }
+  if (req.method === 'POST' && (u.pathname === '/rest/v1/rpc/new_share' || u.pathname === '/rest/v1/rpc/new_share2')) { let body = ''; req.on('data', c => { body += c; }); req.on('end', () => setTimeout(() => { db.shares.push(JSON.parse(body)); if (db.noShare) { res.writeHead(400, { ...cors, 'Content-Type': 'application/json' }); return res.end('{"message":"does not add up"}'); } res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end('42'); }, db.shareDelay || 0)); return; }
   if (req.method === 'POST' && u.pathname === '/rest/v1/rpc/submit_run' && db.old) { res.writeHead(404, cors); return res.end('{}'); } // an older database without the newer function
   if (req.method === 'POST' && (u.pathname === '/rest/v1/rpc/submit_score' || u.pathname === '/rest/v1/rpc/submit_run')) {
     let body = ''; req.on('data', c => { body += c; }); req.on('end', () => {
       const p = JSON.parse(body); p.fn = u.pathname.split('/').pop(); db.posts.push(p);
-      const refuse = /(^|\s)sh[i1]t|fuck/i.test(p.p_name) ? 'name not allowed' : p.p_score > 1500 ? 'score out of range' : ''; if (refuse) { res.writeHead(400, { ...cors, 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ message: refuse })); }
+      const taken = db.rows.some(r => r.device && r.device !== p.p_device && r.name.toLowerCase() === String(p.p_name).toLowerCase()) && !db.rows.some(r => r.device === p.p_device && r.name.toLowerCase() === String(p.p_name).toLowerCase());
+      const refuse = /(^|\s)sh[i1]t|fuck/i.test(p.p_name) ? 'name not allowed' : taken ? 'name not allowed: it belongs to another player' : p.p_score > 1500 ? 'score out of range' : ''; if (refuse) { res.writeHead(400, { ...cors, 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ message: refuse })); }
       const cur = db.rows.find(r => r.day === p.p_day && r.mode === p.p_mode && r.device === p.p_device);
       if (!cur) db.rows.push({ day: p.p_day, mode: p.p_mode, device: p.p_device, name: p.p_name, score: p.p_score, detail: /^[0-2]{5}[01]$/.test(p.p_detail || '') ? p.p_detail : null, t: Date.now() });
       else { cur.name = p.p_name; if (p.p_mode === 'endless') cur.score = Math.max(cur.score, p.p_score); }
@@ -38,6 +39,19 @@ const server = http.createServer((req, res) => {
       const g = db.groups[String(p.p_code).toLowerCase()]; if (!g) return json(400, { message: 'no such group' });
       if (fn === 'join_group') { if (!g.members.includes(p.p_device)) g.members.push(p.p_device); return json(200, g.name); }
       json(200, db.rows.filter(r => r.day === p.p_day && r.mode === p.p_mode && g.members.includes(r.device)).sort((a, b) => b.score - a.score || a.t - b.t).map(r => ({ name: r.name, score: r.score, detail: r.detail || null, updated_at: new Date(r.t).toISOString() })));
+    }); return;
+  }
+  if (req.method === 'POST' && /\/rpc\/(save_progress|find_player|take_player|pull_progress)$/.test(u.pathname)) {
+    let body = ''; req.on('data', c => { body += c; }); req.on('end', () => {
+      const p = JSON.parse(body), fn = u.pathname.split('/').pop(), json = (code, v) => { res.writeHead(code, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify(v)); };
+      db.saves ||= {}; db.calls ||= []; db.calls.push(fn);
+      const runs = dev => db.rows.filter(r => r.device === dev && r.mode === 'daily').map(r => ({ day: r.day, score: r.score, detail: r.detail || null }));
+      const owner = name => { const n = String(name || '').trim().toLowerCase(); const row = db.rows.filter(r => r.name.toLowerCase() === n && r.device).sort((x, y) => y.t - x.t)[0]; if (row) return row.device; return Object.keys(db.saves).find(d => db.saves[d].name.toLowerCase() === n) || null; };
+      if (fn === 'save_progress') { if (db.noSaves) return json(404, {}); const cur = db.saves[p.p_device]; if (!p.p_payload || p.p_payload.dev !== p.p_device) return json(400, { message: 'bad save' });
+        if (cur && cur.rev > (p.p_rev || 0)) return json(200, { rev: cur.rev, stale: true, payload: cur.payload }); db.saves[p.p_device] = { name: p.p_name, payload: p.p_payload, rev: (cur ? cur.rev : 0) + 1 }; return json(200, { rev: db.saves[p.p_device].rev }); }
+      if (fn === 'find_player') { const d = owner(p.p_name); if (!d || d === p.p_device) return json(200, { known: false }); const r = runs(d); return json(200, { known: true, runs: r.length, last: r.map(x => x.day).sort().pop() || null }); }
+      if (fn === 'take_player') { const d = owner(p.p_name); if (!d) return json(200, null); const sv = db.saves[d], row = db.rows.find(r => r.device === d); return json(200, { device: d, name: sv ? sv.name : row.name, rev: sv ? sv.rev : 0, payload: sv ? sv.payload : null, runs: runs(d) }); }
+      const sv = db.saves[p.p_device]; json(200, { rev: sv ? sv.rev : 0, payload: sv && sv.rev > (p.p_rev || 0) ? sv.payload : null, runs: runs(p.p_device) });
     }); return;
   }
   res.writeHead(404, cors); res.end('{}');
@@ -101,7 +115,7 @@ let fails = 0;
     T.ok(/2nd of 3 on today’s board/.test(await page.locator('.rankline').innerText()), 'the result screen shows the standing'); await T.shot('b-summary');
     { await page.evaluate(() => { window.__shared = null; navigator.share = d => { window.__shared = d; return Promise.resolve(); }; });
       T.ok(await page.locator('#dock .btn').count() === 1 && /^Share result$/.test((await page.locator('#dock .btn').innerText()).trim()), 'the one button at the bottom of the result screen is Share result');
-      await T.dock(); const got = await page.evaluate(() => window.__shared); T.ok(got && /\/(c\/42\/\?k=[a-z0-9]+|s\/640\/)$/.test(got.url) && !got.text && await page.locator('.cardview').count() === 0, 'and it sends the link at once: ' + JSON.stringify(got));
+      await T.dock(); const got = await page.evaluate(() => window.__shared); T.ok(got && /\/c\/42\/\?k=[a-z0-9]+$/.test(got.url) && !got.text && await page.locator('.cardview').count() === 0, 'and it sends the link at once: ' + JSON.stringify(got));
       T.ok(await page.locator('details.more').count() === 1 && !(await page.locator('details.more').evaluate(d => d.open)) && !(await page.locator('#share-text').isVisible()) && await page.locator('#view .btn', { hasText: /^Share result$/ }).count() === 0, 'the picture and the text are folded away under “Other ways to share”');
       await page.locator('details.more summary').click(); await page.waitForTimeout(200); await page.locator('details.more .btn', { hasText: 'Picture of the result' }).click(); await page.waitForTimeout(900);
       T.ok(await page.locator('.cardview canvas').count() === 1, 'the picture is still there for anyone who wants it');
@@ -249,6 +263,86 @@ let fails = 0;
     T2.ok(st2.name === 'Vaibhav S' && st2.dev === dev && st2.daily[DAY] && st2.daily[DAY].total === 640 && st2.badges['runs:1'] === 'before' && st2.life.runs === 1, 'after one tap the new phone has the name, the same place on the leaderboard, the run and the milestones');
     T2.ok(/Games/.test(await T2.text()) && /Single Games/.test(await T2.text()) && !/Welcome To Daily Vibe/.test(await T2.text()), 'and opens on the Games tab, with no name to type');
     fails += await T2.done(); }
+
+  // 9. The share button waits for its card. A friend's link once arrived as the plain score card because he tapped Share before the
+  //    card's link had come back; and the rank was missing from cards because the board was read before the score had landed.
+  reset();
+  { const seeded = () => ({ ...base(), name: 'Vaibhav S', how: 1, view: 'daily', out: [{ mode: 'daily', day: DAY, score: 640 }], daily: { [DAY]: finished({ done: true }) } });
+    const stub = page => page.evaluate(() => { window.__shared = null; navigator.share = d => { window.__shared = d; return Promise.resolve(); }; });
+    db.shareDelay = 1500; db.shares = []; db.posts = [];
+    const T = await open({ anon: true, state: seeded(), config }); const { page } = T, btn = page.locator('#dock .btn'); await stub(page); await page.waitForTimeout(500);
+    T.ok(await btn.count() === 1 && await btn.isDisabled() && /^Preparing your card…$/.test((await btn.innerText()).trim()), 'while the card is being registered, the share button says so and cannot be tapped: ' + (await btn.innerText()));
+    await page.waitForFunction(() => !document.querySelector('#dock .btn').disabled, null, { timeout: 5000 });
+    T.ok(/^Share result$/.test((await btn.innerText()).trim()), 'when the card is ready the button reads Share result');
+    await btn.click(); await page.waitForTimeout(200); const got = await page.evaluate(() => window.__shared), sh = db.shares[db.shares.length - 1];
+    T.ok(got && /\/c\/42\/\?k=[a-z0-9]+$/.test(got.url), 'and the first tap sends the card with every round on it, never the plain score link: ' + JSON.stringify(got));
+    T.ok(db.shares.length === 1 && db.posts.length === 1 && sh.p_rank === 2 && sh.p_of === 3, 'the score reached the board first, so the card carries the rank: ' + JSON.stringify({ rank: sh.p_rank, of: sh.p_of }));
+    await T.reload(); await page.waitForTimeout(400); T.ok(!(await btn.isDisabled()) && /^Share result$/.test((await btn.innerText()).trim()) && db.shares.length === 1, 'a card that is already registered is not waited for again: ' + JSON.stringify({ off: await btn.isDisabled(), text: await btn.innerText(), shares: db.shares.length, sc: (await T.state()).daily[DAY].sc }));
+    fails += await T.done();
+    // the numbers cannot be registered: the button opens as soon as that is known, with the plain score card
+    reset(); db.noShare = true;
+    const T2 = await open({ anon: true, state: seeded(), config }); const p2 = T2.page, b2 = p2.locator('#dock .btn'); await stub(p2);
+    await p2.waitForFunction(() => { const b = document.querySelector('#dock .btn'); return b && !b.disabled && /Share result/.test(b.textContent); }, null, { timeout: 5000 });
+    await b2.click(); await p2.waitForTimeout(200); const fb = await p2.evaluate(() => window.__shared);
+    T2.ok(fb && /\/s\/640\/$/.test(fb.url), 'if the card cannot be registered, the plain score card is shared: ' + JSON.stringify(fb));
+    T2.errs.splice(0, T2.errs.length, ...T2.errs.filter(e => !/new_share|400/.test(e))); fails += await T2.done();
+    // no answer at all: sharing is never taken away, the button opens by itself after six seconds
+    reset(); db.shareDelay = 20000;
+    const T3 = await open({ anon: true, state: seeded(), config }); const p3 = T3.page, b3 = p3.locator('#dock .btn'); await stub(p3); await p3.waitForTimeout(4500);
+    T3.ok(await b3.isDisabled(), 'after four and a half seconds with no answer the button is still waiting');
+    await p3.waitForFunction(() => !document.querySelector('#dock .btn').disabled, null, { timeout: 3000 });
+    await b3.click(); await p3.waitForTimeout(200); const late = await p3.evaluate(() => window.__shared);
+    T3.ok(late && /\/s\/640\/$/.test(late.url), 'after six seconds it opens with the plain score card: ' + JSON.stringify(late));
+    fails += await T3.done(); db.shareDelay = 0; }
+
+  // 10. Found again by name. Two players' phones came back as strangers every day: each shared link they opened landed in a browser
+  //     with nothing saved. One typed his name again and replayed the day's run for a second, perfect score.
+  { const OLD = '11111111-2222-4333-8444-555555555555', saved = () => ({ ...base(), name: 'Akshay', dev: OLD, how: 1, daily: { [DAY]: finished({ done: true }) }, life: { runs: 3, top: 640, fin: 2, light: 1, qs: 15, sm: 3, sn: 3, sl: DAY, sweep: 0, allin: 0, hard: 0, nohint: 0, bolt5: 0, games: { geo: 6 } }, badges: { 'runs:1': '2026-12-03' }, seen: { geo: ['nile-fan'] } });
+    const type = async (page, name) => { await page.locator('#player-name').fill(name); await page.locator('#dock .btn').click(); await page.waitForTimeout(500); };
+    // a. a browser with nothing saved, a player with a save: the name brings everything back, and today's run stays played
+    reset(); db.rows.push({ day: DAY, mode: 'daily', name: 'Akshay', score: 640, t: 9, device: OLD, detail: '212211' }); db.saves[OLD] = { name: 'Akshay', payload: saved(), rev: 4 };
+    const T = await open({ anon: true, state: { ...base(), view: 'daily' }, config }); const { page } = T;
+    T.ok(/Welcome To Daily Vibe/.test(await T.text()), 'a browser with nothing saved asks for a name');
+    await type(page, 'akshay'); const t1 = (await T.text()).replace(/\s+/g, ' ');
+    T.ok(/Welcome back\?/.test(t1) && /akshay has played before/i.test(t1) && /1 daily run on the leaderboard, the latest today/.test(t1) && (await T.state()).name === '', 'a name already on the leaderboard is recognized, in any capitals, and nothing is assumed yet: ' + t1.slice(0, 150));
+    await T.shot('k-known');
+    await page.locator('#dock .btn', { hasText: 'That is me' }).click(); await page.waitForTimeout(1200); const st = await T.state();
+    T.ok(st.name === 'Akshay' && st.dev === OLD && st.daily[DAY] && st.daily[DAY].done && st.life.runs === 3 && st.badges['runs:1'] === '2026-12-03' && st.rev === 4, 'That is me: the same player on the leaderboard, with the streak, the badges and today’s run: ' + JSON.stringify({ name: st.name, dev: st.dev, done: st.daily[DAY] && st.daily[DAY].done, runs: st.life && st.life.runs }));
+    T.ok(/640/.test(await T.text()) && !/Start the clock|Round 1 of 5/.test(await T.text()) && await page.locator('.stamp, .verdict, .rankline').count() > 0, 'today’s run opens on its result: it cannot be played again');
+    T.ok(db.posts.length === 0, 'and nothing new was posted to the leaderboard');
+    fails += await T.done();
+    // b. the same, for a player from before saves existed: the place on the leaderboard carries over, and a day already on the board is not offered again
+    reset(); db.rows.push({ day: DAY, mode: 'daily', name: 'Akshay', score: 940, t: 9, device: OLD, detail: '220221' });
+    const T2 = await open({ anon: true, state: { ...base(), view: 'daily' }, config }); const p2 = T2.page;
+    await type(p2, 'Akshay'); await p2.locator('#dock .btn', { hasText: 'That is me' }).click(); await p2.waitForTimeout(900); const s2 = await T2.state(), x2 = (await T2.text()).replace(/\s+/g, ' ');
+    T2.ok(s2.name === 'Akshay' && s2.dev === OLD && s2.played && s2.played[DAY] && s2.played[DAY].score === 940, 'with no save to bring back, the browser still carries on as that player: ' + JSON.stringify({ dev: s2.dev, played: s2.played }));
+    T2.ok(/Already Played Today/.test(x2) && /940 Points/.test(x2) && !/Start the clock/.test(x2) && await p2.locator('.sq i').count() === 6, 'today’s run, already on the board, is shown as played with its squares, and is not offered again: ' + x2.slice(0, 120));
+    await T2.shot('k-played');
+    await p2.locator('.tabs button', { hasText: 'Games' }).click(); await p2.waitForTimeout(300); T2.ok(/Already played: 940 points/.test(await T2.text()), 'the Games tab says so too');
+    await p2.locator('.today .btn').first().click(); await p2.waitForTimeout(300); T2.ok(/Already Played Today/.test(await T2.text()), 'and its button leads to the score, not to a new run');
+    await T2.reload(); T2.ok(/Already Played Today/.test(await T2.text()) && db.posts.length === 0, 'a refresh changes nothing, and no second score is posted');
+    fails += await T2.done();
+    // c. someone else with the same name picks another
+    reset(); db.rows.push({ day: DAY, mode: 'daily', name: 'Akshay', score: 940, t: 9, device: OLD, detail: '220221' });
+    const T3 = await open({ anon: true, state: { ...base(), view: 'daily' }, config }); const p3 = T3.page;
+    await type(p3, 'Akshay'); await p3.locator('#dock .btn', { hasText: 'I am someone else' }).click(); await p3.waitForTimeout(300);
+    T3.ok(/belongs to another player/.test(await p3.locator('.namebox .err').innerText()) && await p3.locator('#player-name').inputValue() === 'Akshay' && (await T3.state()).name === '', 'someone else is sent back to pick a different name');
+    await type(p3, 'Akshay J'); await p3.waitForTimeout(300); T3.ok((await T3.state()).name === 'Akshay J' && (await T3.state()).dev !== OLD && !/Welcome Back/.test(await T3.text()), 'a name nobody holds starts a new player');
+    fails += await T3.done();
+    // d. two browsers, one player: what the first has done reaches the second when it opens
+    reset(); const DEV = '22222222-3333-4444-8555-666666666666';
+    const A = await open({ anon: true, state: { ...base(), name: 'Vaibhav S', dev: DEV, how: 1, view: 'home', out: [{ mode: 'daily', day: DAY, score: 640 }], daily: { [DAY]: finished({ done: true }) } }, config });
+    await A.page.locator('#snd').click(); await A.page.waitForTimeout(5200); // any change is saved after a pause
+    A.ok(db.saves[DEV] && db.saves[DEV].rev === 1 && db.saves[DEV].payload.daily[DAY].done && db.saves[DEV].payload.dev === DEV && db.saves[DEV].payload.free === undefined && (await A.state()).rev === 1, 'a named player’s progress is kept with the leaderboard a few seconds after it changes: ' + JSON.stringify({ rev: db.saves[DEV] && db.saves[DEV].rev }));
+    fails += await A.done();
+    const Bn = await open({ anon: true, state: { ...base(), name: 'Vaibhav S', dev: DEV, how: 1, view: 'daily' }, config }); await Bn.page.waitForTimeout(700); const sb = await Bn.state();
+    Bn.ok(sb.daily[DAY] && sb.daily[DAY].done && sb.rev === 1 && /640/.test(await Bn.text()) && !/Start the clock/.test(await Bn.text()), 'a second browser holding the same player opens on today’s finished run, not on a new one');
+    fails += await Bn.done();
+    // e. a database without saves, and a name another player holds, refused when the score is posted
+    reset(); db.noSaves = true; db.rows.push({ day: DAY, mode: 'daily', name: 'Akshay', score: 940, t: 9, device: OLD, detail: '220221' });
+    const T5 = await open({ anon: true, state: { ...base(), name: 'Akshay', dev: DEV, how: 1, view: 'daily', out: [{ mode: 'daily', day: DAY, score: 640 }], daily: { [DAY]: finished({ done: true }) } }, config }); await T5.page.waitForTimeout(900);
+    T5.ok((await T5.state()).name === '' && db.rows.filter(r => r.name === 'Akshay').length === 1, 'a score under a name that belongs to another player is refused, and the name is asked for again');
+    T5.errs.splice(0, T5.errs.length, ...T5.errs.filter(e => !/submit_run|save_progress|40[04]/.test(e))); fails += await T5.done(); }
 
   server.close();
   console.log(fails ? `${fails} FAILED` : 'LEADERBOARD: ALL CHECKS PASSED'); process.exit(fails ? 1 : 0);

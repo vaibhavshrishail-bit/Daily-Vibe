@@ -5,12 +5,13 @@ import { land, isolines, pathsOf } from './topo.mjs';
 import { Globe } from './globe.js';
 import { EXP } from './exp.js';
 import { quickRound, nextQuick, QUICK, fillRound, fillFinal, levelFor, nextFor, gameCount } from './quick.js';
-import { SITE, OFFLINE, boardOn, fetchBoard, postScore, newDevice, createGroup, joinGroup, fetchGroup, nameOK, newShare, rateRound, saveBackup, loadBackup } from './board.js';
+import { SITE, OFFLINE, boardOn, fetchBoard, postScore, newDevice, createGroup, joinGroup, fetchGroup, nameOK, newShare, rateRound, saveBackup, loadBackup, saveProgress, findPlayer, takePlayer, pullProgress } from './board.js';
 
 const FMT = fmt; // the estimation screens shadow fmt so that years print without a thousands comma
 
 const S = store.data;
-const save = () => store.save();
+let syncT = 0, syncing = null, syncAt = 0, syncDirty = false; // the copy kept with the leaderboard: see “found again by name”
+const save = () => { store.save(); syncSoon(); };
 const view = $('#view'), dockEl = $('#dock');
 const calm = () => S.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 let globe = null;
@@ -22,6 +23,7 @@ if (typeof __CSS__ === 'string' && !document.getElementById('dv-css')) { const s
 // A shared result link (…/s/721/) opens the game in place. Pin the base address, then put the game's own address back in the bar.
 try { const root = new URL('./', document.baseURI), b = document.querySelector('base'); if (b && root.origin === location.origin && root.pathname !== location.pathname) { b.href = root.href; history.replaceState(null, '', root.pathname + location.search + location.hash); } } catch (e) { /* stay where we are */ }
 const ISSUES = 'https://github.com/vaibhavshrishail-bit/Daily-Vibe/issues/new';
+if (S.a2hs && S.a2hsUntil == null) S.a2hsUntil = dayNo() + 7; // put away under the old rule, which was for good: it comes back in a week
 S.best ??= { streak: 0 }; S.asked ??= []; S.groups ??= []; S.out ??= []; S.sent ??= {}; S.name ??= ''; S.dev ||= newDevice(); S.badges ??= {}; S.how ??= S.name || S.run || Object.keys(S.daily || {}).length ? 1 : 0; // anyone who played before the introduction existed skips it
 Object.keys(MODES).forEach(m => { S.seen[m] ??= []; });
 
@@ -74,6 +76,8 @@ function sourcesBlock(r) {
 }
 function stamp(got, max, small) { return el(`<div class="stamp" aria-label="${got} of ${max} points">${got} <small>of ${max}${small ? '<br>' + esc(small) : ''}</small></div>`); }
 function notesList(notes) { return el(`<ol class="notes">${notes.map((n, i) => `<li><span>${i + 1}</span><div>${esc(n)}</div></li>`).join('')}</ol>`); }
+// Two players took the numbered rings on a revealed map for something else. One line says what they are.
+const ringNote = r => r.reveal && /pl-badge/.test(r.reveal.svg || '') ? P('fine ringnote', 'The numbered rings on the map mark the places described below.') : null;
 // Hints. The button to take one sits in two places so that it cannot be missed: in the button bar at the bottom of the screen, beside
 // the answer button, and in the page with the hints already taken.
 const BULB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.300 1 2.200h5.200c0-.900.400-1.700 1-2.200A6 6 0 0 0 12 3z"/></svg>';
@@ -257,7 +261,7 @@ function geoUI(r, ctx) {
     if (kind === 'imgpin' && !A.region) parts.push(P('fine', 'Pin: your guess. Green target: the answer.'));
     if ((kind === 'imgpin' || kind === 'globe') && !A.region) parts.push(P('fine', res.along ? `Your pin is on ${esc(A.along.what)}, which earns ${Math.round(A.along.pct * 100)}% of the round. Full marks needed a pin within ${fmt(A.full)} km of ${esc(A.name)}.` : `Scoring: full marks within ${fmt(A.full)} km of ${esc(A.name)}, then fewer points the farther away the pin lands.`));
     if (kind === 'choice') parts.push(choiceList(A.choices, sv, null, { done: sv.g, correct: A.correct }));
-    parts.push(notesList(r.reveal.notes), P('explain', esc(r.explain)), ...deepBlock(r));
+    parts.push(ringNote(r), notesList(r.reveal.notes), P('explain', esc(r.explain)), ...deepBlock(r));
     if (r.assumptions) parts.push(P('fine', '<b>Assumes:</b> ' + esc(r.assumptions)));
     parts.push(sourcesBlock(r));
     mount(parts); dock(button(ctx.nextLabel, ctx.next));
@@ -302,7 +306,7 @@ function langUI(r, ctx) {
     const parts = [metaRow(ctx.left, MODES[r.mode].name + (r.subject ? ': ' + r.subject : ''), r.mode)];
     if (!sv.r) {
       const lock = button('Lock in answer', commit); lock.disabled = sv.g == null;
-      parts.push(signHTML(false), figHTML(), evHTML(), givenHTML(), el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), cluesHTML(), hintsBlock(r, sv, ctx, draw), choiceList(r.choices, sv, () => { lock.disabled = false; ctx.save(); }));
+      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), signHTML(false), figHTML(), evHTML(), givenHTML(), cluesHTML(), hintsBlock(r, sv, ctx, draw), choiceList(r.choices, sv, () => { lock.disabled = false; ctx.save(); }));
       mount(parts); dock(lock); return;
     }
     const c = r.choices[r.correct], name = c.n ? c.n + (c.tr ? ` (${c.tr})` : '') : c.t;
@@ -349,7 +353,7 @@ function orderUI(r, ctx) {
         lock.disabled = sv.o.length < n;
       };
       paint();
-      parts.push(figHTML(), evHTML(), givenHTML(), el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), hintsBlock(r, sv, ctx, draw), box);
+      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), figHTML(), evHTML(), givenHTML(), hintsBlock(r, sv, ctx, draw), box);
       mount(parts); dock(lock); return;
     }
     parts.push(stamp(sv.r.score, cap(sv.r.hints), sv.r.hints ? `${sv.r.hints} hint${sv.r.hints > 1 ? 's' : ''}` : ''), el(`<h1 class="verdict">${esc(ordWords(sv.r.pct))}${sv.r.pct === 1 ? '.' : '. The right order:'}</h1>`), orderKey(r, sv.o),
@@ -377,7 +381,7 @@ function sortUI(r, ctx) {
       shown.forEach(i => { const row = el(`<div class="srtrow" data-i="${i}"><span class="t">${esc(r.items[i].t)}</span><div class="seg" role="group" aria-label="${esc(r.items[i].t)}">${short.map((b, k) => `<button type="button" data-k="${k}" aria-pressed="${sv.s[i] === k}">${esc(b)}</button>`).join('')}</div></div>`);
         $$('button', row).forEach(b => b.addEventListener('click', () => { sv.s[i] = +b.dataset.k; ctx.save(); $$('button', row).forEach(x => x.setAttribute('aria-pressed', String(x === b))); lock.disabled = sv.s.some(v => v == null); })); box.append(row); });
       lock.disabled = sv.s.some(v => v == null);
-      parts.push(B.figHTML(), B.evHTML(), B.givenHTML(), el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), hintsBlock(r, sv, ctx, draw), box);
+      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), B.figHTML(), B.evHTML(), B.givenHTML(), hintsBlock(r, sv, ctx, draw), box);
       mount(parts); dock(lock); return;
     }
     parts.push(stamp(sv.r.score, cap(sv.r.hints), hintNote(sv)), el(`<h1 class="verdict">${esc(words(sv.r.pct))}.</h1>`), sortKey(r, sv.s), P('explain', esc(r.explain)), ...deepBlock(r), sourcesBlock(r));
@@ -410,7 +414,7 @@ function matchUI(r, ctx) {
         lock.disabled = sv.m.some(v => v == null);
       };
       paint();
-      parts.push(B.figHTML(), B.evHTML(), B.givenHTML(), el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), hintsBlock(r, sv, ctx, draw), P('fine', 'The highlighted one on the left is ready: tap its partner on the right. Tap a matched one to undo it.'), box);
+      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), B.figHTML(), B.evHTML(), B.givenHTML(), hintsBlock(r, sv, ctx, draw), P('fine', 'The highlighted one on the left is ready: tap its partner on the right. Tap a matched one to undo it.'), box);
       mount(parts); dock(lock); return;
     }
     parts.push(stamp(sv.r.score, cap(sv.r.hints), hintNote(sv)), el(`<h1 class="verdict">${good(sv.m) === n ? 'All matched.' : `${good(sv.m)} of ${n} matched. The pairs:`}</h1>`), matchKey(r, sv.m), P('explain', esc(r.explain)), ...deepBlock(r), sourcesBlock(r));
@@ -495,14 +499,14 @@ function estUI(r, ctx) {
     if (sv.st === 0) {
       const c = control('g1'), lock = button('Lock in estimate', () => { if (r.bench) { sv.st = 1; sv.g2 = null; sv.g2t = null; ctx.save(); sfx.pin(); draw(); } else finish(); });
       changed = () => { lock.disabled = !c.ready(); ctx.save(); }; lock.disabled = !c.ready();
-      parts.push(given, el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), c.node, P('sub', inp.type === 'number' ? (inp.units && inp.units.length > 1 ? 'Type a number and pick its unit. The line under the box shows how your answer will be read.' : 'Type a number. Close counts.') : inp.type === 'range' ? 'Pick the range you think it falls in.' : 'Close counts. The nearer you land, the more you score.'));
+      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), given, c.node, P('sub', inp.type === 'number' ? (inp.units && inp.units.length > 1 ? 'Type a number and pick its unit. The line under the box shows how your answer will be read.' : 'Type a number. Close counts.') : inp.type === 'range' ? 'Pick the range you think it falls in.' : 'Close counts. The nearer you land, the more you score.'));
       mount(parts); dock(lock); return;
     }
     if (sv.st === 1) {
       const c = control('g2', inp.type === 'slider' ? sv.g1 : undefined);
       const keep = button(`Keep ${esc(show(sv.g1))}`, () => { sv.g2 = null; finish(); }, 'ghost'), rev = button('Lock in revised', finish);
       changed = () => { rev.disabled = !(c.ready() && sv.g2 !== sv.g1); ctx.save(); }; rev.disabled = !(c.ready() && sv.g2 != null && sv.g2 !== sv.g1);
-      parts.push(given, el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), P('hint', `<b>Second look.</b> ${esc(r.bench())}`), P('sub', `Your first estimate: <b>${esc(show(sv.g1))}</b>. You may revise once. A revised estimate scores at 80%, and the better of your two results counts.`), c.node);
+      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), given, P('hint', `<b>Second look.</b> ${esc(r.bench())}`), P('sub', `Your first estimate: <b>${esc(show(sv.g1))}</b>. You may revise once. A revised estimate scores at 80%, and the better of your two results counts.`), c.node);
       mount(parts); dock(keep, rev); return;
     }
     const exact = inp.type === 'range' ? `${fmt(ans, 0)}%` : unit(minus(fmt(ans, dg)));
@@ -651,22 +655,91 @@ function copyText(t, done = 'Copied') {
 }
 
 // scores wait in a small outbox until they reach the database, so a dead connection loses nothing
+/* ---------------------------------------------------------------- found again by name
+   Browser storage is not a safe place to be the only copy: two players' phones came back as strangers every day, because each shared
+   link they opened landed in a browser with nothing saved. So a named player's progress is also kept with the leaderboard, and a
+   browser that types that name and says "that is me" gets it back: the same place on the board, the streak, the badges, and today's
+   run if it has been played. There is no password. The name is the key. */
+const slim = () => { const c = JSON.parse(JSON.stringify(S)); delete c.free; delete c.join; delete c.place; delete c.late; c.view = 'home'; if (JSON.stringify(c).length > 220000) delete c.asked; return c; };
+function syncSoon() { if (!boardOn() || !S.name) return; syncDirty = true; clearTimeout(syncT); syncT = setTimeout(() => syncNow(), Math.max(4000, 20000 - (Date.now() - syncAt))); } // after a pause, and no more often than every 20 seconds
+function syncNow(now) {
+  if (!boardOn() || !S.name || !(syncDirty || now)) return Promise.resolve();
+  if (syncing) { if (now) syncing.then(() => syncNow(true)); return syncing; }
+  clearTimeout(syncT); syncDirty = false; syncAt = Date.now();
+  return syncing = saveProgress(S.dev, S.name, slim(), S.rev)
+    .then(x => { if (!x) return; if (x.stale && x.payload) { adopt(x.payload, x.rev); syncDirty = true; setTimeout(() => syncNow(), 600); } else if (x.rev) { S.rev = x.rev; store.save(); } })
+    .catch(() => { /* offline, or a database without saves: the browser's own copy carries on */ }).finally(() => { syncing = null; });
+}
+// Two browsers on one phone can hold the same player. What each has done is kept: a finished day beats an unfinished one, counters take
+// the larger figure, and lists are joined. Everything about this visit (the screen, the sound setting, scores waiting to be sent) stays.
+const later = (a, b) => (String(a || '') >= String(b || '') ? a : b);
+function mergeState(T) {
+  if (!T || typeof T !== 'object' || typeof T.daily !== 'object') return false;
+  let changedToday = false; const k0 = today();
+  for (const [k, t] of Object.entries(T.daily || {})) { const m = S.daily[k]; if (!t || !Array.isArray(t.rounds)) continue; if (!m || (!m.done && (t.done || (t.idx || 0) > (m.idx || 0)))) { S.daily[k] = t; if (k === k0) changedToday = true; } }
+  const keys = Object.keys(S.daily).sort(); while (keys.length > 60) delete S.daily[keys.shift()];
+  if (T.life && typeof T.life === 'object') { const L = S.life ||= { games: {} }, theirsLater = String(T.life.sl || '') > String(L.sl || '');
+    for (const [f, v] of Object.entries(T.life)) { if (f === 'games') continue; if (typeof v === 'number') L[f] = f === 'sn' ? (theirsLater ? v : String(T.life.sl || '') === String(L.sl || '') ? Math.max(L[f] || 0, v) : L[f] || 0) : Math.max(L[f] || 0, v); else if (typeof v === 'string') L[f] = later(L[f], v); }
+    L.games ||= {}; for (const [g, v] of Object.entries(T.life.games || {})) L.games[g] = Math.max(L.games[g] || 0, v || 0); }
+  for (const [b, when] of Object.entries(T.badges || {})) if (!S.badges[b]) S.badges[b] = when;
+  for (const [m, list] of Object.entries(T.seen || {})) S.seen[m] = [...new Set([...(S.seen[m] || []), ...(Array.isArray(list) ? list : [])])];
+  if (Array.isArray(T.asked)) for (const sig of T.asked) if (!ASKED.has(sig)) { ASKED.add(sig); S.asked.push(sig); }
+  if (T.best && typeof T.best.streak === 'number') S.best.streak = Math.max(S.best.streak || 0, T.best.streak);
+  if (!S.run && T.run) S.run = T.run;
+  for (const g of T.groups || []) if (g && g.code && !S.groups.some(x => x.code === g.code)) S.groups.push(g);
+  S.how = Math.max(S.how || 0, T.how || 0); if (T.fn) { S.fn ||= {}; for (const [m, n] of Object.entries(T.fn)) S.fn[m] = Math.max(S.fn[m] || 0, n || 0); }
+  if (T.played) noteRuns(Object.entries(T.played).map(([day, v]) => ({ day, ...v })));
+  return changedToday;
+}
+const inRound = () => { const v = S.view || 'daily', D = S.daily[today()]; return v === 'run' || v.startsWith('free:') || v === 'late' || (v === 'daily' && D && !D.done && (D.idx > 0 || D.go || (D.cur && (D.cur.r || D.cur.h)))); };
+function adopt(payload, rev) { const today2 = mergeState(payload); S.rev = rev; store.save(); if (today2 || !inRound()) render(); }
+// Days this player already has on the board that this browser did not see being played. Such a day is not offered again.
+function noteRuns(runs) {
+  let changed = false; S.played ||= {};
+  for (const r of Array.isArray(runs) ? runs : []) { if (!r || !/^\d{4}-\d\d-\d\d$/.test(String(r.day)) || typeof r.score !== 'number') continue; const d = S.daily[r.day];
+    if (d && d.done && !d.late) { if (S.played[r.day]) { delete S.played[r.day]; changed = true; } continue; }
+    if (!S.played[r.day] || S.played[r.day].score !== r.score) { S.played[r.day] = { score: r.score, ...(r.detail ? { detail: r.detail } : {}) }; changed = true; } }
+  return changed;
+}
+// when the game opens: has another browser holding this player saved since, and is today already on the board?
+function pullNow() {
+  if (!boardOn() || !S.name) return Promise.resolve();
+  return pullProgress(S.dev, S.rev).then(x => { if (!x) return; const had = !!(S.played && S.played[today()]); let again = noteRuns(x.runs);
+    if (x.payload) { const t = mergeState(x.payload); S.rev = x.rev; again = again || t || !inRound(); } else if (x.rev > (S.rev || 0)) S.rev = x.rev;
+    store.save(); if (again && (!inRound() || had !== !!(S.played && S.played[today()]) || (S.daily[today()] && S.daily[today()].done))) render(); }).catch(() => { /* offline: play from this browser's copy */ });
+}
+// "That is me": this browser carries on as the named player
+function becomePlayer(p, to) {
+  const played = {}; for (const r of p.runs || []) if (r && r.day && typeof r.score === 'number') played[r.day] = { score: r.score, ...(r.detail ? { detail: r.detail } : {}) };
+  const keep = { mute: S.mute, calm: S.calm, a2hs: S.a2hs, a2hsUntil: S.a2hsUntil };
+  if (p.payload && typeof p.payload === 'object' && typeof p.payload.daily === 'object') {
+    for (const k of Object.keys(played)) if (p.payload.daily[k] && p.payload.daily[k].done && !p.payload.daily[k].late) delete played[k];
+    const next = { ...p.payload, ...keep, name: p.name, dev: p.device, rev: p.rev || 0, played: { ...(p.payload.played || {}), ...played }, how: 1, view: to === 'late' ? 'daily' : to, day: today(), free: null, out: [], v: 1 };
+    try { localStorage.setItem(KEY, JSON.stringify(next)); location.reload(); return; } catch (e) { /* no storage: carry on in memory */ }
+    Object.keys(S).forEach(k => { delete S[k]; }); Object.assign(S, next); S.seen ||= {}; Object.keys(MODES).forEach(m => { S.seen[m] ??= []; }); S.asked ||= []; S.groups ||= []; S.sent ||= {}; S.badges ||= {}; S.best ||= { streak: 0 };
+  } else { S.name = p.name; S.dev = p.device; S.rev = p.rev || 0; S.played = played; S.how = 1; }
+  store.save(); render();
+}
+
 function queueScore(mode, day, score, detail) {
   if (!S.name) return;
   S.out = S.out.filter(e => !(e.mode === mode && e.day === day)); S.out.push({ mode, day, score, ...(detail ? { detail } : {}) }); save(); flushScores();
 }
-let flushing = false;
-async function flushScores() {
-  if (flushing || !boardOn() || !S.name || !S.out.length) return; flushing = true;
+let flushing = null;
+function flushScores() {
+  if (flushing) return flushing; // one already under way: wait for it, so the caller sees the board with this score on it
+  if (!boardOn() || !S.name || !S.out.length) return Promise.resolve();
+  return flushing = sendScores().finally(() => { flushing = null; });
+}
+async function sendScores() {
   for (const e of S.out.slice()) {
     try { await postScore({ ...e, name: S.name, device: S.dev }); S.sent[e.day + '|' + e.mode] = e.score; S.out = S.out.filter(x => !(x.mode === e.mode && x.day === e.day && x.score === e.score)); save(); }
     catch (x) {
-      if (/name not allowed|name required/.test(x.reason || '')) { S.name = ''; save(); toast('That name is not allowed on the leaderboard. Pick another.'); flushing = false; render(); return; }
+      if (/name not allowed|name required/.test(x.reason || '')) { const taken = /another player/.test(x.reason || ''); S.name = ''; save(); toast(taken ? 'That name belongs to another player. Pick another.' : 'That name is not allowed on the leaderboard. Pick another.', taken ? 3200 : 1800); render(); return; }
       if (/does not match|out of range|unknown board/.test(x.reason || '')) { S.out = S.out.filter(q => q !== e && !(q.mode === e.mode && q.day === e.day)); save(); continue; } // it can never be accepted: stop resending it
       break; // no connection, or the board is busy: try again on the next visit
     }
   }
-  flushing = false;
 }
 // everything from today that is worth posting, for a player who has just picked a name
 function queueToday() {
@@ -762,16 +835,27 @@ function showCard(o, text, label, link, better) {
 const siteShort = () => (SITE || 'Daily Vibe').replace(/^https?:\/\//, '').replace(/\/$/, '');
 // Sharing a daily result is one tap: it sends one link, which arrives as a card with the score, the squares and each round on it.
 // That card is drawn from numbers registered with the leaderboard database, so the link is prepared as soon as the result is on screen
-// (the share sheet has to open in the same tap, with no waiting). Until it is ready, or with no database, the link is the plain score card.
-const SHARING = new Set();
+// (the share sheet has to open in the same tap, with no waiting), and the share button is held back for the moment that takes
+// (shareGate). If the numbers cannot be registered, or there is no database, the link is the plain score card.
+const SHARING = new Map(), sleep = ms => new Promise(f => setTimeout(f, ms));
+const shareWanted = D => !!(SITE && boardOn() && D && D.done && D.results.length === 5 && !(D.sc && D.scv === 2)); // scv 2: registered with each round's speed bonus
 function prepShare(D, place) {
   const k = Object.keys(S.daily).find(q => S.daily[q] === D);
-  if (!k || (D.sc && D.scv === 2) || SHARING.has(k) || !(SITE && boardOn()) || D.results.length !== 5 || !D.done) return; // scv 2: registered with each round's speed bonus
+  if (!k || !shareWanted(D)) return Promise.resolve();
+  if (SHARING.has(k)) return SHARING.get(k);
   const total = clamp(Math.round(D.total), 0, 1500), rounds = D.results.map(r => r.score), bonus = D.results.reduce((a, r) => a + (r.bonus || 0), 0);
-  SHARING.add(k);
-  newShare({ p_device: S.dev, p_day: k, p_n: D.n, p_total: total, p_rounds: rounds, p_bonus: bonus, p_fin: total - rounds.reduce((a, b) => a + b, 0) - bonus, p_detail: pattern(D),
+  const going = newShare({ p_device: S.dev, p_day: k, p_n: D.n, p_total: total, p_rounds: rounds, p_bonus: bonus, p_fin: total - rounds.reduce((a, b) => a + b, 0) - bonus, p_detail: pattern(D),
     p_rank: place ? place.rank : null, p_of: place ? place.total : null, p_streak: D.late ? 0 : dayStreak(), p_late: !!D.late, p_bonuses: D.results.map(r => r.bonus || 0) })
     .then(code => { if (Number.isInteger(code)) { D.sc = `${code}/?k=${Math.random().toString(36).slice(2, 8)}`; D.scv = 2; save(); } }).catch(() => { /* the plain link still works */ }).finally(() => SHARING.delete(k));
+  SHARING.set(k, going); return going;
+}
+// A share button waits for its card: it is held, saying so, until the link is ready. It opens anyway after six seconds, with the
+// plain score link, so a slow or missing connection never takes sharing away.
+function shareGate(btn, D, ready) {
+  if (!shareWanted(D)) return; const label = btn.textContent; let open = false;
+  const done = () => { if (open) return; open = true; btn.disabled = false; btn.textContent = label; btn.removeAttribute('aria-busy'); };
+  btn.disabled = true; btn.textContent = 'Preparing your card…'; btn.setAttribute('aria-busy', 'true');
+  ready.then(done, done); setTimeout(done, 6000);
 }
 function shareResult(D, place) {
   const total = clamp(Math.round(D.total), 0, 1500), url = SITE ? (D.sc ? `${SITE}c/${D.sc}` : `${SITE}s/${total}/`) : '';
@@ -810,14 +894,20 @@ function a2hsUI() {
     el(`<section class="card"><h3>${esc(where)}</h3><ol class="steps">${steps.map(s => `<li><div>${s}</div></li>`).join('')}</ol>${ios ? '<p class="fine">No “Add to Home Screen” in the list? Scroll to the bottom of it, tap Edit Actions, and switch it on.</p>' : ''}</section>`)];
   if (isInstalled()) parts.splice(2, 0, P('fine', 'You are using the Home Screen app right now.'));
   mount(parts);
-  const btns = [button('Done', () => { S.a2hs = 1; save(); render(); })];
-  if (INSTALL) btns.unshift(button('Install now', () => { const p = INSTALL; INSTALL = null; p.prompt(); S.a2hs = 1; save(); }, 'ghost'));
+  const btns = [button('Done', () => { S.a2hs = 1; S.a2hsUntil = dayNo() + 30; save(); render(); })];
+  if (INSTALL) btns.unshift(button('Install now', () => { const p = INSTALL; INSTALL = null; p.prompt(); S.a2hs = 1; S.a2hsUntil = dayNo() + 30; save(); }, 'ghost'));
   dock(...btns);
 }
-function installNudge() {
-  if (isInstalled() || S.a2hs || !Object.values(S.daily).some(d => d.done)) return null;
-  const box = el('<section class="card nudge"><div class="a2hs"><img src="apple-touch-icon.png" alt="" width="56" height="56"><div><h3>Put Daily Vibe on your Home Screen</h3><p class="explain">Its own icon, one tap to open, full screen.</p></div></div></section>');
-  const row = el('<div class="row"></div>'); row.append(button('Show me how', () => { a2hsUI(); header(); }, 'small'), button('Not now', () => { S.a2hs = 1; save(); box.remove(); }, 'ghost small')); box.append(row);
+// The card is offered at the top of the first screen, the Games tab and the Personal section, and again on a finished run, to anyone
+// who is not already in the Home Screen app. "Not now" puts it away for three days; saying the steps are done, for thirty.
+const a2hsDue = () => !isInstalled() && !((S.a2hsUntil || 0) > dayNo());
+function installNudge(top) {
+  if (!a2hsDue()) return null;
+  if (top === 'bar') { // one line, for the top of the first screen, where the name box must stay in view
+    const bar = el('<section class="a2hsbar" aria-label="Add Daily Vibe to your Home Screen"><img src="apple-touch-icon.png" alt="" width="40" height="40"><p><b>Add Daily Vibe to your Home Screen</b><span>One tap to open, and your name and streak stay on this phone.</span></p></section>');
+    bar.append(button('How', () => { a2hsUI(); header(); }, 'small')); return bar; }
+  const box = el(`<section class="card nudge${top ? ' top' : ''}" aria-label="Add Daily Vibe to your Home Screen"><div class="a2hs"><img src="apple-touch-icon.png" alt="" width="56" height="56"><div><h3>Add Daily Vibe to your Home Screen</h3><p class="explain">One tap to open, full screen, and your name, streak and badges stay on this phone.</p></div></div></section>`);
+  const row = el('<div class="row"></div>'); row.append(button('Show me how', () => { a2hsUI(); header(); }, 'small'), button('Not now', () => { S.a2hsUntil = dayNo() + 3; save(); box.remove(); }, 'ghost small')); box.append(row);
   return box;
 }
 
@@ -881,7 +971,7 @@ function settleJoin() {
 }
 // The player's own section of the Leaderboard tab: badges, record, stats, past runs and settings. Nothing here is a game.
 function personalParts() {
-  const parts = [...badgeBlock(), ...recordBlock()];
+  const parts = [installNudge(true), ...badgeBlock(), ...recordBlock()];
   if (Object.values(S.daily).some(d => d.results && d.results.length)) parts.push(button('Your stats: every game, your speed, your misses', () => { statsUI(); header(); }, 'ghost'));
   parts.push(...pastBlock());
   const tog = el('<div class="toggles"></div>');
@@ -933,8 +1023,9 @@ function boardUI() {
       if (!G) { S.place = { k: day + '|' + BV.mode, score: mine, ...place }; save(); }
       const card = el(`<div class="place"><div class="big">${ord(place.rank)}</div><div class="what"><b>of ${fmt(place.total)} ${isToday ? 'so far today' : 'that day'}</b>${place.ahead != null ? `<span>Ahead of ${place.ahead}% of players</span>` : ''}<span>${fmt(mine)} ${unit}${BV.mode === 'daily' && dayStreak() >= 2 && isToday ? `, ${dayStreak()}-day streak` : ''}</span>${BV.mode === 'daily' && D ? squares(pattern(D)) : ''}</div></div>`);
       const acts = el('<div class="acts"></div>');
-      if (BV.mode === 'daily' && D) prepShare(D, place);
-      acts.append(button('Share my result', () => { if (BV.mode === 'daily' && D) shareResult(D, place); else showCard({ tag: dayLabel(d), big: fmt(mine), bigLabel: 'solid rounds in a row', lines: [`${ord(place.rank)} of ${place.total} in the endless run`], site: siteShort() }, [`Daily Vibe endless run, ${dayLabel(d)}`, `${fmt(mine)} solid rounds in a row`, `${ord(place.rank)} of ${place.total}`, ...(SITE ? [SITE] : [])].join('\n'), 'Endless streak card'); }, 'small'));
+      const mineBtn = button('Share my result', () => { if (BV.mode === 'daily' && D) shareResult(D, place); else showCard({ tag: dayLabel(d), big: fmt(mine), bigLabel: 'solid rounds in a row', lines: [`${ord(place.rank)} of ${place.total} in the endless run`], site: siteShort() }, [`Daily Vibe endless run, ${dayLabel(d)}`, `${fmt(mine)} solid rounds in a row`, `${ord(place.rank)} of ${place.total}`, ...(SITE ? [SITE] : [])].join('\n'), 'Endless streak card'); }, 'small');
+      if (BV.mode === 'daily' && D) shareGate(mineBtn, D, prepShare(D, place)); // the button waits for the card's link
+      acts.append(mineBtn);
       card.append(acts); list.append(card);
     } else list.append(el(`<p class="sub">${esc(explain)}</p>`));
     if (G) list.append(invite());
@@ -1013,24 +1104,52 @@ function go(v) { S.view = v; save(); render(); }
 /* Name first. Nobody starts the daily run, the endless run or a single game without a leaderboard name, so no finished run goes unrecorded.
    The Games and Leaderboard tabs stay open for looking around. */
 function nameUI(to) {
+  let other = null; if (to && typeof to === 'object') { other = to.name; to = to.to; } // sent back from “Welcome back?”: the name belongs to someone else
   const going = to === 'run' ? 'the endless run' : to.startsWith('free:') ? 'this game' : to === 'late' ? 'this run' : 'today’s run';
   const box = el(`<div class="card namebox"><h3>Your leaderboard name</h3><div class="entry"><input id="player-name" type="text" maxlength="20" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go" aria-label="Name shown on the leaderboard" placeholder="Your name or a nickname"></div><p class="err" role="alert" hidden>Type a name to start.</p></div>`);
+  let busy = false;
   const input = $('input', box), err = $('.err', box), start = () => {
     const v = input.value.replace(/\s+/g, ' ').trim().slice(0, 20); if (!v || !nameOK(v)) { err.textContent = v ? 'That name is not allowed. Pick another.' : 'Type a name to start.'; err.hidden = false; input.focus(); return; }
-    S.name = v; save(); queueToday(); render();
+    const fresh = () => { S.name = v; save(); queueToday(); render(); };
+    if (!boardOn()) return fresh();
+    if (busy) return; busy = true; const b = $('.btn', dockEl); if (b) b.disabled = true;
+    // a name already on the leaderboard may be this very player, in a browser that has forgotten them
+    Promise.race([findPlayer(v, S.dev), sleep(5000).then(() => null)]).catch(() => null).then(who => { busy = false; if (b) b.disabled = false; if (who && who.known) knownUI(v, who, to); else fresh(); });
   };
+  if (other) { input.value = other; err.textContent = 'That name belongs to another player. Add an initial, or pick another name.'; err.hidden = false; }
   input.addEventListener('input', () => { err.hidden = true; }); input.addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
-  mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">Welcome to Daily Vibe</h1>'), P('explain', 'A five-round run each day with a wagered Final Clue, the same for everyone. Then an endless run and twelve single games: maps, languages, space, the Earth, nature, the built world, science, history, music, logic and mental math.'),
+  mount([tabs(to === 'daily' ? 'daily' : 'home'), installNudge('bar'), el('<h1 class="h1">Welcome to Daily Vibe</h1>'), P('explain', 'A five-round run each day with a wagered Final Clue, the same for everyone. Then an endless run and fifteen single games, from maps and languages to science, history, music and logic.'),
     box, P('fine', `Your scores in ${going} go on the leaderboard under this name, and anyone who opens the leaderboard can see it. No account and no email. You can change the name later.`)]);
   if (boardOn()) { const have = el('<button type="button" class="linkb">Played on another phone? Bring your progress here</button>'); have.addEventListener('click', () => { moveUI(true); header(); }); view.append(have); }
   dock(button(to === 'run' ? 'Start the endless run' : to.startsWith('free:') ? 'Start playing' : 'Start today’s run', start));
+}
+// The name typed is a player already. If that is this person, the browser carries on as them; if not, they pick another name.
+function knownUI(name, who, to) {
+  const last = who.last ? (who.last === today() ? 'today' : who.last === dayKey(new Date(Date.now() - 864e5)) ? 'yesterday' : 'on ' + dateOf(who.last).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })) : '';
+  const runs = who.runs ? `${who.runs} daily run${who.runs === 1 ? '' : 's'} on the leaderboard${last ? ', the latest ' + last : ''}` : 'a place on the leaderboard';
+  const err = el('<p class="err" role="alert" hidden></p>');
+  mount([tabs(to === 'daily' ? 'daily' : 'home'), el('<h1 class="h1">Welcome back?</h1>'),
+    el(`<div class="card"><h3>${esc(name)} has played before</h3><p class="explain">That name has ${runs}.</p><p class="fine">If that is you, carry on: your place on the leaderboard, your streak and your badges come with you, and a run you have already played today stays played. If it is someone else, pick a different name.</p></div>`), err]);
+  const yes = button(`That is me: carry on as ${esc(name)}`, () => { yes.disabled = no.disabled = true; err.hidden = true;
+    takePlayer(name).then(p => { if (!p || !p.device) throw new Error('gone'); becomePlayer(p, to); }).catch(() => { yes.disabled = no.disabled = false; err.textContent = navigator.onLine === false ? 'You are offline. Try again when you are connected.' : 'That did not work just now. Try again in a minute.'; err.hidden = false; }); });
+  const no = button('I am someone else', () => { nameUI({ to, name }); header(); }, 'ghost');
+  dock(no, yes);
+}
+// Today's run is already on the leaderboard for this player, from a browser this one did not see. It is not offered again.
+function playedUI(p) {
+  const sq = squares(p.detail || '') ? `<p>${squares(p.detail)}</p>` : '';
+  mount([tabs('daily'), metaRow(`Daily № ${dayNo()}`, dayLabel()), el('<h1 class="h1">Already played today</h1>'),
+    el(`<div class="card"><h3>${fmt(p.score)} points</h3>${sq}<p class="explain">${esc(S.name)} finished today’s run in another browser on this phone, or on another phone. A daily run counts once, and the leaderboard keeps that score.</p></div>`),
+    P('fine', 'The endless run and the single games are open, and a new daily run arrives tomorrow.')]);
+  dock(button('See today’s leaderboard', () => go('board')), button('Play a single game', () => go('home'), 'ghost'));
 }
 function render() {
   if (S.day !== today()) { S.day = today(); S.view = 'daily'; save(); }
   const v = S.view || 'daily';
   if (!S.name && v !== 'home' && v !== 'board' && v !== 'me') { nameUI(v); header(); return; }
   if (!S.how && v !== 'home' && v !== 'board' && v !== 'me') { howUI(v); header(); return; }
-  if (v === 'home') homeUI(); else if (v === 'board' || v === 'me') boardUI(); else if (v === 'late' && S.late && S.late < today()) dailyUI(dailyFor(S.late)); else if (v === 'run') runUI(); else if (v.startsWith('free:')) freeUI(v.slice(5)); else { S.view = 'daily'; dailyUI(); }
+  const pl = S.played && S.played[today()], D0 = S.daily[today()];
+  if (v === 'home') homeUI(); else if (v === 'board' || v === 'me') boardUI(); else if (v === 'late' && S.late && S.late < today()) dailyUI(dailyFor(S.late)); else if (v === 'run') runUI(); else if (v.startsWith('free:')) freeUI(v.slice(5)); else if (pl && !(D0 && D0.done)) { S.view = 'daily'; playedUI(pl); } else { S.view = 'daily'; dailyUI(); }
   header();
 }
 /* Speed bonus (daily run only). A solid answer, 60 points or more, earns extra for being quick. Each round opens with its reading
@@ -1085,16 +1204,20 @@ function dailyUI(D = daily()) {
     next: () => { D.idx++; D.cur = {}; save(); render(); } });
   if (D.speed) { tickAt = 0; tick(); speedNote(D); }
 }
-// The single games deal only written rounds that have already appeared in a daily, so nobody meets a daily round early.
+// The single games deal only written rounds that have already appeared in a daily, so nobody meets a daily round early. A round this
+// player met in one of their own daily runs is never dealt again here: it counts as seen, like one already met in a single game.
 const openIds = mode => { const past = new Set(pastRounds(dayNo())); return BANK[mode].filter(r => past.has(r.id)).map(r => r.id); };
+const metInDaily = () => new Set(Object.values(S.daily).flatMap(d => d && Array.isArray(d.rounds) ? d.rounds.slice(0, d.done ? 5 : Math.min(5, (d.idx || 0) + 1)) : []));
+const unseen = (mode, held = []) => { const met = metInDaily(); return openIds(mode).filter(id => !S.seen[mode].includes(id) && !held.includes(id) && !met.has(id)); };
 function freeUI(mode) {
-  // A single game first offers any written rounds of its kind that have already run in a daily, then its own computed questions.
+  // A single game mixes the written rounds of its kind that this player has not met with its own computed questions, in no fixed order.
   const pool = openIds(mode), D = S.daily[today()], held = D && !D.done ? D.rounds : [];
   S.fn ??= {}; S.fn[mode] ??= 0;
   if (!S.free || S.free.mode !== mode || !getRound(S.free.id)) {
-    const left = pool.filter(id => !S.seen[mode].includes(id) && !held.includes(id)); let id = null;
-    if (left.length) { id = left[Math.floor(Math.random() * left.length)]; S.seen[mode].push(id); }
-    else { const got = nextFor(mode, ASKED, S.fn[mode], S.fr || [], 1); if (got) { id = got.id; ASKED.add(got.sig); S.asked.push(got.sig); if (id.startsWith('q:math:')) S.fr = [...(S.fr || []), id.split(':')[2]].slice(-6); } } // arithmetic kinds are spread out
+    const left = unseen(mode, held); let id = null;
+    const computed = () => { const got = nextFor(mode, ASKED, S.fn[mode], S.fr || [], 1); if (got) { id = got.id; ASKED.add(got.sig); S.asked.push(got.sig); if (id.startsWith('q:math:')) S.fr = [...(S.fr || []), id.split(':')[2]].slice(-6); } }; // arithmetic kinds are spread out
+    if (left.length && (gameCount(mode) === 0 || Math.random() < 0.6)) { id = left[Math.floor(Math.random() * left.length)]; S.seen[mode].push(id); }
+    else { computed(); if (!id && left.length) { id = left[Math.floor(Math.random() * left.length)]; S.seen[mode].push(id); } }
     if (!id) { mount([tabs('home'), el(`<h1 class="h1">${esc(MODES[mode].name)}</h1>`), P('explain', gameCount(mode) === 0 && !pool.length ? `${MODES[mode].name} is new. Its questions arrive through the daily run, and each one opens here once its day has passed.` : 'You have answered every question this game has. More arrive with each daily run.')]); dock(button('Back to the games', () => go('home'))); return; }
     S.fn[mode]++; S.free = { mode, id, sv: {}, no: S.fn[mode] }; save();
   }
@@ -1128,7 +1251,7 @@ function finalUI(D) {
     const ok = D.fin.ok;
     parts.push(el(`<div class="stamp">${ok ? '+' : '−'}${fmt(D.wager)}<small>${ok ? 'wager won' : 'wager lost'}</small></div>`), el(`<h1 class="verdict">${ok ? 'Correct: ' : 'It was: '}${esc(F.answer)}</h1>`), P('sub', `You wrote: <b>${esc(D.fin.text)}</b>${D.fin.appeal ? ' (counted on appeal)' : ''}`), el(`<p class="clue">${esc(F.clue)}</p>`), P('explain', esc(F.explain)), ...deepBlock(F), sourcesBlock(F));
     if (!ok) { const a = button('My answer was right: count it', () => { D.fin.ok = true; D.fin.appeal = true; D.total = bank + D.wager; save(); render(); }, 'ghost small'); a.style.alignSelf = 'flex-start'; parts.push(a, P('fine', 'For a spelling the checker missed. An appeal is marked in your shared result.')); }
-    mount(parts); dock(button(D.late ? 'See the result' : 'See today’s result', () => { D.done = true; delete D.cur; if (!D.late) { lifeDaily(D, Object.keys(S.daily).find(q => S.daily[q] === D) || today()); checkBadges(); } save(); if (!D.late) queueScore('daily', today(), D.total, pattern(D)); render(); }));
+    mount(parts); dock(button(D.late ? 'See the result' : 'See today’s result', () => { D.done = true; delete D.cur; if (!D.late) { lifeDaily(D, Object.keys(S.daily).find(q => S.daily[q] === D) || today()); checkBadges(); } save(); if (!D.late) queueScore('daily', today(), D.total, pattern(D)); syncNow(true); render(); }));
   }
 }
 
@@ -1149,7 +1272,7 @@ function modeList() {
   const D = S.daily[today()], held = D && !D.done ? D.rounds : [];
   const box = el('<div class="modes"></div>');
   Object.keys(MODES).forEach(m => {
-    const open = openIds(m), n = open.length, left = open.filter(id => !S.seen[m].includes(id) && !held.includes(id)).length;
+    const open = openIds(m), n = open.length, left = unseen(m, held).length;
     const b = el(`<button type="button" class="mode g-${m}"><svg viewBox="0 0 34 34" aria-hidden="true">${ICON[m]}</svg><div><b>${MODES[m].name}</b> <span>${MODES[m].blurb}</span></div><em>${depth(m)}</em></button>`);
     b.addEventListener('click', () => { if (S.free && S.free.mode !== m) S.free = null; go('free:' + m); }); box.append(b);
   });
@@ -1171,13 +1294,14 @@ function summaryUI(D) {
   const more = el('<details class="more"><summary>Other ways to share</summary><div></div></details>');
   $('div', more).append(P('fine', 'The button at the bottom of the screen sends your result as one link. These are for when a link will not do.'), button('Picture of the result', () => shareCard(D, place), 'ghost'), ta, button('Copy as text', () => copyText(ta.value, 'Copied. No answers in it.'), 'ghost'));
   parts.push(rateBlock(D, key), D.late ? button('Back', () => go('me'), 'ghost') : button(S.name ? 'See today’s leaderboard' : 'Post your score to the leaderboard', () => go('board'), 'ghost'), P('fine', D.late ? 'A past day can be played once, for practice.' : 'The next daily run unlocks at midnight, your time. Missing a day costs nothing.'), more, installNudge(), button('More to play: the endless run and single games', () => go('home'), 'ghost'));
-  mount(parts); dock(button('Share result', () => shareResult(D, place)));
-  if (D.late || !(boardOn() && S.name)) prepShare(D, null);
+  const shareBtn = button('Share result', () => shareResult(D, place)); mount(parts); dock(shareBtn);
   // where the score stands today, once it has reached the board
-  if (boardOn() && S.name && !D.late) flushScores().then(() => fetchBoard(today(), 'daily')).then(data => {
+  const placed = boardOn() && S.name && !D.late ? flushScores().then(() => fetchBoard(today(), 'daily')).then(data => {
     const p = placeIn(data, D.total); if (!p) return; place = p; S.place = { k: today() + '|daily', score: D.total, ...p }; save();
     if (rank.isConnected) { rank.textContent = rankText(p); ta.value = shareText(D, p); }
-  }).catch(() => { /* the result still shares without a rank */ }).finally(() => prepShare(D, place));
+  }).catch(() => { /* the result still shares without a rank */ }) : null;
+  // the card is registered once the rank is known, or after two seconds without it, and the share button waits for the card
+  shareGate(shareBtn, D, (placed ? Promise.race([placed, sleep(2000)]) : Promise.resolve()).then(() => prepShare(D, place)));
 }
 
 /* ---------------------------------------------------------------- map room */
@@ -1209,9 +1333,10 @@ function pastBlock() {
 function homeUI() {
   checkBadges();
   const D = S.daily[today()], n = dayNo();
-  const parts = [tabs('home'), el('<h1 class="h1">Games</h1>')];
-  const card = el(`<div class="today"><p class="n">Daily № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a Final Clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily № ${SPEED_FROM}.`}`}</p></div>`);
-  card.append(button(D && D.done ? 'See today’s result' : D && D.idx > 0 ? 'Pick up where you left off' : 'Start today’s run', () => go('daily')));
+  const parts = [tabs('home'), installNudge(true), el('<h1 class="h1">Games</h1>')];
+  const PL = !(D && D.done) && S.played && S.played[today()];
+  const card = el(`<div class="today"><p class="n">Daily № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points.` : PL ? `Already played: ${fmt(PL.score)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a Final Clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily № ${SPEED_FROM}.`}`}</p></div>`);
+  card.append(button(D && D.done ? 'See today’s result' : PL ? 'See today’s score' : D && D.idx > 0 ? 'Pick up where you left off' : 'Start today’s run', () => go('daily')));
   parts.push(card, runCard(), el('<h2 class="h1" style="font-size:22px">Single games</h2>'), modeList());
   mount(parts); dock();
 }
@@ -1247,7 +1372,7 @@ function reviewUI(D, i, fromGames) {
     parts.push(metaRow(where, MODES[gameOf(res.mode)].name + (r.subject ? ': ' + r.subject : ''), gameOf(res.mode)), exit);
     if (e === 'lang') {
       const B = roundBits(r), c = r.choices[r.correct];
-      parts.push(B.signHTML(true), B.figHTML(), B.evHTML(), B.givenHTML(), asked(r.prompt), B.cluesHTML(), choiceList(r.choices, {}, null, { done: said.g ?? null, correct: r.correct }), mark(),
+      parts.push(asked(r.prompt), B.signHTML(true), B.figHTML(), B.evHTML(), B.givenHTML(), B.cluesHTML(), choiceList(r.choices, {}, null, { done: said.g ?? null, correct: r.correct }), mark(),
         el(`<h1 class="verdict">Answer: <span style="font-family:var(--scripts)">${esc(label(c))}</span></h1>`), ...picked(r.choices, said.g, r.correct));
       if (r.parts) parts.push(el(`<div class="card"><h3>${esc(r.partsTitle || 'In detail')}</h3><div class="parts">${r.parts.map(p => `<span class="n">${esc(p.n)}</span> <span class="tr">${esc(p.tr || '')}</span> <span class="en">${esc(p.en || '')}</span>`).join('')}</div></div>`));
       parts.push(P('explain', esc(r.explain)));
@@ -1260,10 +1385,10 @@ function reviewUI(D, i, fromGames) {
       parts.push(asked(r.prompt), mark(), el(`<h1 class="verdict">Answer: ${esc(name(r.correct))}</h1>`), ...(said.g != null && said.g !== r.correct ? [you(esc(name(said.g)))] : []), spotFigure(r, said.g, true), P('explain', esc(r.explain)));
     } else if (e === 'order') {
       const B = roundBits(r);
-      parts.push(B.figHTML(), B.evHTML(), B.givenHTML(), asked(r.prompt), mark(), el('<h1 class="verdict">The right order</h1>'), orderKey(r, said.o), P('explain', esc(r.explain)));
+      parts.push(asked(r.prompt), B.figHTML(), B.evHTML(), B.givenHTML(), mark(), el('<h1 class="verdict">The right order</h1>'), orderKey(r, said.o), P('explain', esc(r.explain)));
     } else if (e === 'est') {
       const W = estWords(r), inp = r.input, used = said.g2 != null && said.g2 !== said.g1;
-      parts.push(el(`<dl class="given">${r.given.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`), asked(r.prompt));
+      parts.push(asked(r.prompt), el(`<dl class="given">${r.given.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`));
       if (r.bench) parts.push(P('hint', `<b>Second look.</b> ${esc(r.bench())}`));
       parts.push(mark(), el(`<h1 class="verdict">The answer: ${esc(W.exact)}</h1>`));
       if (said.g1 != null) parts.push(you(used ? `${esc(W.show(said.g1))}, then revised to ${esc(W.show(said.g2))}` : esc(W.show(said.g1))));
@@ -1283,7 +1408,7 @@ function reviewUI(D, i, fromGames) {
       parts.push(mark(), el(`<h1 class="verdict">${esc(geoVerdict(r, res))}</h1>`));
       if (said.g != null && kind === 'parallel') parts.push(P('fine', 'Dashed line: your guess. Solid line: the answer.'));
       if (said.g != null && kind === 'imgpin' && !A.region) parts.push(P('fine', 'Pin: your guess. Green target: the answer.'));
-      parts.push(notesList(r.reveal.notes), P('explain', esc(r.explain)));
+      parts.push(ringNote(r), notesList(r.reveal.notes), P('explain', esc(r.explain)));
     } else if (e === 'exp') {
       const X = EXP[r.id], fig = (v, t) => `<figure><div class="stage">${X.panel(v)}</div><figcaption><b>${esc(t)}</b> ${esc(X.caption(v) || '')}</figcaption></figure>`;
       parts.push(el(`<div class="stage">${X.panel('setup')}</div>`), P('explain', esc(r.setup)), asked(r.q1.prompt), choiceList(r.q1.choices, {}, null, { two: false, done: said.a1 ?? null, correct: r.q1.correct }), P('explain', esc(r.r1)),
@@ -1495,7 +1620,7 @@ new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) i
 $('#home').addEventListener('click', () => go(S.view === 'home' ? 'daily' : 'home'));
 $('#menu').addEventListener('click', () => go(S.view === 'home' ? 'daily' : 'home'));
 $('#snd').addEventListener('click', () => { S.mute = !S.mute; save(); header(); if (!S.mute) sfx.pin(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (S.day !== today()) render(); checkBuild(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (syncDirty) syncNow(); return; } if (S.day !== today()) render(); pullNow(); checkBuild(); });
 addEventListener('pageshow', () => checkBuild());
 // The page and this script must come from the same build. A cached page running a newer script shows unstyled screens, so on a
 // mismatch the offline cache is dropped and the page is loaded again from the network, once per build.
@@ -1541,4 +1666,5 @@ if (OFFLINE && !healing && 'serviceWorker' in navigator) {
 }
 lifeInit();
 render();
+pullNow();
 checkBuild();
