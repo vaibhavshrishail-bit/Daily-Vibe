@@ -2,7 +2,7 @@
 // city positions come from Natural Earth's populated-places table (built into cities.js by build/site.js),
 // and every other number is calculated from the inputs shown on screen.
 import { fmt, rng, dailyPlan } from './core.js';
-import { moreRound, moreNext, moreCount, FAMILY as MOREFAM, MODEFAM } from './quick2.js';
+import { moreRound, moreNext, moreCount, moreList, FAMILY as MOREFAM, MODEFAM } from './quick2.js';
 
 const CITIES = window.OXBOW_CITIES || []; // [name, country, lon, lat, 1 if the name needs its country to be unambiguous]
 const pick = (r, a) => a[Math.floor(r() * a.length)];
@@ -383,6 +383,45 @@ export function nextFor(mode, asked, turn = 0, recentMath = [], level = 1) {
     for (let t = 0; t < 60; t++) { const got = nextQuick('math', asked, recentMath, level); if (got && quickRound(got.id).mode === mode) return got; } // Close Enough keeps to plain arithmetic
   }
   return null;
+}
+/* The endless run's ladder. The run has three levels, set by the streak (levelFor above): Level 1 up to a streak of 4, Level 2 from 5,
+   Level 3 from 15. Geography is graded question by question (LEVELS above: better-known cities and wider margins first, two options
+   before four). Every other computed question carries a rating from 1 to 3 by its kind, and a level deals the kinds with its rating:
+     1  a two-way choice, a plain look-up with four options, or a one-step sum
+     2  four options that take a step of working, a sort into two groups, or putting four in order where the facts are well known
+     3  matching, ordering by figures few people carry, estimates with nothing to lean on, and the experiments whose answer goes
+        against the first guess
+   Experiments are rated by the law behind them and the arithmetic questions by their template, so those two games climb as well.
+   The ratings are first estimates, made on December 11, 2026 from the questions themselves, to be corrected from players' ratings. */
+export const RATING = {
+  fam: { exo: 1, day: 1, mon: 1, bin: 2, csr: 2, atb: 2, script: 2, exol: 3, exom: 3,
+    first: 1, era4: 2, evs: 2, ord4: 2, gap: 3, year: 3, evm: 3, bwf: 1, bwo: 2, bwm: 3, elc: 1, elx: 2, elm: 2, elo: 3,
+    gdr: 1, phf: 1, gdm: 2, gdd: 2, gov: 2, phs: 2, cmp: 3, pho: 3, flg: 1, olf: 1, flw: 2, brs: 2, crs: 2, olo: 3, olm: 3,
+    mohs: 1, mohs4: 2, quake: 2, tzd: 2, sun4: 2, mohss: 2, mohso: 3, sun: 3, dayl: 3, solar: 3, pl: 1, pl4: 2, pls: 2, plo: 3, plx: 3,
+    vent: 1, card: 1, grow: 1, mag: 1, dna: 2, charg: 2, don: 2, rec: 2, punn: 2, codon: 3, aa: 3, abo: 3, hw: 3,
+    beat: 1, bar: 1, mixl: 1, foot: 2, metre: 2, key: 2, deg: 2, semi: 2, paper: 2, hex: 2, degm: 3, iv: 3, triad: 3,
+    days: 1, grid: 2, digits: 2, order: 2, liar: 3, scale: 3 },
+  exp: { ohmV: 1, spring: 1, press: 1, resist: 2, wave: 2, boyle: 2, ohmR: 2, lever: 2, float: 2, charles: 2, mix: 2, light: 3, brake: 3, pendL: 3, pendM: 3, fallH: 3, fallM: 3, kepler: 3 },
+  math: { pct: 1, convert: 1, speed: 1, mult: 1, thunder: 1, heart: 1, scale: 1, temp: 2, frac: 2, product: 2, pace: 2, updown: 2, streak: 2, double: 2, halflife: 2, signal: 2, atleast: 3, compound: 3, bayes: 3, fall: 3, semitone: 3 } };
+// the rating of one computed question; null for geography, which is graded by LEVELS instead
+export function ratingOf(id) { const p = String(id).split(':'); return p[1] === 'math' ? RATING.math[p[2]] ?? 2 : p[1] === 'exp' ? RATING.exp[p[2]] ?? 2 : RATING.fam[p[1]] ?? null; }
+let MATHMODE = null; const mathMode = k => (MATHMODE ||= Object.fromEntries(QUICK.templates.map(t => [t, quickRound(`q:math:${t}:1`).mode])))[k];
+// the next question for a game at a level of the ladder: the kinds rated for that level take turns; if the game has none left there,
+// the nearest rating is used (the harder one first), so the run never stalls
+export function nextScaled(mode, asked, turn = 0, recentMath = [], level = 0) {
+  if (mode === 'geo') return nextFor(mode, asked, turn, recentMath, level);
+  const rnd = k => Math.floor(Math.random() * k), fams = GAMEFAM[mode] || [], want = Math.max(0, Math.min(2, level)) + 1;
+  const tpl = w => QUICK.templates.filter(k => mathMode(k) === mode && RATING.math[k] === w);
+  const has = (f, w) => f === 'math' ? tpl(w).length > 0 : f === 'exp' ? Object.values(RATING.exp).includes(w) : (RATING.fam[f] ?? 2) === w;
+  for (const w of [want, ...[1, 2, 3].filter(x => x !== want).sort((a, b) => Math.abs(a - want) - Math.abs(b - want) || b - a)]) {
+    const sub = fams.filter(f => has(f, w));
+    for (let k = 0; k < sub.length; k++) { const f = sub[(turn + k) % sub.length];
+      if (f === 'math') { const all = tpl(w), fresh = all.filter(t => !recentMath.includes(t)), pool = fresh.length ? fresh : all; // the few templates of a level may all be recent: better a recent kind than the wrong level
+        for (let t = 0; t < 40; t++) { const id = `q:math:${pool[rnd(pool.length)]}:${1 + rnd(1e9)}`, sig = quickSig(id); if (!asked.has(sig)) return { id, sig }; } continue; }
+      if (f === 'exp') { const list = (moreList('exp') || []).filter(id => RATING.exp[id.split(':')[2]] === w && !asked.has(id)); if (list.length) { const id = list[rnd(list.length)]; return { id, sig: id }; } continue; }
+      const got = nextQuick(f, asked, recentMath, level); if (got) return got; }
+  }
+  return nextFor(mode, asked, turn, recentMath, level);
 }
 // how many computed questions a game can draw on (a floor: the families too large to list are left out)
 export const gameCount = mode => mode === 'geo' ? (QUICK.count ? QUICK.count.total : 0) : mode === 'est' ? Infinity : moreCount(mode);

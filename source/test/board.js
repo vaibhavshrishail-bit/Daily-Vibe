@@ -150,7 +150,7 @@ let fails = 0;
     T.ok(/See today’s leaderboard/.test(await T.text()), 'summary links to the leaderboard');
     await T.reload(); await page.waitForTimeout(300); T.ok(db.posts.length === 1, 'reloading the summary does not post again');
     // endless: a streak of 2 becomes 3
-    await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('dailyvibe.v1')); d.view = 'run'; d.run = { n: 2, d: 2, pts: 180, streak: 2, q: 0, laps: 0, deck: ['sunlight'], recent: [], day: { k: '2026-12-05', best: 2 }, cur: { id: 'sunlight', no: 3, sv: {} } }; localStorage.setItem('dailyvibe.v1', JSON.stringify(d)); });
+    await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('dailyvibe.v1')); d.view = 'run'; d.runHow = 1; d.run = { n: 2, d: 2, pts: 180, streak: 2, q: 0, laps: 0, deck: ['sunlight'], recent: [], day: { k: '2026-12-05', best: 2 }, cur: { id: 'sunlight', no: 3, sv: {} } }; localStorage.setItem('dailyvibe.v1', JSON.stringify(d)); });
     await T.reload();
     await page.$eval('input[type=range]', e => { e.value = 8.3; e.dispatchEvent(new Event('input', { bubbles: true })); }); await T.dock(); await page.waitForTimeout(700);
     T.ok(db.posts.length === 2 && db.posts[1].p_mode === 'endless' && db.posts[1].p_score === 3, 'a longer streak posts to the endless board ' + JSON.stringify(db.posts.slice(1)));

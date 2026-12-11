@@ -4,7 +4,7 @@ import { $, $$, el, esc, clamp, KM, fmt, store, BANK, ROUND, MODES, dayKey, dayN
 import { land, isolines, pathsOf } from './topo.mjs';
 import { Globe } from './globe.js';
 import { EXP } from './exp.js';
-import { quickRound, nextQuick, QUICK, fillRound, fillFinal, levelFor, nextFor, gameCount } from './quick.js';
+import { quickRound, nextQuick, QUICK, fillRound, fillFinal, levelFor, nextFor, nextScaled, gameCount } from './quick.js';
 import { SITE, OFFLINE, boardOn, fetchBoard, postScore, newDevice, createGroup, joinGroup, fetchGroup, nameOK, newShare, rateRound, saveBackup, loadBackup, saveProgress, findPlayer, takePlayer, pullProgress } from './board.js';
 
 const FMT = fmt; // the estimation screens shadow fmt so that years print without a thousands comma
@@ -51,7 +51,8 @@ const sfx = { pin: () => tone(540, 0.07, 'triangle', 0.04), hint: () => tone(330
 const chime = pct => (pct >= 0.85 ? sfx.good : pct >= 0.4 ? sfx.mid : sfx.miss)();
 
 /* ---------------------------------------------------------------- small UI helpers */
-function mount(nodes) { $$('.sheetwrap').forEach(x => x.remove()); if (globe) { globe.destroy(); globe = null; } view.className = ''; view.replaceChildren(...nodes.filter(Boolean)); window.scrollTo(0, 0); }
+let dress = null; // set by a view that adds its own furniture to every screen it mounts: the endless run's streak strip
+function mount(nodes) { $$('.sheetwrap').forEach(x => x.remove()); if (globe) { globe.destroy(); globe = null; } view.className = ''; view.replaceChildren(...nodes.filter(Boolean)); if (dress) dress(); window.scrollTo(0, 0); }
 function dock(...btns) { const list = btns.filter(Boolean); if (DOCKHINT && list.length) list.unshift(DOCKHINT); DOCKHINT = null; dockEl.replaceChildren(...list); } // a round with hints left puts its hint button first
 function button(label, fn, cls = '') { const b = el(`<button type="button" class="btn ${cls}">${label}</button>`); b.addEventListener('click', fn); return b; }
 function toast(msg, ms = 1800, cls = '') { $$('.toast').forEach(t => t.remove()); const t = el(`<div class="toast${cls ? ' ' + cls : ''}" role="status">${esc(msg)}</div>`); document.body.append(t); setTimeout(() => t.remove(), ms); }
@@ -296,22 +297,24 @@ function roundBits(r) {
   const evHTML = () => r.ev ? el(`<div class="ev${r.ev.length === 1 || r.evWide ? ' one' : ''}">${r.ev.map(e => `<div><span class="n">${esc(e.n)}</span>${e.tr ? `<span class="tr">${esc(e.tr)}</span>` : ''}${e.en ? `<span class="en">${esc(e.en)}</span>` : ''}</div>`).join('')}</div>`) : null;
   const signHTML = showTr => r.sign ? el(`<figure style="margin:0;display:flex;flex-direction:column;gap:6px"><div class="sign">${r.sign.lines.map(l => `<span class="n${l.rtl ? ' rtl' : ''}">${esc(l.n)}</span>`).join('')}</div><figcaption class="fine">${esc(r.sign.cap)}${showTr && r.sign.lines.some(l => l.tr) ? '. Reads: ' + esc([...new Set(r.sign.lines.map(l => l.tr).filter(Boolean))].join(' / ')) : ''}</figcaption></figure>`) : null;
   const cluesHTML = () => r.clues ? notesList(r.clues) : null;
-  return { figHTML, givenHTML, evHTML, signHTML, cluesHTML };
+  // what is on show, named for the player: "Language: Swahili". A round leaves it out only where the name is itself the answer or a hint
+  const showsHTML = () => { if (!r.shows) return null; const at = r.shows.indexOf(': '); return el(at < 0 ? `<p class="shows"><b>${esc(r.shows)}</b></p>` : `<p class="shows">${esc(r.shows.slice(0, at))}: <b>${esc(r.shows.slice(at + 2))}</b></p>`); };
+  return { figHTML, givenHTML, evHTML, signHTML, cluesHTML, showsHTML };
 }
 function langUI(r, ctx) {
   const sv = ctx.sv; sv.h ??= 0;
-  const { figHTML, givenHTML, evHTML, signHTML, cluesHTML } = roundBits(r);
+  const { figHTML, givenHTML, evHTML, signHTML, cluesHTML, showsHTML } = roundBits(r);
   function commit() { const ok = sv.g === r.correct; sv.r = { id: r.id, mode: r.mode, score: ok ? cap(sv.h) : 0, max: 100, hints: sv.h, detail: ok ? 'right' : 'missed', pct: ok ? 1 : 0 }; ctx.commit(sv.r); chime(sv.r.pct); draw(); }
   function draw() {
     const parts = [metaRow(ctx.left, MODES[r.mode].name + (r.subject ? ': ' + r.subject : ''), r.mode)];
     if (!sv.r) {
       const lock = button('Lock in answer', commit); lock.disabled = sv.g == null;
-      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), signHTML(false), figHTML(), evHTML(), givenHTML(), cluesHTML(), hintsBlock(r, sv, ctx, draw), choiceList(r.choices, sv, () => { lock.disabled = false; ctx.save(); }));
+      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), showsHTML(), signHTML(false), figHTML(), evHTML(), givenHTML(), cluesHTML(), hintsBlock(r, sv, ctx, draw), choiceList(r.choices, sv, () => { lock.disabled = false; ctx.save(); }));
       mount(parts); dock(lock); return;
     }
     const c = r.choices[r.correct], name = c.n ? c.n + (c.tr ? ` (${c.tr})` : '') : c.t;
     parts.push(stamp(sv.r.score, cap(sv.r.hints), sv.r.hints ? `${sv.r.hints} hint${sv.r.hints > 1 ? 's' : ''}` : ''), el(`<h1 class="verdict">${sv.r.pct ? 'Correct: ' : 'It was: '}<span style="font-family:var(--scripts)">${esc(name)}</span></h1>`));
-    parts.push(signHTML(true), figHTML(), givenHTML(), cluesHTML(), choiceList(r.choices, sv, null, { done: sv.g, correct: r.correct }));
+    parts.push(showsHTML(), signHTML(true), figHTML(), givenHTML(), cluesHTML(), choiceList(r.choices, sv, null, { done: sv.g, correct: r.correct }));
     if (r.parts) parts.push(el(`<div class="card"><h3>${esc(r.partsTitle || 'In detail')}</h3><div class="parts">${r.parts.map(p => `<span class="n">${esc(p.n)}</span> <span class="tr">${esc(p.tr || '')}</span> <span class="en">${esc(p.en || '')}</span>`).join('')}</div></div>`));
     parts.push(P('explain', esc(r.explain)), ...(r.assumptions ? [P('fine', `<b>Assumes:</b> ${esc(r.assumptions)}`)] : []), ...deepBlock(r), sourcesBlock(r));
     mount(parts); dock(button(ctx.nextLabel, ctx.next));
@@ -336,7 +339,7 @@ function orderKey(r, o) { // the right order, each item with its figure and, whe
 }
 function orderUI(r, ctx) {
   const sv = ctx.sv; sv.h ??= 0; sv.o ??= [];
-  const n = r.items.length, shown = ordShown(r), ends = r.ends || ['First', 'Last'], { figHTML, givenHTML, evHTML } = roundBits(r);
+  const n = r.items.length, shown = ordShown(r), ends = r.ends || ['First', 'Last'], { figHTML, givenHTML, evHTML, showsHTML } = roundBits(r);
   function commit() { const pct = orderPct(sv.o); sv.r = { id: r.id, mode: r.mode, score: Math.round(cap(sv.h) * pct), max: 100, hints: sv.h, detail: ordWords(pct).toLowerCase(), pct }; ctx.commit(sv.r); chime(pct); draw(); }
   function draw() {
     const parts = [metaRow(ctx.left, MODES[r.mode].name + (r.subject ? ': ' + r.subject : ''), r.mode)];
@@ -353,7 +356,7 @@ function orderUI(r, ctx) {
         lock.disabled = sv.o.length < n;
       };
       paint();
-      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), figHTML(), evHTML(), givenHTML(), hintsBlock(r, sv, ctx, draw), box);
+      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), showsHTML(), figHTML(), evHTML(), givenHTML(), hintsBlock(r, sv, ctx, draw), box);
       mount(parts); dock(lock); return;
     }
     parts.push(stamp(sv.r.score, cap(sv.r.hints), sv.r.hints ? `${sv.r.hints} hint${sv.r.hints > 1 ? 's' : ''}` : ''), el(`<h1 class="verdict">${esc(ordWords(sv.r.pct))}${sv.r.pct === 1 ? '.' : '. The right order:'}</h1>`), orderKey(r, sv.o),
@@ -381,7 +384,7 @@ function sortUI(r, ctx) {
       shown.forEach(i => { const row = el(`<div class="srtrow" data-i="${i}"><span class="t">${esc(r.items[i].t)}</span><div class="seg" role="group" aria-label="${esc(r.items[i].t)}">${short.map((b, k) => `<button type="button" data-k="${k}" aria-pressed="${sv.s[i] === k}">${esc(b)}</button>`).join('')}</div></div>`);
         $$('button', row).forEach(b => b.addEventListener('click', () => { sv.s[i] = +b.dataset.k; ctx.save(); $$('button', row).forEach(x => x.setAttribute('aria-pressed', String(x === b))); lock.disabled = sv.s.some(v => v == null); })); box.append(row); });
       lock.disabled = sv.s.some(v => v == null);
-      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), B.figHTML(), B.evHTML(), B.givenHTML(), hintsBlock(r, sv, ctx, draw), box);
+      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), B.showsHTML(), B.figHTML(), B.evHTML(), B.givenHTML(), hintsBlock(r, sv, ctx, draw), box);
       mount(parts); dock(lock); return;
     }
     parts.push(stamp(sv.r.score, cap(sv.r.hints), hintNote(sv)), el(`<h1 class="verdict">${esc(words(sv.r.pct))}.</h1>`), sortKey(r, sv.s), P('explain', esc(r.explain)), ...deepBlock(r), sourcesBlock(r));
@@ -414,7 +417,7 @@ function matchUI(r, ctx) {
         lock.disabled = sv.m.some(v => v == null);
       };
       paint();
-      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), B.figHTML(), B.evHTML(), B.givenHTML(), hintsBlock(r, sv, ctx, draw), P('fine', 'The highlighted one on the left is ready: tap its partner on the right. Tap a matched one to undo it.'), box);
+      parts.push(el(`<h1 class="prompt">${esc(r.prompt)}</h1>`), B.showsHTML(), B.figHTML(), B.evHTML(), B.givenHTML(), hintsBlock(r, sv, ctx, draw), P('fine', 'The highlighted one on the left is ready: tap its partner on the right. Tap a matched one to undo it.'), box);
       mount(parts); dock(lock); return;
     }
     parts.push(stamp(sv.r.score, cap(sv.r.hints), hintNote(sv)), el(`<h1 class="verdict">${good(sv.m) === n ? 'All matched.' : `${good(sv.m)} of ${n} matched. The pairs:`}</h1>`), matchKey(r, sv.m), P('explain', esc(r.explain)), ...deepBlock(r), sourcesBlock(r));
@@ -598,29 +601,56 @@ function pinUI(r, ctx) {
 /* ---------------------------------------------------------------- the endless run
    Every question here is computed: city positions, distances and country areas from map data, and arithmetic from the numbers on screen.
    None of the written rounds is dealt, so the run never overlaps the daily. Each device keeps a record of what it has been asked,
-   and nothing on that record is asked again. Nothing is lost by stopping: the run waits where you left it. */
+   and nothing on that record is asked again. Nothing is lost by stopping: the run waits where you left it.
+   The point of the run is the streak: rounds of 60 points or more in a row. A round under 60 sets it back to 0 and the run goes on.
+   The questions climb with the streak, in three levels (quick.js: levelFor, LEVELS for geography, RATING for every other game), and
+   drop back to Level 1 when the streak breaks. Every round screen says where the player stands, and every reveal says what happened. */
 const SOLID = 60; // a round at or above this keeps the streak going
+const LEVEL_AT = [0, 1, 2].map(l => { let k = 0; while (levelFor(k) < l) k++; return k; }), runLevel = k => levelFor(k || 0) + 1; // the streak at which each level begins: 0, 5, 15
+const LEVEL_SAYS = ['Two-way choices, familiar names and one-step sums', 'Four options, closer calls and a step of working', 'Matching, ordering and estimates with little to lean on'];
+const ladder = R => el(`<div class="ladder" role="group" aria-label="Streak ${R.streak || 0}, level ${runLevel(R.streak)} of 3, best streak ${S.best.streak || 0}"><span>Streak <b>${fmt(R.streak || 0)}</b></span><span>Level <b>${runLevel(R.streak)}</b> of 3</span><span>Best <b>${fmt(S.best.streak || 0)}</b></span></div>`);
+function runDress() { // on every screen of a round: the strip under the round label, and after the answer a line on what the round did to the streak
+  const R = S.run, meta = view.firstElementChild; if (!R || !meta || !meta.classList.contains('meta') || $('.ladder', view)) return;
+  meta.insertAdjacentElement('afterend', ladder(R));
+  const st = $('.stamp', view), c = R.cur && R.cur.st; if (!st || !c) return;
+  const lv = runLevel(c.now), next = LEVEL_AT[lv], more = next ? `${next - c.now} more to Level ${lv + 1}.` : 'This is the top level.';
+  const t = c.now ? (c.up ? `<b>Streak ${c.now}: Level ${lv}.</b> The questions get harder from here.` : `<b>Streak ${c.now}${c.best ? ', a new best' : ''}.</b> ${more}`)
+    : c.was ? `<b>Streak over at ${c.was}.</b> A round under ${SOLID} points starts the count again from 0${runLevel(c.was) > 1 ? ', back on Level 1' : ''}.` : `<b>No streak yet.</b> A round of ${SOLID} points or more starts one.`;
+  st.insertAdjacentElement('afterend', el(`<p class="speedline${c.now ? ' won' : ''}">${t}</p>`));
+}
 const ROTA = ['geo', 'hist', 'lang', 'ideas', 'sky', 'est', 'life', 'matter', 'exp', 'arts', 'logic', 'world', 'earth', 'built']; // Field Guide has written rounds only, so it is not in the endless run // the endless run takes the games strictly in turn, so each gets an equal share
 const ASKED = new Set(S.asked);
 function runDeal() {
   const R = S.run; let got = null;
   R.mc ??= {}; // how many questions each game has dealt in this run: within a game, the kinds of question also take turns
-  for (let k = 0; k < ROTA.length && !got; k++) { const m = ROTA[(R.d + k) % ROTA.length]; got = nextFor(m, ASKED, R.mc[m] || 0, R.recent || [], levelFor(R.streak || 0)); if (got) R.mc[m] = (R.mc[m] || 0) + 1; } // harder as the streak grows
+  for (let k = 0; k < ROTA.length && !got; k++) { const m = ROTA[(R.d + k) % ROTA.length]; got = nextScaled(m, ASKED, R.mc[m] || 0, R.recent || [], levelFor(R.streak || 0)); if (got) R.mc[m] = (R.mc[m] || 0) + 1; } // harder as the streak grows
   if (!got) { const id = `q:math:${QUICK.templates[R.d % QUICK.templates.length]}:${1 + Math.floor(Math.random() * 1e9)}`; got = { id, sig: id }; } // every family spent: unreachable in practice
   ASKED.add(got.sig); S.asked.push(got.sig);
   if (got.id.startsWith('q:math:')) R.recent = [...(R.recent || []).filter(x => !x.includes(':')), got.id.split(':')[2]].slice(-5); // spread the arithmetic types out
   R.d++; R.q = (R.q || 0) + 1; R.cur = { id: got.id, no: R.n + 1, sv: {} }; save();
 }
+// shown once, the first time the run is opened: the goal, how a streak grows and breaks, and the three levels
+function runHowUI(back) {
+  const going = S.run && S.run.n > 0, li = (b, t, d) => `<li><b>${b}</b><div><strong>${d}</strong><span>${t}</span></div></li>`;
+  mount([tabs('home'), metaRow('Endless run', 'How it works'), el('<h1 class="h1">Build the longest streak</h1>'),
+    el(`<ul class="rules">${[`Each round is worth 100 points, and a hint costs ${HINT_COST}.`, `A solid round, ${SOLID} points or more, adds 1 to your streak.`, `A round under ${SOLID} sets the streak back to 0. The run itself goes on for as long as you like.`, 'The longer the streak, the harder the questions. A broken streak starts again on Level 1.'].map(t => `<li>${esc(t)}</li>`).join('')}</ul>`),
+    el(`<div class="card"><h3>Three levels</h3><ul class="lvls">${LEVEL_SAYS.map((t, i) => li(i + 1, esc(t), i ? `From a streak of ${LEVEL_AT[i]}` : `Streak 0 to ${LEVEL_AT[1] - 1}`)).join('')}</ul></div>`),
+    P('fine', 'Your longest streak of the day goes on the Endless Streak leaderboard. Stop whenever you like: the run waits where you left it, and no question comes round twice.')]);
+  dock(button(back ? 'Back' : going ? 'Keep going' : 'Start the endless run', () => { S.runHow = 1; save(); if (back) go('home'); else render(); }));
+}
 function runUI() {
   if (!S.run) S.run = { n: 0, d: 0, pts: 0, streak: 0, q: 0, recent: [], cur: null };
   const R = S.run;
   if (!R.cur || !getRound(R.cur.id)) runDeal();
-  const r = getRound(R.cur.id);
+  const r = getRound(R.cur.id); dress = runDress;
   play(r, { sv: R.cur.sv, left: `Endless run, round ${R.cur.no}`, save, nextLabel: 'Next round',
     commit: res => {
       R.n++; R.pts += res.score;
-      if (res.score >= SOLID) { R.streak++; if (R.streak > S.best.streak) S.best.streak = R.streak; if (!R.day || R.day.k !== today()) R.day = { k: today(), best: 0 }; if (R.streak > R.day.best) { R.day.best = R.streak; queueScore('endless', today(), R.streak); } if (R.streak >= 3) toast(`Streak: ${R.streak} solid rounds`); }
-      else { if (R.streak >= 3) toast(`Streak ends at ${R.streak}`); R.streak = 0; }
+      const was = R.streak || 0, bestWas = S.best.streak || 0;
+      if (res.score >= SOLID) { R.streak = was + 1; if (R.streak > S.best.streak) S.best.streak = R.streak; if (!R.day || R.day.k !== today()) R.day = { k: today(), best: 0 }; if (R.streak > R.day.best) { R.day.best = R.streak; queueScore('endless', today(), R.streak); } }
+      else R.streak = 0;
+      R.cur.st = { was, now: R.streak, up: runLevel(R.streak) > runLevel(was), best: R.streak > bestWas && bestWas > 0 }; // kept with the round, so a refresh on the reveal says the same thing
+      if (R.cur.st.up) toast(`Level ${runLevel(R.streak)}: harder questions`, 2200);
       lifeRound(res); checkBadges(); save(); header();
     },
     next: () => { R.cur = null; save(); render(); } });
@@ -628,8 +658,11 @@ function runUI() {
 const bankSize = () => QUICK.count ? `More than ${fmt(Math.floor(QUICK.count.total / 1e5) * 1e5)}` : 'Thousands of';
 function runCard() {
   const R = S.run, going = R && R.n > 0;
-  const card = el(`<div class="today run"><p class="n">Endless run</p><p>${going ? `${fmt(R.n)} round${R.n === 1 ? '' : 's'} so far, averaging ${fmt(R.pts / R.n)} points. Streak ${R.streak}, best ${S.best.streak}.` : `${bankSize()} computed questions across every game. None repeats, and none comes from the daily.`}</p></div>`);
+  const card = el(`<div class="today run"><p class="n">Endless run</p><p><b>The goal: your longest streak.</b> A round of ${SOLID} points or more adds 1. A round under ${SOLID} sets it back to 0. The questions get harder at a streak of ${LEVEL_AT[1]}, and again at ${LEVEL_AT[2]}.</p></div>`);
+  if (going) card.append(ladder(R));
+  card.append(P('fine', going ? `${fmt(R.n)} round${R.n === 1 ? '' : 's'} so far, averaging ${fmt(R.pts / R.n)} points.` : `${bankSize()} computed questions across every game. None repeats, and none comes from the daily.`));
   card.append(button(going ? 'Keep going' : 'Start the endless run', () => go('run')));
+  if (S.runHow) { const how = el('<button type="button" class="report">How the endless run works</button>'); how.addEventListener('click', () => { dress = null; runHowUI(true); }); card.append(how); } // the first screen again, for anyone who wants the three levels spelled out
   return card;
 }
 
@@ -687,7 +720,7 @@ function mergeState(T) {
   if (T.best && typeof T.best.streak === 'number') S.best.streak = Math.max(S.best.streak || 0, T.best.streak);
   if (!S.run && T.run) S.run = T.run;
   for (const g of T.groups || []) if (g && g.code && !S.groups.some(x => x.code === g.code)) S.groups.push(g);
-  S.how = Math.max(S.how || 0, T.how || 0); if (T.fn) { S.fn ||= {}; for (const [m, n] of Object.entries(T.fn)) S.fn[m] = Math.max(S.fn[m] || 0, n || 0); }
+  S.how = Math.max(S.how || 0, T.how || 0); S.runHow = Math.max(S.runHow || 0, T.runHow || 0); if (T.fn) { S.fn ||= {}; for (const [m, n] of Object.entries(T.fn)) S.fn[m] = Math.max(S.fn[m] || 0, n || 0); }
   if (T.played) noteRuns(Object.entries(T.played).map(([day, v]) => ({ day, ...v })));
   return changedToday;
 }
@@ -1011,7 +1044,7 @@ function boardUI() {
   const unit = BV.mode === 'daily' ? 'points' : 'solid rounds in a row';
   const list = el('<div class="board" aria-live="polite"></div>'); parts.push(list);
   const own = () => mine == null ? '' : `<p class="fine">Your ${BV.mode === 'daily' ? 'score' : 'best streak'} on this device: <b>${fmt(mine)}</b>.</p>`;
-  const explain = (BV.mode === 'daily' ? 'Everyone plays the same five rounds and Final Clue. Your score posts once, when you finish.' : 'The longest run of solid rounds (60 points or more) in the endless run that day.');
+  const explain = (BV.mode === 'daily' ? 'Everyone plays the same five rounds and Final Clue. Your score posts once, when you finish.' : 'The longest streak of solid rounds (60 points or more) in the endless run that day. The questions get harder as a streak grows.');
   const invite = () => { const b = button('Invite friends', () => { const t = inviteText(G); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else copyText(t, 'Invite copied. Paste it to your friends.'); }, 'small'); b.style.alignSelf = 'flex-start'; return b; };
   const empty = msg => { list.innerHTML = `<div class="nobody"><p class="explain">${msg}</p><p class="sub">${esc(explain)}</p>${own()}</div>`; if (G) $('.nobody', list).append(invite()); if (isToday && mine == null) { const b = button(BV.mode === 'daily' ? 'Play today’s run' : 'Start the endless run', () => go(BV.mode === 'daily' ? 'daily' : 'run'), 'small'); b.style.alignSelf = 'flex-start'; $('.nobody', list).append(b); } };
   const fill = data => {
@@ -1147,7 +1180,9 @@ function render() {
   if (S.day !== today()) { S.day = today(); S.view = 'daily'; save(); }
   const v = S.view || 'daily';
   if (!S.name && v !== 'home' && v !== 'board' && v !== 'me') { nameUI(v); header(); return; }
-  if (!S.how && v !== 'home' && v !== 'board' && v !== 'me') { howUI(v); header(); return; }
+  dress = null;
+  if (v === 'run') { if (!S.runHow) { runHowUI(); header(); return; } } // the endless run has its own first screen, which covers the scoring too
+  else if (!S.how && v !== 'home' && v !== 'board' && v !== 'me') { howUI(v); header(); return; }
   const pl = S.played && S.played[today()], D0 = S.daily[today()];
   if (v === 'home') homeUI(); else if (v === 'board' || v === 'me') boardUI(); else if (v === 'late' && S.late && S.late < today()) dailyUI(dailyFor(S.late)); else if (v === 'run') runUI(); else if (v.startsWith('free:')) freeUI(v.slice(5)); else if (pl && !(D0 && D0.done)) { S.view = 'daily'; playedUI(pl); } else { S.view = 'daily'; dailyUI(); }
   header();
@@ -1372,20 +1407,20 @@ function reviewUI(D, i, fromGames) {
     parts.push(metaRow(where, MODES[gameOf(res.mode)].name + (r.subject ? ': ' + r.subject : ''), gameOf(res.mode)), exit);
     if (e === 'lang') {
       const B = roundBits(r), c = r.choices[r.correct];
-      parts.push(asked(r.prompt), B.signHTML(true), B.figHTML(), B.evHTML(), B.givenHTML(), B.cluesHTML(), choiceList(r.choices, {}, null, { done: said.g ?? null, correct: r.correct }), mark(),
+      parts.push(asked(r.prompt), B.showsHTML(), B.signHTML(true), B.figHTML(), B.evHTML(), B.givenHTML(), B.cluesHTML(), choiceList(r.choices, {}, null, { done: said.g ?? null, correct: r.correct }), mark(),
         el(`<h1 class="verdict">Answer: <span style="font-family:var(--scripts)">${esc(label(c))}</span></h1>`), ...picked(r.choices, said.g, r.correct));
       if (r.parts) parts.push(el(`<div class="card"><h3>${esc(r.partsTitle || 'In detail')}</h3><div class="parts">${r.parts.map(p => `<span class="n">${esc(p.n)}</span> <span class="tr">${esc(p.tr || '')}</span> <span class="en">${esc(p.en || '')}</span>`).join('')}</div></div>`));
       parts.push(P('explain', esc(r.explain)));
     } else if (e === 'sort') {
-      parts.push(asked(r.prompt), mark(), el('<h1 class="verdict">The two groups</h1>'), sortKey(r, said.s), P('explain', esc(r.explain)));
+      parts.push(asked(r.prompt), roundBits(r).showsHTML(), mark(), el('<h1 class="verdict">The two groups</h1>'), sortKey(r, said.s), P('explain', esc(r.explain)));
     } else if (e === 'match') {
-      parts.push(asked(r.prompt), mark(), el('<h1 class="verdict">The pairs</h1>'), matchKey(r, said.m), P('explain', esc(r.explain)));
+      parts.push(asked(r.prompt), roundBits(r).showsHTML(), mark(), el('<h1 class="verdict">The pairs</h1>'), matchKey(r, said.m), P('explain', esc(r.explain)));
     } else if (e === 'spot') {
       const name = k => (r.zones.find(z => z.k === k) || {}).t || '';
       parts.push(asked(r.prompt), mark(), el(`<h1 class="verdict">Answer: ${esc(name(r.correct))}</h1>`), ...(said.g != null && said.g !== r.correct ? [you(esc(name(said.g)))] : []), spotFigure(r, said.g, true), P('explain', esc(r.explain)));
     } else if (e === 'order') {
       const B = roundBits(r);
-      parts.push(asked(r.prompt), B.figHTML(), B.evHTML(), B.givenHTML(), mark(), el('<h1 class="verdict">The right order</h1>'), orderKey(r, said.o), P('explain', esc(r.explain)));
+      parts.push(asked(r.prompt), B.showsHTML(), B.figHTML(), B.evHTML(), B.givenHTML(), mark(), el('<h1 class="verdict">The right order</h1>'), orderKey(r, said.o), P('explain', esc(r.explain)));
     } else if (e === 'est') {
       const W = estWords(r), inp = r.input, used = said.g2 != null && said.g2 !== said.g1;
       parts.push(asked(r.prompt), el(`<dl class="given">${r.given.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`));

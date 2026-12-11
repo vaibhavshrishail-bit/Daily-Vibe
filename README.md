@@ -18,8 +18,10 @@ A mobile-first educational arcade. Open it on a phone:
   and +10 within 30, counted from the end of the reading time, a quarter of a second per word on screen. The reading time
   counts down beside the answer button, and the visible clock starts at 0:00 only when it runs out.
 - **Endless run.** Fourteen games strictly in turn, an equal share each (Field Guide, which has written questions only, sits this out). Computed questions only, so it never overlaps the daily: city pins, farther north or south,
-  distances, which is closer, country sizes, outlines, capitals, borders and 21 kinds of calculation. It starts
-  on well-known cities with wide margins and two options, and tightens after 5 and 15 solid rounds in a row.
+  distances, which is closer, country sizes, outlines, capitals, borders and 21 kinds of calculation. The goal is the
+  longest streak of solid rounds (60 points or more); a round under 60 sets the streak back to 0 and the run goes on.
+  The questions climb with the streak in three levels, at streaks of 0, 5 and 15, in every game (see "The endless
+  run's goal and its ladder" below).
   Each device keeps a record of what it has been asked and is never asked the same question twice.
 - **Single games.** Fifteen games playable on their own. Each first offers written rounds that have already run in
   a daily, then its own computed questions, all outside the daily: Geography 3.9 million, Restless Earth 29,441, Night Sky 977,
@@ -131,6 +133,28 @@ A mobile-first educational arcade. Open it on a phone:
   questions and the computed templates that leaned on the boxes ("Which film was it?", "How far is that in miles?") were
   reworded to read on their own, and the experiment templates label their box as the starting values. Map rounds still
   show the map first, and the drawn experiments still show the scene and its description before the question.
+- **Naming what is on show** (December 11, 2026, from a player's note that a round of unnamed foreign words would teach
+  more with the language named). Language Detective rounds now carry a label under the question and again after the
+  answer: "Language: Swahili", "Script: Cyrillic", "Code: Morse code", "Cipher: Caesar". A round's `shows` field holds
+  it. Five written rounds and two computed families keep the name back because it is the answer or a hint (which script
+  is Kannada, which language a name belongs to, which script a word is in); each records the reason in `showsNot`,
+  which is never displayed. `test/unit2.js` holds every written and computed language round to one field or the other
+  and checks that a label never contains the answer; `test/labels.js` checks the screens. The two rounds of Italian
+  music terms in Art Of The Matter are labelled as well.
+- **The endless run's goal and its ladder** (December 11, 2026). The run now says what it is for. The Games tab card
+  leads with the goal and the rule; the first time the run is opened a screen sets out how a streak grows and breaks
+  and the three levels; every round shows a strip with the streak, the level and the best streak; and every reveal
+  says what the round did ("Streak 3. 2 more to Level 2.", "Streak 5: Level 2. The questions get harder from here.",
+  "Streak over at 6. A round under 60 points starts the count again from 0, back on Level 1.").
+  Until this date only geography got harder with the streak. Now every game does. Geography keeps its own table
+  (better-known cities, wider margins and two options first; four options and closer calls later). Every other
+  computed question has a rating from 1 to 3 by its kind (`RATING` in `src/quick.js`): 1 for a two-way choice, a plain
+  look-up or a one-step sum; 2 for four options that take a step of working, sorting, or ordering well-known things;
+  3 for matching, ordering by figures few people carry, estimates with little to lean on, and experiments whose answer
+  goes against the first guess. Experiments are rated by the law behind them and arithmetic by its template. A level
+  deals only its own rating, the kinds taking turns; if a game has nothing left at a level the nearest rating steps in.
+  The ratings are first estimates made from the questions themselves, like the written rounds' difficulty figures.
+  The daily run and the single games do not use the ladder, so no past or future daily changes.
 - **Found again by name** (December 11, 2026). Two players' phones came back as strangers every day: the leaderboard
   shows a new device id for each of their visits, sometimes twice in one day, so the browser that opens a shared link
   on those phones keeps nothing (a private tab or an in-app browser would do that; it could not be confirmed from

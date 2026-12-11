@@ -45,8 +45,10 @@ let fails = 0;
     fails += await T.done(); }
   { const T = await open({ state: { ...base(), view: 'run' }, anon: true, date: at(8) }); const { page } = T;
     await page.locator('#player-name').fill('Mira'); await T.dock();
-    T.ok(/How To Play/.test(await T.text()) && /Start the endless run/.test(await page.locator('#dock').innerText()) && !(await T.state()).run, 'a visitor headed for the endless run reads it too');
-    await T.dock(); T.ok(!!(await T.state()).run && /Endless run, round 1/.test(await T.text()), 'and then lands in the endless run');
+    T.ok(/Build The Longest Streak/.test(await T.text()) && /Three Levels/.test(await T.text()) && !/How To Play/.test(await T.text()) && /Start the endless run/.test(await page.locator('#dock').innerText()) && !(await T.state()).run, 'a visitor headed for the endless run reads that run’s own rules instead');
+    await T.dock(); T.ok(!!(await T.state()).run && (await T.state()).runHow === 1 && /Endless run, round 1/.test(await T.text()), 'and then lands in the endless run');
+    await page.locator('#menu').click(); await page.waitForTimeout(300); await page.locator('.tabs button', { hasText: 'Today' }).click(); await page.waitForTimeout(300);
+    T.ok(/How To Play/.test(await T.text()) && /Start today’s run/.test(await page.locator('#dock').innerText()), 'the daily run’s how-to still greets them the first time they open it');
     fails += await T.done(); }
   { const T = await open({ state: base(), date: at(8) }); const s = await T.state();
     T.ok(s.how === 1 && !/How To Play/.test(await T.text()) && /Today’s Run/.test(await T.text()), 'a player who already had a name is not stopped by it');

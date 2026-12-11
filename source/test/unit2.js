@@ -225,6 +225,39 @@ ok(Q.quickRound('q:exo:fi:99999') === null && Q.quickRound('q:first:5:4') === nu
 }
 for (const mode of ['geo', 'lang', 'est', 'exp', 'hist', 'sky', 'earth', 'life', 'arts', 'built', 'ideas', 'matter', 'world']) { const asked = new Set(), kinds = new Set(); let n = 0; for (let t = 0; t < 300; t++) { const got = Q.nextFor(mode, asked, t, [], 1); if (!got) break; const r = Q.quickRound(got.id); ok(r && !asked.has(got.sig) && (r.mode === mode || (mode === 'geo' && r.mode === 'pin')), `${mode}: ${got.id} is new and belongs to the game`); asked.add(got.sig); kinds.add(got.id.split(':')[1] + (got.id.startsWith('q:math') || got.id.startsWith('q:exp') ? ':' + got.id.split(':')[2] : '')); n++; }
   ok(n === 300 && kinds.size >= (mode === 'geo' ? 6 : mode === 'built' ? 3 : mode === 'hist' || mode === 'sky' || mode === 'matter' ? 4 : 5), `${mode}: 300 questions in a row without a repeat, ${kinds.size} kinds`); }
+// ---- Language Detective says what is on show: every round names the language, script or code the player is looking at,
+// or records why it does not (the name is the answer, or a hint). The label never contains the answer.
+{ const B = window.OXBOW_BANK || window.BANK, flatL = t => String(t || '').toLowerCase(), langFams = Object.keys(M.FAMILY).filter(f => M.FAMILY[f] === 'lang' && all[f]);
+  const check = r => { ok(!!r.shows !== !!r.showsNot, r.id + ': names what is on show, or says why not');
+    if (r.shows) { ok(/^[A-Z][^:]+: \S/.test(r.shows), r.id + ': label reads "Kind: name"'); const name = flatL(r.shows.split(': ')[1]);
+      if (r.choices) { const c = r.choices[r.correct], ans = [c.t, c.n, c.tr].filter(Boolean).map(flatL); ok(r.prompt.includes(r.shows.split(': ')[1]) || ans.every(t => t.length < 3 || (!name.includes(t) && !t.includes(name))), r.id + ': the label does not give the answer, or says only what the question already says'); }
+      if (r.pairs) ok(r.pairs.every(p => !name.includes(flatL(p[1]))), r.id + ': the label does not give a pair away'); } };
+  B.lang.forEach(check); let nq = 0, named = 0;
+  for (const f of langFams) for (const id of all[f]) { const r = Q.quickRound(id); check(r); nq++; if (r.shows) named++; }
+  for (const f of ['exol', 'script']) ok(all[f].every(id => !Q.quickRound(id).shows), f + ': the language or script is the answer, so it is not named');
+  ok(B.lang.filter(r => r.showsNot).map(r => r.id).sort().join() === 'bengali-script,dutch-kill,hindustani,kannada-script,namaste', 'the five written rounds that keep the name back');
+  ok(['a-dynamics', 'a-tempo'].every(id => B.arts.find(r => r.id === id).shows === 'Language of the markings: Italian'), 'the two rounds of Italian music terms name the language');
+  console.log('language labels:', B.lang.filter(r => r.shows).length, 'of', B.lang.length, 'written rounds;', named, 'of', nq, 'computed questions'); }
+// ---- the endless run's ladder: every kind of computed question has a rating, every game has kinds at all three levels,
+// and a draw at a level returns that level's rating, from the right game, without repeating
+{ const R = Q.RATING, in13 = v => v === 1 || v === 2 || v === 3, games = Object.keys(Q.GAMEFAM).filter(g => g !== 'geo' && g !== 'field');
+  const rated = Object.keys(M.FAMILY).filter(f => f !== 'exp'); // the experiments are rated kind by kind, below
+  ok(rated.every(f => in13(R.fam[f])) && Object.keys(R.fam).every(f => M.FAMILY[f]), 'every family has a rating from 1 to 3, and no rating names a family that does not exist: ' + rated.filter(f => !in13(R.fam[f])).concat(Object.keys(R.fam).filter(f => !M.FAMILY[f])).join(' '));
+  const kinds = [...new Set(all.exp.map(id => id.split(':')[2]))]; ok(kinds.every(k => in13(R.exp[k])) && Object.keys(R.exp).every(k => kinds.includes(k)), 'every experiment kind has a rating');
+  ok(Q.QUICK.templates.every(t => in13(R.math[t])) && Object.keys(R.math).every(t => Q.QUICK.templates.includes(t)), 'every arithmetic template has a rating');
+  ok(Q.ratingOf('q:pin:3') === null && Q.ratingOf('q:ns:1:2') === null && Q.ratingOf('q:first:1:2') === 1 && Q.ratingOf('q:math:bayes:5') === 3 && Q.ratingOf('q:exp:kepler:0') === 3 && Q.ratingOf('q:scale:1') === 3 && Q.ratingOf('q:math:scale:1') === 1, 'ratingOf reads the family, the experiment kind or the template; geography has none');
+  ok([0, 4, 5, 14, 15, 99].map(Q.levelFor).join() === '0,0,1,1,2,2', 'levels begin at streaks of 0, 5 and 15');
+  const seen = {};
+  for (const g of games) for (const lv of [0, 1, 2]) { const asked = new Set(), fams = new Set(); let bad = 0, n = 0;
+    for (let t = 0; t < 60; t++) { const got = Q.nextScaled(g, asked, t, [], lv); if (!got) break; const r = Q.quickRound(got.id); n++; asked.add(got.sig); fams.add(got.id.split(':')[got.id.startsWith('q:math:') || got.id.startsWith('q:exp:') ? 2 : 1]);
+      if (!r || r.mode !== g || Q.ratingOf(got.id) !== lv + 1) bad++; }
+    ok(n === 60 && asked.size === 60 && bad === 0, `${g}, level ${lv + 1}: 60 questions in a row, all of that game and that rating, none repeated (${n} dealt, ${bad} off)`); seen[g + (lv + 1)] = fams.size; }
+  // geography climbs by its own table: two options and well-known cities first, four options from Level 2
+  { const asked = new Set(); let two = 0, four = 0; for (let t = 0; t < 40; t++) { const a = Q.nextScaled('geo', asked, 1, [], 0), b = Q.nextScaled('geo', asked, 1, [], 2); if (a && a.id.startsWith('q:ns:')) two++; if (b && b.id.startsWith('q:n4:')) four++; }
+    ok(two === 40 && four === 40, `geography: the latitude question has two options on Level 1 and four on Level 3 (${two}, ${four})`); }
+  // when a level's kinds are used up, the nearest rating steps in, so the run never stalls
+  { const asked = new Set(M.moreList('bwf')); const got = Q.nextScaled('built', asked, 0, [], 0); ok(got && Q.ratingOf(got.id) === 2, 'a game with nothing left on Level 1 deals from Level 2: ' + (got && got.id)); }
+  console.log('ladder: kinds on show per game and level', JSON.stringify(seen)); }
 const total = m => Q.gameCount(m);
 console.log('questions per game:', JSON.stringify({ lang: total('lang'), exp: total('exp'), hist: total('hist'), sky: total('sky'), earth: total('earth'), life: total('life'), arts: total('arts') }), '| by family:', JSON.stringify(counts));
 ok(['lang', 'exp', 'hist', 'sky', 'earth', 'life', 'arts', 'built'].every(m => total(m) >= 400), 'every game has at least 400 computed questions');

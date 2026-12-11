@@ -30,7 +30,7 @@ function exoRound(id, l, i) {
   const row = EXO[i], name = row && row[1][l]; if (!name) return null;
   const r = seeded(id), others = shuffle(EXIDX[l].filter(k => k !== i && flat(EXO[k][1][l]) !== flat(name)), r); if (others.length < 5) return null;
   const wrong = others.slice(0, 3), evd = others.slice(3, 5), opts = shuffle([i, ...wrong], r);
-  return base(id, 'lang', { title: `${LANG(l)}: ${name}`, tag: 'Country names', ev: evd.map(k => ({ n: EXO[k][1][l], en: EXO[k][0] })),
+  return base(id, 'lang', { title: `${LANG(l)}: ${name}`, tag: 'Country names', shows: `Language: ${LANG(l)}`, ev: evd.map(k => ({ n: EXO[k][1][l], en: EXO[k][0] })),
     prompt: `In ${LANG(l)}, which of these countries is called “${name}”?`, choices: opts.map(k => ({ t: EXO[k][0] })), correct: opts.indexOf(i),
     hints: [`In English its name begins with ${row[0][0]}.`], partsTitle: `These four in ${LANG(l)}`, parts: opts.map(k => ({ n: EXO[k][1][l], en: EXO[k][0] })),
     explain: `${row[0]}. “${name}” is the ${LANG(l)} name for it.`, sources: [MLE, CLDR] });
@@ -40,7 +40,7 @@ function exolRound(id, i, l) {
   const row = EXO[i], name = row && row[1][l]; if (!name || !EXOL(l)) return null;
   const r = seeded(id), rivals = shuffle(Object.keys(row[1]).filter(k => k !== l && EXOL(k) && flat(row[1][k]) !== flat(name)).sort(), r); if (rivals.length < 3) return null;
   const opts = shuffle([l, ...rivals.slice(0, 3)], r);
-  return base(id, 'lang', { title: `${row[0]}: ${name}`, tag: 'Which language', prompt: `“${name}” is the name for ${row[0]} in one of these languages. Which one?`,
+  return base(id, 'lang', { title: `${row[0]}: ${name}`, tag: 'Which language', showsNot: 'the language is the answer', prompt: `“${name}” is the name for ${row[0]} in one of these languages. Which one?`,
     choices: opts.map(k => ({ t: LANG(k) })), correct: opts.indexOf(l), partsTitle: `${row[0]} in these four`, parts: opts.map(k => ({ n: row[1][k], en: LANG(k) })),
     explain: `${LANG(l)}. The other three languages each have their own name for ${row[0]}, listed above.`, sources: [MLE, CLDR] });
 }
@@ -49,14 +49,14 @@ function calRound(id, kind, l, k) {
   const set = (kind === 'day' ? WORDS.days : WORDS.months)[l], EN = kind === 'day' ? DAYS : MONTHS; if (!set || !(k < EN.length)) return null;
   const r = seeded(id), rest = shuffle(EN.map((e, i) => i).filter(i => i !== k), r), evd = rest.slice(0, 2).sort((a, b) => a - b), opts = [k, ...rest.slice(2, 5)].sort((a, b) => a - b);
   const hint = kind === 'day' ? (k === 0 || k === 6 ? 'It is one of the two weekend days.' : 'It falls between Monday and Friday.') : `It is in the ${k < 6 ? 'first' : 'second'} half of the year.`;
-  return base(id, 'lang', { title: `${LANG(l)}: ${set[k]}`, tag: kind === 'day' ? 'Days of the week' : 'Months', ev: evd.map(i => ({ n: set[i], en: EN[i] })),
+  return base(id, 'lang', { title: `${LANG(l)}: ${set[k]}`, tag: kind === 'day' ? 'Days of the week' : 'Months', shows: `Language: ${LANG(l)}`, ev: evd.map(i => ({ n: set[i], en: EN[i] })),
     prompt: `In ${LANG(l)}, which ${kind === 'day' ? 'day' : 'month'} is “${set[k]}”?`, choices: opts.map(i => ({ t: EN[i] })), correct: opts.indexOf(k), hints: [hint],
     partsTitle: `The ${kind === 'day' ? 'week' : 'year'} in ${LANG(l)}`, parts: set.map((n, i) => ({ n, en: EN[i] })), explain: `${EN[k]}. The full ${kind === 'day' ? 'week' : 'year'} in ${LANG(l)} is listed above.`, sources: [CLDR, DFNS] });
 }
 const SCRIPT = { Arabic: 'Arabic', Armenian: 'Armenian', Bengali: 'Bengali', Cyrillic: 'Cyrillic', Devanagari: 'Devanagari', Ethiopic: 'Ethiopic', Georgian: 'Georgian', Greek: 'Greek', Gujarati: 'Gujarati', Gurmukhi: 'Gurmukhi', Han: 'Chinese characters', Hangul: 'Hangul', Hebrew: 'Hebrew', Khmer: 'Khmer', Lao: 'Lao', Myanmar: 'Burmese', Sinhala: 'Sinhala', Tamil: 'Tamil', Telugu: 'Telugu', Thaana: 'Thaana', Thai: 'Thai', Tibetan: 'Tibetan', Kannada: 'Kannada', Malayalam: 'Malayalam' };
 function scriptRound(id, i) {
   const o = WORDS.own[i]; if (!o || !SCRIPT[o[2]]) return null; const [country, text, sc, language] = o;
-  return base(id, 'lang', { title: `A script: ${country}`, tag: 'Scripts', ev: [{ n: text, en: 'A country’s name' }], prompt: 'Which script is this written in?', ...four(id, SCRIPT[sc], Object.values(SCRIPT)),
+  return base(id, 'lang', { title: `A script: ${country}`, tag: 'Scripts', showsNot: 'the script is the answer, and the language would point to it', ev: [{ n: text, en: 'A country’s name' }], prompt: 'Which script is this written in?', ...four(id, SCRIPT[sc], Object.values(SCRIPT)),
     explain: `${SCRIPT[sc]}. Every letter in it belongs to that script in the Unicode standard. It is the name of ${country} in ${language}.`, sources: [MLE, CLDR, { t: 'Unicode script properties', u: 'https://www.unicode.org/reports/tr24/' }] });
 }
 
@@ -214,7 +214,7 @@ function evmRound(id, ix) { // four events and their four years
 const EXM = Object.fromEntries(EXL.filter(l => l !== 'ru').map(l => [l, EXIDX[l].filter(i => flat(EXO[i][1][l]).slice(0, 3) !== flat(EXO[i][0]).slice(0, 3))]));
 function exomRound(id, l, ix) {
   const pool = EXM[l]; if (!pool || ix.some(i => !pool.includes(i))) return null; const pairs = ix.map(i => [EXO[i][1][l], EXO[i][0]]); if (new Set(pairs.map(p => flat(p[0]))).size !== 4) return null;
-  return matching(id, 'lang', { title: `Four countries in ${LANG(l)}`, tag: 'Country names', prompt: `Match each ${LANG(l)} name to its country.`, pairs, hints: [`“${pairs[0][0]}” is ${pairs[0][1]}.`, `“${pairs[1][0]}” is ${pairs[1][1]}.`], explain: `In ${LANG(l)}: ${pairs.map(p => `${p[0]} is ${p[1]}`).join('; ')}.`, sources: [MLE, CLDR] });
+  return matching(id, 'lang', { title: `Four countries in ${LANG(l)}`, tag: 'Country names', shows: `Language: ${LANG(l)}`, prompt: `Match each ${LANG(l)} name to its country.`, pairs, hints: [`“${pairs[0][0]}” is ${pairs[0][1]}.`, `“${pairs[1][0]}” is ${pairs[1][1]}.`], explain: `In ${LANG(l)}: ${pairs.map(p => `${p[0]} is ${p[1]}`).join('; ')}.`, sources: [MLE, CLDR] });
 }
 /* Built World: dated works, each from the page of its own name, read on December 8, 2026. The same four ways to play as the history table. */
 export const WORKS = [['the Great Pyramid of Giza is built', -2600, 'Great_Pyramid_of_Giza'], ['the Pantheon in Rome is completed', 126, 'Pantheon,_Rome'], ['Hagia Sophia is completed', 537, 'Hagia_Sophia'], ['the dome of Florence Cathedral is finished', 1436, 'Florence_Cathedral'],
@@ -630,22 +630,22 @@ export const CSHIFT = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 export const caesar = (w, s) => [...w].map(c => String.fromCharCode((c.charCodeAt(0) - 65 + s + 26) % 26 + 65)).join('');
 export const atbash = w => [...w].map(c => String.fromCharCode(155 - c.charCodeAt(0))).join('');
 const cipherRound = (id, w, code, o) => { const word = CWORDS[w], g = w - w % 4, opts = shuffle(CWORDS.slice(g, g + 4), seeded(id));
-  return base(id, 'lang', { title: o.title, tag: 'Ciphers', ev: [{ n: code, en: 'the message' }, { n: o.key, en: o.rule }], prompt: 'What does the message say?', choices: opts.map(t => ({ t })), correct: opts.indexOf(word),
+  return base(id, 'lang', { title: o.title, tag: 'Ciphers', shows: o.shows, ev: [{ n: code, en: 'the message' }, { n: o.key, en: o.rule }], prompt: 'What does the message say?', choices: opts.map(t => ({ t })), correct: opts.indexOf(word),
     hints: [o.hint, `The second letter, ${code[1]}, stands for ${word[1]}.`], partsTitle: 'Letter by letter', parts: [...word].map((c, i) => ({ n: code[i], en: c })), explain: `${word}. ${o.why} ${[...word].join(', ')}.`, sources: [o.src] }); };
 function csrRound(id, w, s) { // read a word whose letters were all moved the same number of places
   if (!CWORDS[w] || !CSHIFT.includes(s)) return null; const code = caesar(CWORDS[w], s), n = plural(s, 'place');
-  return cipherRound(id, w, code, { title: 'A Caesar cipher', key: `Shift ${s}`, rule: `the rule: every letter was moved ${n} along the alphabet, and after Z comes A again`, hint: `To read it, move each letter ${n} back.`, why: `Moving each letter of ${code} back ${n} gives`, src: SRC_CAESAR });
+  return cipherRound(id, w, code, { title: 'A Caesar cipher', shows: 'Cipher: Caesar', key: `Shift ${s}`, rule: `the rule: every letter was moved ${n} along the alphabet, and after Z comes A again`, hint: `To read it, move each letter ${n} back.`, why: `Moving each letter of ${code} back ${n} gives`, src: SRC_CAESAR });
 }
 function atbRound(id, w) { // read a word written in Atbash
   if (!CWORDS[w]) return null; const code = atbash(CWORDS[w]);
-  return cipherRound(id, w, code, { title: 'An Atbash cipher', key: 'A ↔ Z', rule: 'the rule: B ↔ Y, C ↔ X, and so on through the alphabet', hint: 'A letter that is third from the end stands for the third letter of the alphabet.', why: `Swapping each letter of ${code} for the one the same distance from the other end of the alphabet gives`, src: SRC_ATBASH });
+  return cipherRound(id, w, code, { title: 'An Atbash cipher', shows: 'Cipher: Atbash', key: 'A ↔ Z', rule: 'the rule: B ↔ Y, C ↔ X, and so on through the alphabet', hint: 'A letter that is third from the end stands for the third letter of the alphabet.', why: `Swapping each letter of ${code} for the one the same distance from the other end of the alphabet gives`, src: SRC_ATBASH });
 }
 export const BIN_N = Array.from({ length: 55 }, (_, i) => i + 9).filter(n => n !== 37 && n !== 16 && n !== 32); // 37 is asked in a written question; 16 and 32 have a single 1
 function binRound(id, dir, n) { // dir 0: read a binary number. dir 1: write a number in binary
   if (!BIN_N.includes(n) || dir > 1) return null; const b = n.toString(2), len = b.length, rev = parseInt([...b].reverse().join(''), 2), places = [...b].map((c, i) => c === '1' ? 2 ** (len - 1 - i) : 0).filter(Boolean);
   const wrong = shuffle([...new Set([rev, n ^ 1, n ^ 2, n ^ 4, n ^ 8])].filter(x => x !== n && x.toString(2).length === len), seeded(id)).slice(0, 3); if (wrong.length < 3) return null;
   const vals = [n, ...wrong].sort((x, y) => x - y), show = x => dir ? x.toString(2) : String(x), ev = [{ n: '32 16 8 4 2 1', en: 'what each place is worth, left to right' }, { n: '101 = 5', en: 'an example: 4 + 0 + 1' }], sum = places.join(' + ');
-  return base(id, 'lang', { title: dir ? 'Writing a number in binary' : 'Reading a binary number', tag: 'Computer codes', ev, prompt: dir ? `How is the number ${n} written in binary?` : `What is the binary number ${b} in ordinary numbers?`, choices: vals.map(x => ({ t: show(x) })), correct: vals.indexOf(n),
+  return base(id, 'lang', { title: dir ? 'Writing a number in binary' : 'Reading a binary number', tag: 'Computer codes', shows: 'Number system: binary', ev, prompt: dir ? `How is the number ${n} written in binary?` : `What is the binary number ${b} in ordinary numbers?`, choices: vals.map(x => ({ t: show(x) })), correct: vals.indexOf(n),
     hints: dir ? [`Start with the largest place value that fits into ${n}: it is ${places[0]}.`, `${n} = ${sum}.`] : ['Add up the place values wherever there is a 1.', `There ${places.length === 1 ? 'is a 1 in the place' : 'are 1s in the places'} worth ${andJoin(places)}.`],
     partsTitle: 'The sum', parts: [{ n: b, en: sum }, { n: sum, en: String(n) }], explain: dir ? `${b}. ${n} is ${sum}, so there is a 1 in ${places.length === 1 ? 'that place' : 'each of those places'} and a 0 in every other.` : `${n}. There ${places.length === 1 ? 'is a 1 in the place' : 'are 1s in the places'} worth ${andJoin(places)}${places.length > 1 ? `, and ${sum} = ${n}` : ''}.`, sources: [SRC_BIN] });
 }

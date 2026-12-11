@@ -13,6 +13,8 @@ async function open(opts = {}) {
   await page.addInitScript(css => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); }); }, FONT_CSS);
   // most tests are about play, not about joining: they start with a name already chosen unless they ask to be a new visitor
   if (opts.state && opts.state.name === undefined && !opts.anon) opts.state = { ...opts.state, name: 'Tester', dev: '99999999-aaaa-4bbb-8ccc-dddddddddddd' };
+  // likewise the endless run's own first screen: seen already, unless a test is about it
+  if (opts.state && opts.state.runHow === undefined && !opts.anon) opts.state = { ...opts.state, runHow: 1 };
   if (opts.state) await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('dailyvibe.v1', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(opts.state));
   // tests never talk to the real leaderboard: config.js is swapped for a blank one, or for one a test supplies
   await page.route('**/config.js*', route => route.fulfill({ contentType: 'text/javascript', body: 'window.DAILY_VIBE=' + JSON.stringify(opts.config || { site: 'https://example.test/daily-vibe/' }) + ';' }));
