@@ -1092,8 +1092,9 @@ function boardUI() {
       card.append(acts); list.append(card);
     } else list.append(el(`<p class="sub">${esc(explain)}</p>`));
     if (G) list.append(invite());
-    const ol = el(`<ol class="rows reg">${data.map((e, i) => { const me = S.name && e.name === S.name && e.score === mine, rank = data.filter(q => q.score > e.score).length + 1; return `<li${me ? ' class="me"' : ''}><span class="k${rank <= 3 ? ' top' : ''}">${rank}</span> <span class="who">${esc(e.name)}${me ? '<em>you</em>' : ''}${pz ? (/^[0-2]{5}$/.test(e.detail || '') ? PZ.sq(e.detail) : '') : squares(e.detail)}</span> <span class="v">${fmt(e.score)}</span></li>`; }).join('')}</ol>`);
+    const ol = el(`<ol class="rows reg">${data.map((e, i) => { const me = S.name && e.name === S.name && e.score === mine, rank = data.filter(q => q.score > e.score).length + 1; return `<li${me ? ' class="me"' : ''}><span class="k${rank <= 3 ? ' top' : ''}">${rank}</span> <span class="who">${esc(e.name)}${me ? '<em>you</em>' : ''}${pz ? (/^[0-2]{5}$/.test(e.detail || '') ? PZ.sq(e.detail) : '') : squares(e.detail)}</span> <span class="v">${BV.mode === 'daily' ? starHTML(e.score) : ''}${fmt(e.score)}</span></li>`; }).join('')}</ol>`);
     list.append(ol);
+    if (BV.mode === 'daily' && data.some(e => kudos(e.score))) list.append(P('fine starkey', '★ 500 points or more: a good score. ★★ 1,000 or more: a great score.'));
     const sb = button('Share this board', () => {
       const top = data.slice(0, 5).map((e, i) => ({ rank: data.filter(q => q.score > e.score).length + 1, name: e.name, score: e.score, me: S.name && e.name === S.name && e.score === mine }));
       if (place && place.rank > 5) top[4] = { rank: place.rank, name: S.name, score: mine, me: true };
@@ -1227,7 +1228,7 @@ const speedRules = () => SPEED.map(t => `+${t[1]} within ${t[0]} seconds`).join(
 function startUI(D) {
   const parts = [tabs('daily'), metaRow(`Daily Trivia № ${D.n}`, dayLabel()), el('<h1 class="h1">Today’s trivia</h1>'),
     P('explain', 'Five rounds from five different games, then a Final Clue with a wager. Everyone gets the same run today.'),
-    el(`<ul class="rules"><li><b>Not sure? Take a hint.</b> ${esc(HINT_PRICE)} A right answer after two hints can still earn the speed bonus.</li><li><b>The Final Clue is the hardest question of the day.</b> It has no hints, so wager what you can afford to lose.</li></ul>`),
+    el(`<ul class="rules"><li><b>Not sure? Take a hint.</b> ${esc(HINT_PRICE)} A right answer after two hints can still earn the speed bonus.</li><li><b>The Final Clue is the hardest question of the day.</b> It has no hints, so wager what you can afford to lose.</li><li><b>500 points or more is a good score.</b> 1,000 or more is a great one.</li></ul>`),
     el(`<div class="card"><h3>Speed bonus</h3><ul class="speedtiers">${SPEED.map(t => `<li><b>+${t[1]}</b> <span>${esc(t[2])}</span> <span>within ${t[0]} seconds</span></li>`).join('')}<li><b>+0</b> <span>Slow Solve</span> <span>after 30 seconds</span></li></ul><p class="fine">Every question begins with reading time: a quarter of a second for every word on screen. It counts down beside the answer button, and the clock starts at 0:00 only when it runs out. The bonus needs 60 points or more on the round. The Final Clue has no clock.</p></div>`)];
   mount(parts); dock(button('Start the clock', () => { D.go = 1; save(); render(); }));
 }
@@ -1330,10 +1331,16 @@ function finalUI(D) {
 /* ---------------------------------------------------------------- result and share text (no answers in it) */
 const SQ = ['□', '◧', '■'];
 // four lines at most: the day and score, a square per round with a diamond for the Final Clue, standing and streak, and the address
+/* What a Daily Trivia total earns. The owner's benchmark (December 11, 2026): 500 points or more is a good score, 1,000 or more a great
+   one. One star and two. The marks sit beside the score wherever a daily total is shown: the result, the leaderboard, past days, share text. */
+const KUDOS = [null, { name: 'Good Score', at: 500, say: '500 points or more.' }, { name: 'Great Score', at: 1000, say: '1,000 points or more: the top mark.' }];
+const kudos = total => total >= KUDOS[2].at ? 2 : total >= KUDOS[1].at ? 1 : 0;
+const starHTML = total => { const k = kudos(total); return k ? `<span class="kstar k${k}" role="img" aria-label="${KUDOS[k].name}">${'★'.repeat(k)}</span>` : ''; };
+const kudosBanner = total => { const k = kudos(total); return k ? el(`<div class="kudos k${k}"><span class="kstar" aria-hidden="true">${'★'.repeat(k)}</span><p><b>${KUDOS[k].name}</b> ${KUDOS[k].say}</p></div>`) : null; };
 function shareText(D, place) {
   const streak = dayStreak(), speed = D.results.reduce((a, r) => a + (r.bonus || 0), 0);
   const bits = [...(D.late ? ['played late, for practice'] : []), ...(place ? [`${ord(place.rank)} of ${fmt(place.total)}`] : []), ...(streak >= 2 && !D.late ? [`${streak}-day streak`] : []), ...(speed ? [`speed bonus +${speed}`] : []), ...(D.fin.appeal ? ['final counted on appeal'] : [])];
-  return [`Daily Vibe Trivia № ${D.n}: ${fmt(D.total)} pts`, `${D.results.map(r => SQ[band(r.score)]).join(' ')} ${D.fin.ok ? '◆' : '◇'}`, ...(bits.length ? [bits.join(', ')] : []), ...(SITE ? [SITE] : [])].join('\n');
+  return [`Daily Vibe Trivia № ${D.n}: ${fmt(D.total)} pts${kudos(D.total) ? ' ' + '★'.repeat(kudos(D.total)) : ''}`, `${D.results.map(r => SQ[band(r.score)]).join(' ')} ${D.fin.ok ? '◆' : '◇'}`, ...(bits.length ? [bits.join(', ')] : []), ...(SITE ? [SITE] : [])].join('\n');
 }
 const rankText = p => `${ord(p.rank)} of ${fmt(p.total)} on today’s board${p.ahead != null ? `, ahead of ${p.ahead}% of players` : ''}.`;
 const depth = m => { const c = gameCount(m); return c === 0 ? `${BANK[m].length} questions, arriving through the daily` : c === Infinity ? 'Fresh numbers every time' : c >= 1e6 ? `${(Math.floor(c / 1e5) / 10).toFixed(1)} million questions` : `${fmt(c)} questions`; };
@@ -1353,7 +1360,8 @@ function modeList() {
 function summaryUI(D) {
   const key = Object.keys(S.daily).find(q => S.daily[q] === D) || today();
   let place = !D.late && S.place && S.place.k === today() + '|daily' && S.place.score === D.total ? S.place : null;
-  const parts = [tabs(D.late ? 'home' : 'daily'), metaRow(`Daily Trivia № ${D.n}`, dayLabel(dateOf(key))), el(`<div class="total">${fmt(D.total)} <small>of a possible ${D.speed ? '1,500' : '1,000'}</small></div>`)];
+  const parts = [tabs(D.late ? 'home' : 'daily'), metaRow(`Daily Trivia № ${D.n}`, dayLabel(dateOf(key))), el(`<div class="total${kudos(D.total) === 2 ? ' great' : ''}">${fmt(D.total)} <small>of a possible ${D.speed ? '1,500' : '1,000'}</small></div>`)];
+  { const kb = kudosBanner(D.total); if (kb) parts.push(kb); }
   const rank = el(`<p class="rankline" aria-live="polite">${place ? esc(rankText(place)) : ''}</p>`); parts.push(rank, el(`<div class="bigsq">${squares(pattern(D))}</div>`));
   if (Object.keys(D.rate || {}).length < D.results.length + 1) { const b = button('Rate today’s questions: it takes 30 seconds', () => { const r = $('.rate', view); if (r) { r.open = true; r.scrollIntoView({ block: 'start', behavior: S.calm ? 'auto' : 'smooth' }); } }, 'ghost small ratenudge'); parts.push(b); }
   if (D.late) parts.push(P('sub', 'Played late, for practice. This run is not on the leaderboard and does not count toward your streak.'));
@@ -1398,7 +1406,7 @@ function recordBlock() {
 /* Past dailies: the last two weeks. A day you played shows its result; a day you missed can be played once, for practice. */
 function pastBlock() {
   const rows = []; for (let i = 1; i <= 14; i++) { const d = new Date(); d.setDate(d.getDate() - i); const n = dayNo(d); if (n < 1) break; const k = dayKey(d), D = S.daily[k];
-    rows.push(`<li><span class="k">№${n}</span> <span>${esc(dayLabel(d))}<br><span class="d">${D && D.done ? `${D.results.map(r => SQ[band(r.score)]).join(' ')} ${D.fin.ok ? '◆' : '◇'}${D.late ? ' played late' : ''}<br><button type="button" class="linkb" data-r="${k}">See the questions</button>` : D ? 'started late, not finished' : 'not played'}</span></span> <span class="v">${D && D.done ? fmt(D.total) : `<button type="button" class="btn ghost small" data-k="${k}">${D ? 'Go on' : 'Play'}</button>`}</span></li>`); }
+    rows.push(`<li><span class="k">№${n}</span> <span>${esc(dayLabel(d))}<br><span class="d">${D && D.done ? `${D.results.map(r => SQ[band(r.score)]).join(' ')} ${D.fin.ok ? '◆' : '◇'}${D.late ? ' played late' : ''}<br><button type="button" class="linkb" data-r="${k}">See the questions</button>` : D ? 'started late, not finished' : 'not played'}</span></span> <span class="v">${D && D.done ? starHTML(D.total) + fmt(D.total) : `<button type="button" class="btn ghost small" data-k="${k}">${D ? 'Go on' : 'Play'}</button>`}</span></li>`); }
   if (!rows.length) return [];
   const list = el(`<ol class="rows past">${rows.join('')}</ol>`); $$('button[data-k]', list).forEach(b => b.addEventListener('click', () => { S.late = b.dataset.k; go('late'); }));
   $$('button[data-r]', list).forEach(b => b.addEventListener('click', () => reviewUI(S.daily[b.dataset.r], 0, true)));
@@ -1412,7 +1420,7 @@ function homeUI() {
   const D = S.daily[today()], n = dayNo();
   const parts = [tabs('home'), installNudge(true), el('<h1 class="h1">Games</h1>')];
   const PL = !(D && D.done) && S.played && S.played[today()];
-  const card = el(`<div class="today"><p class="n">Daily Trivia № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points.` : PL ? `Already played: ${fmt(PL.score)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a Final Clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily Trivia № ${SPEED_FROM}.`}`}</p></div>`);
+  const card = el(`<div class="today"><p class="n">Daily Trivia № ${n}</p><p>${D && D.done ? `Finished with ${fmt(D.total)} points${kudos(D.total) ? `: a ${kudos(D.total) === 2 ? 'great' : 'good'} score` : ''}.` : PL ? `Already played: ${fmt(PL.score)} points.` : D && (D.idx > 0 || (D.cur && (D.cur.r || D.cur.h || D.cur.g != null))) ? `In progress: round ${Math.min(D.idx + 1, 5)} of 5, ${fmt(sum(D))} points so far.` : `Five rounds and a Final Clue with a wager. The same run for everyone today.${n >= SPEED_FROM ? ' Quick, solid answers earn a speed bonus.' : ` A speed bonus for quick, solid answers starts with Daily Trivia № ${SPEED_FROM}.`}`}</p></div>`);
   card.append(button(D && D.done ? 'See today’s result' : PL ? 'See today’s score' : D && D.idx > 0 ? 'Pick up where you left off' : 'Start today’s trivia', () => go('daily')));
   parts.push(card, PZ.card(), runCard(), el('<h2 class="h1" style="font-size:22px">Single games</h2>'), modeList());
   mount(parts); dock();

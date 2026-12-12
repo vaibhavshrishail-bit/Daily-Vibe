@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="dv-build" content="2026-12-11.449d8d1">
+<meta name="dv-build" content="2026-12-12.cf6123f">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Vibe</title>
 <meta name="description" content="A daily five-round game of maps, languages, science and mental math, with a wagered Final Clue and a leaderboard.">
@@ -724,19 +724,28 @@ input[type=range]::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--pri),0 3px 6p
 /* ---------------------------------------------------------------- Daily Puzzles: five games played by moving pieces */
 .pgames{list-style:none;counter-reset:pg;margin:0;padding:0}.pgames li{counter-increment:pg;display:grid;grid-template-columns:30px 1fr;column-gap:10px;padding:10px 0;border-bottom:1px solid var(--rule)}.pgames li:last-child{border-bottom:0}
 .pgames li::before{content:counter(pg);grid-row:1 / span 2;font:400 27px/1 var(--display);color:var(--gold)}.pgames b{font:650 16.5px/1.3 var(--ui)}.pgames span{grid-column:2;font:500 14.5px/1.4 var(--ui);color:var(--ink2)}
-.pclock{position:relative;height:26px;margin:-6px 0 -4px;border:1px solid var(--rule);border-radius:13px;overflow:hidden;background:var(--tint)}.pclock i{position:absolute;left:0;top:0;bottom:0;background:var(--gold);opacity:.4}
-.pclock b{position:relative;display:block;text-align:center;font:700 14px/24px var(--ui);font-variant-numeric:tabular-nums;color:var(--ink)}.pclock.low i{background:var(--warn);opacity:.55}
-.pinfo{display:flex;justify-content:space-between;margin:-6px 0 -4px;font:600 14px/1.2 var(--ui);color:var(--ink2)}.ptime{color:var(--gold);font-variant-numeric:tabular-nums}
+.pinfo{display:flex;justify-content:space-between;margin:-6px 0 -4px;font:600 14px/1.2 var(--ui);color:var(--ink2)}
 .ol,.sp{width:100%;max-width:430px;aspect-ratio:1;align-self:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.ol *,.sp *{pointer-events:none}
 .ol .cell{fill:var(--sheet);stroke:var(--rule);stroke-width:2}.ol .cell.on{fill:var(--tint)}.ol .trail{fill:none;stroke:var(--gold);stroke-width:42;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
 .ol .walls line{stroke:var(--ink);stroke-width:11;stroke-linecap:round}.ol .stop circle{fill:var(--sheet);stroke:var(--ink);stroke-width:4}.ol .stop text{font:700 34px var(--ui);text-anchor:middle;fill:var(--ink)}
 .ol .stop.on circle{fill:#1b1a14;stroke:var(--gold)}.ol .stop.on text{fill:var(--gold)}.ol .head{fill:var(--cy)}.ol.done .head{display:none}
-.wb{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;width:100%;max-width:430px;align-self:center}
-.wc{position:relative;aspect-ratio:1;min-width:0;border:1px solid var(--rule);border-radius:6px;background:var(--sheet);color:var(--ink);padding:0;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
-.wc i{font:600 10.5px/1 var(--ui);font-style:normal;color:var(--ink2)}.wc.p2W{background:rgba(214,84,160,.2)}.wc.p3L{background:rgba(64,190,214,.3)}.wc.p2L{background:rgba(64,190,214,.14)}
-.wc b,.tile b{font:700 21px/1 var(--ui)}.wc sub,.tile sub{position:absolute;right:3px;bottom:2px;font:650 9.5px/1 var(--ui)}
-.wc.set{background:var(--tint);border-color:var(--ink2)}.wc.new,.tile{background:var(--gold);border:1px solid var(--gold);color:#1b1a14}
-.wc.cursor{outline:2.5px solid var(--cy);outline-offset:-2px}.wc.cursor::after{content:attr(data-dir);position:absolute;font:700 17px/1 var(--ui);color:var(--cy)}.wc.cursor i{visibility:hidden}
+/* a good score (500 or more) and a great score (1,000 or more) in Daily Trivia */
+.kstar{color:var(--gold);letter-spacing:1px;white-space:nowrap}.rows .v .kstar{margin-right:6px;font-size:13px;vertical-align:2px}.starkey{margin:0}
+.kudos{display:flex;align-items:center;gap:12px;margin:-4px 0 0;padding:10px 14px;border:1.5px solid var(--gold);border-radius:var(--leaf-s);background:var(--sheet)}
+.kudos .kstar{font-size:24px;line-height:1}.kudos p{margin:0;font:500 15px/1.35 var(--ui);color:var(--ink2)}.kudos b{display:block;font:700 18px/1.25 var(--ui);color:var(--gold)}
+.kudos.k2{position:relative;overflow:hidden;padding:14px 16px;border:0;background:linear-gradient(180deg,var(--pri2),var(--pri));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 26px -6px var(--pri)}
+.kudos.k2 .kstar{font-size:30px;color:var(--on-pri)}.kudos.k2 p{color:var(--on-pri)}.kudos.k2 b{font-size:22px;color:var(--on-pri)}
+.kudos.k2::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:34%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.6),transparent);transform:skewX(-18deg);animation:kglint 1.5s ease-out .35s 1 both}
+@keyframes kglint{from{left:-40%}to{left:120%}}
+.total.great{text-shadow:var(--glow) rgba(230,195,106,.8),0 0 3px rgba(230,195,106,.45)}
+.wplay{width:100%;max-width:430px;align-self:center}.wrow{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding-bottom:19px}
+.wsq{position:relative;aspect-ratio:1;min-width:0;border:1.5px dashed var(--rule);border-radius:8px;background:var(--tint);color:var(--ink);padding:0;-webkit-tap-highlight-color:transparent}
+.wsq i{position:absolute;left:0;right:0;bottom:-18px;text-align:center;font:700 11.5px/1 var(--ui);font-style:normal;letter-spacing:.02em;color:var(--ink2)}
+.wsq.bd{border-style:solid;border-color:var(--cy);background:rgba(64,190,214,.13)}.wsq.bt{border-style:solid;border-color:var(--cy);background:rgba(64,190,214,.3)}.wsq.bw{border-style:solid;border-color:var(--mag);background:rgba(214,84,160,.2)}
+.wsq.bd i,.wsq.bt i{color:var(--cy)}.wsq.bw i{color:var(--mag)}.wsq .tile{position:absolute;inset:2px;aspect-ratio:auto}
+.tile b{font:700 21px/1 var(--ui)}.tile sub{position:absolute;right:3px;bottom:2px;font:650 9.5px/1 var(--ui)}.tile{background:var(--gold);border:1px solid var(--gold);color:#1b1a14}
+.wtools{display:flex;gap:8px}.wtools .btn{flex:1;min-height:40px;padding:6px 4px;font-size:14.5px}
+@keyframes wup{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}.wbest.up b{display:inline-block;animation:wup .35s ease-out}
 .rack{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.tile{position:relative;aspect-ratio:1;min-width:0;border-radius:8px;padding:0;display:grid;place-items:center;box-shadow:0 2px 0 rgba(0,0,0,.35)}.tile.used{opacity:.22;box-shadow:none}
 .wstatus{margin:0;min-height:21px;font:600 15px/1.4 var(--ui);color:var(--ink2)}.wstatus.ok{color:var(--gold)}.wstatus.no{color:var(--warn)}.wbest{margin:0;font:500 14.5px/1.4 var(--ui);color:var(--ink2)}.wbest b{color:var(--gold)}
 .ntarget{display:flex;align-items:baseline;gap:12px}.ntarget small{font:600 14px var(--ui);color:var(--ink2)}.ntarget b{font:400 56px/1 var(--display);color:var(--gold);font-variant-numeric:tabular-nums}
@@ -777,15 +786,15 @@ input[type=range]::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--pri),0 3px 6p
   <main id="view"><p class="sub">Loading…</p></main>
   <footer class="dock" id="dock"></footer>
 </div>
-<script src="bank-geo.js?v=2026-12-11.449d8d1"></script>
-<script src="bank.js?v=2026-12-11.449d8d1"></script>
-<script src="bank-more.js?v=2026-12-11.449d8d1"></script>
-<script src="puzzles.js?v=2026-12-11.449d8d1"></script>
-<script src="deep.js?v=2026-12-11.449d8d1"></script>
-<script src="cities.js?v=2026-12-11.449d8d1"></script>
-<script src="words.js?v=2026-12-11.449d8d1"></script>
-<script src="config.js?v=2026-12-11.449d8d1"></script>
-<script src="app.js?v=2026-12-11.449d8d1"></script>
-<script src="plates.js?v=2026-12-11.449d8d1" async></script>
+<script src="bank-geo.js?v=2026-12-12.cf6123f"></script>
+<script src="bank.js?v=2026-12-12.cf6123f"></script>
+<script src="bank-more.js?v=2026-12-12.cf6123f"></script>
+<script src="puzzles.js?v=2026-12-12.cf6123f"></script>
+<script src="deep.js?v=2026-12-12.cf6123f"></script>
+<script src="cities.js?v=2026-12-12.cf6123f"></script>
+<script src="words.js?v=2026-12-12.cf6123f"></script>
+<script src="config.js?v=2026-12-12.cf6123f"></script>
+<script src="app.js?v=2026-12-12.cf6123f"></script>
+<script src="plates.js?v=2026-12-12.cf6123f" async></script>
 </body>
 </html>

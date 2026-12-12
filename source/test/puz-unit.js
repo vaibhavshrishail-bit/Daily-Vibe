@@ -5,7 +5,7 @@ const G = require('../build/puzzles.js'), P = require('../build/.puz.cjs');
 global.window = {}; require('../dist/puzzles.js'); require('../dist/lex.js');
 const PUZ = window.OXBOW_PUZ, LEX = window.OXBOW_LEX, days = PUZ.days, inLex = P.lexLookup(LEX);
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('  FAIL', m); } };
-const VSET = new Set(G.VALID), CSET = new Set(G.COMMON);
+const VSET = new Set(G.VALID), CSET = new Set(G.COMMON), ESET = new Set(G.EVERY);
 
 // ---- the shape of the file
 ok(PUZ.day1 === '2026-12-11' && days.length >= 400 && days.every(d => P.PGAMES.every(g => d[g])), `puzzles for ${days.length} days from ${PUZ.day1}, five games each`);
@@ -19,9 +19,8 @@ for (const d of [1, 17, 200, 400]) ok(JSON.stringify({ line: G.genLine('line:' +
   ok(['zzzzz', 'qx', 'abcde', 'a', 'theeeee', 'wordboar', ''].every(w => !inLex(w)) && ['aa', 'cat', 'quiz', 'zebra', 'puzzle', 'jukebox'].every(inLex), 'non-words are refused, ordinary words found');
   ok(G.COMMON.every(w => VSET.has(w) && !G.SKIP.has(w)) && [...G.SKIP].every(w => VSET.has(w)), 'common words are all playable and none is on the skip list');
   const f = G.LETTERS, val = {}; for (const ch of 'abcdefghijklmnopqrstuvwxyz') val[ch] = Math.max(1, Math.min(9, Math.round(1.5 * Math.log2(f.e / f[ch]))));
-  ok(JSON.stringify(Object.entries(val).sort()) === JSON.stringify(Object.entries(P.WB.VAL).sort()), 'tile values are what the stated formula gives on the common words');
-  const pr = P.WB.PREM, rot = i => { const r = Math.floor(i / 7), c = i % 7; return c * 7 + (6 - r); };
-  ok(Object.keys(pr).length === 16 && Object.keys(pr).every(i => pr[rot(+i)] === pr[i]) && Object.values(pr).filter(v => v === '2W').length === 4, 'sixteen bonus squares, the same after a quarter turn, four of them double word'); }
+  ok(JSON.stringify(Object.entries(val).sort()) === JSON.stringify(Object.entries(P.TILES.VAL).sort()), 'tile values are what the stated formula gives on the common words');
+  ok(G.EVERY.length > 5000 && G.EVERY.every(w => CSET.has(w)) && ['house', 'water', 'think'].every(w => ESET.has(w)) && !ESET.has('tiara'), `the ${G.EVERY.length} everyday words are all common words; a rarer common word such as TIARA is not among them`); }
 
 // ---- One Line
 { const stops = {}, walls = {}; let t = Date.now();
@@ -37,32 +36,33 @@ for (const d of [1, 17, 200, 400]) ok(JSON.stringify({ line: G.genLine('line:' +
   ok(P.lineCanStep(p, [], s[0]) && !P.lineCanStep(p, [], s[1]) && P.lineCanStep(p, [s[0]], s[1]) && !P.lineCanStep(p, [s[0], s[1]], s[0]) && !P.lineCanStep(p, s.slice(0, 5), s[20]), 'a path starts on stop 1, moves to a neighbour, and never revisits or jumps');
   const k2 = s.indexOf(p.stops[2]); ok(!P.lineCanStep({ ...p, walls: [] }, s.slice(0, s.indexOf(p.stops[1])), p.stops[2]) || !P.lineNear(6, s[s.indexOf(p.stops[1]) - 1], p.stops[2]), 'a later stop cannot be entered before an earlier one');
   ok(!P.lineDone(p, s.slice(0, 35)) && P.lineDone(p, s) && !P.lineCheck(p, s.slice().reverse()), 'done only with all 36 cells and the last stop at the end; the path backwards is not a solution');
-  ok([[10, 0, 100], [30, 0, 100], [31, 0, 90], [60, 0, 90], [61, 0, 80], [150, 0, 60], [151, 0, 50], [900, 0, 50], [20, 1, 85], [20, 3, 55], [400, 4, 10]].every(([t, h, want]) => P.lineScore(t, h, true) === want) && P.lineScore(5, 0, false) === 0, 'One Line scoring: 100 inside 30 seconds, 10 less per further half minute to a floor of 50, 15 per hint, 0 unsolved');
+  ok([[0, 100], [1, 85], [3, 55], [6, 10], [9, 10]].every(([h, want]) => P.lineScore(h, true) === want) && P.lineScore(0, false) === 0 && P.lineScore(2, false) === 0, 'One Line scoring: 100 when solved, 15 less per hint, never under 10, 0 unsolved; time plays no part');
   console.log(`one line: ${days.length} puzzles proved to have one path each in ${((Date.now() - t) / 1000).toFixed(1)} s | stops ${JSON.stringify(stops)} | walls ${JSON.stringify(walls)}`); }
 
-// ---- Word Board
-{ let t = Date.now(), parSum = 0;
-  const runs = b => { const out = []; for (const step of [1, 7]) for (let line = 0; line < 7; line++) { let w = ''; for (let k = 0; k <= 7; k++) { const ch = k < 7 ? b[step === 1 ? line * 7 + k : k * 7 + line] : '.'; if (ch !== '.') w += ch; else { if (w.length > 1) out.push(w); w = ''; } } } return out; };
-  days.forEach((d, i) => { const w = d.word, tag = `day ${i + 1} Word Board`, tiles = [...w.b].filter(ch => ch !== '.').length;
-    ok(w.b.length === 49 && /^[a-z.]+$/.test(w.b) && tiles >= 9 && tiles <= 17 && runs(w.b).every(x => CSET.has(x)), tag + ': a 7 by 7 board of 9 to 17 tiles whose every run is a common word');
-    ok(/^[a-z]{7}$/.test(w.rack) && [...w.rack].filter(ch => 'aeiou'.includes(ch)).length >= 2, tag + ': seven tiles with at least two vowels');
-    const plays = G.wbPlays(w.b, w.rack), clean = plays.filter(p => !p.words.some(x => G.SKIP.has(x))), fair = clean.filter(p => CSET.has(p.w) && p.w.length >= 3);
-    const best = a => Math.max(...a.map(p => p.pts));
-    ok(plays.length === w.count && plays.length >= 40 && fair.length >= 15 && best(fair) === w.par && best(clean) === w.top.pts && w.par >= 14 && w.par <= 60, tag + `: ${plays.length} plays; par ${w.par} is the best common-word play and top ${w.top.pts} the best overall`);
-    for (const pl of [w.play, w.top]) { const hit = plays.find(p => p.w === pl.w && p.i === pl.i && p.d === pl.d), r = hit && P.wbRead(w.b, hit.placed, inLex);
-      ok(!!r && r.ok && r.pts === pl.pts && r.main === pl.w && !G.SKIP.has(pl.w), tag + `: ${pl.w} reads as ${pl.pts} points with the shipped word list`); }
-    ok(CSET.has(w.play.w), tag + ': the par word is a common word'); parSum += w.par; });
-  // the reading of a play, on a small made-up board:  row 3 holds "cat" in columns 2 to 4
-  const b = '.'.repeat(21) + '..cat..' + '.'.repeat(21), R = pl => P.wbRead(b, pl, inLex);
-  ok(R([{ i: 26, ch: 's' }]).ok && R([{ i: 26, ch: 's' }]).main === 'cats' && R([{ i: 26, ch: 's' }]).pts === 3 + 1 + 2 + 1, 'adding S makes CATS: c3 a1 t2 s1 = 7');
-  ok(!R([]).ok && !R([{ i: 0, ch: 'a' }, { i: 1, ch: 't' }]).ok && /Join/.test(R([{ i: 0, ch: 'a' }, { i: 1, ch: 't' }]).why), 'a word that touches nothing is refused');
-  ok(/one row or one column/.test(R([{ i: 16, ch: 'a' }, { i: 26, ch: 's' }]).why) && /gaps/.test(R([{ i: 14, ch: 'a' }, { i: 16, ch: 'x' }]).why || R([{ i: 9, ch: 'o' }, { i: 37, ch: 's' }]).why), 'tiles must share a line and leave no gap');
-  ok(/not in the word list/.test(R([{ i: 26, ch: 'q' }]).why) && /taken/.test(R([{ i: 23, ch: 'x' }]).why), 'a non-word is named; an occupied square is refused');
-  { const r = R([{ i: 17, ch: 'e' }, { i: 31, ch: 't' }]); ok(r.ok && r.main === 'eat' && r.words.length === 1 && r.pts === 1 + 1 + 2, 'EAT down through the A already there reads as one word: e1 a1 t2 = 4'); }
-  { const r = R([{ i: 9, ch: 'a' }, { i: 16, ch: 'r' }]); ok(r.ok && r.main === 'arc' && r.pts === (1 + 1 * 2 + 3), 'ARC down through C: the double-letter square under R counts (a1 + r1x2 + c3 = 6)'); }
-  { const r = R([{ i: 8, ch: 'a' }, { i: 15, ch: 'r' }]); ok(!r.ok, 'two tiles beside the board that make no word with it are refused: ' + r.why); }
-  ok(P.wordScore(0, 30) === 0 && P.wordScore(15, 30) === 50 && P.wordScore(30, 30) === 100 && P.wordScore(41, 30) === 100, 'Word Board scoring: the share of par, capped at 100');
-  console.log(`word board: ${days.length} boards solved again in ${((Date.now() - t) / 1000).toFixed(1)} s | mean par ${(parSum / days.length).toFixed(1)}`); }
+// ---- Seven Tiles
+{ let t = Date.now(), parSum = 0; const R = G.ROW;
+  days.forEach((d, i) => { const w = d.word, tag = `day ${i + 1} Seven Tiles`, vow = [...w.rack].filter(ch => 'aeiou'.includes(ch)).length, cnt = {}; for (const ch of w.rack) cnt[ch] = (cnt[ch] || 0) + 1;
+    ok(/^[a-z]{7}$/.test(w.rack) && vow >= 2 && vow <= 3 && Object.values(cnt).every(v => v <= 2) && [...w.rack].filter(ch => 'jqxz'.includes(ch)).length <= 1, tag + ': seven tiles, two or three vowels, no letter three times, at most one of J Q X Z');
+    ok(/^[.dtw]{7}$/.test(w.bonus) && w.bonus[3] === 'w' && w.bonus[6] === '.' && ['d', 't', 'w'].every(c => w.bonus.split(c).length === 2), tag + ': one double letter, one triple letter and the double word on the fourth square');
+    // every word these tiles spell, found again here by brute force over the shipped list, and scored by the rules file
+    const all = G.VALID.filter(x => P.rowCan(w.rack, x)).map(x => ({ w: x, r: P.rowRead(w.rack, w.bonus, x, inLex) })), clean = all.filter(p => !G.SKIP.has(p.w)), ev = clean.filter(p => ESET.has(p.w) && p.w.length >= 3);
+    const mx = a => Math.max(...a.map(p => p.r.pts)), short = ev.filter(p => p.w.length <= 5), n = L => ev.filter(p => p.w.length >= L).length;
+    ok(all.every(p => p.r.ok) && clean.length === w.count && ev.length === w.ev && ev.length >= R.EVERY && n(4) >= R.FOUR && n(5) >= R.FIVE, tag + `: ${clean.length} words, ${ev.length} of them everyday words (at least ${R.EVERY}, with ${R.FOUR} of four letters or more and ${R.FIVE} of five or more)`);
+    ok(mx(short) === w.par && mx(clean) === w.top.pts && ev.filter(p => p.r.pts >= R.NEAR_SHARE * w.par).length >= R.NEAR, tag + `: par ${w.par} is the best everyday word of five letters or fewer, top ${w.top.pts} the best overall, and at least ${R.NEAR} everyday words come within 15% of par`);
+    for (const [x, pts] of [[w.parw, w.par], [w.top.w, w.top.pts]]) { const r = P.rowRead(w.rack, w.bonus, x, inLex); ok(r.ok && r.pts === pts && !G.SKIP.has(x), tag + `: ${x} reads as ${pts} points with the shipped word list`); }
+    ok(ESET.has(w.parw) && w.parw.length <= 5 && w.parw.length >= 3, tag + ': the par word is an everyday word of three to five letters'); parSum += w.par; });
+  // the reading of a row, on a made-up one: double letter on square 2, double word on square 4, triple letter on square 5
+  const rack = 'acehrst', bonus = '.d.wt..', Rd = x => P.rowRead(rack, bonus, x, inLex);
+  ok(Rd('cat').ok && Rd('cat').pts === 3 + 1 * 2 + 2, 'CAT: c3 + a1 on the double letter + t2 = 7; three letters do not reach the double word');
+  ok(Rd('cart').ok && Rd('cart').pts === (3 + 1 * 2 + 1 + 2) * 2, 'CART reaches the double word: (c3 + a1x2 + r1 + t2) x 2 = 16');
+  ok(Rd('chart').ok && Rd('chart').pts === (3 + 4 * 2 + 1 + 1 + 2 * 3) * 2, 'CHART: (c3 + h4x2 + a1 + r1 + t2x3) x 2 = 38');
+  ok(!Rd('').ok && !Rd('c').ok && /two letters/.test(Rd('c').why) && !Rd('tca').ok && /TCA is not in the word list/.test(Rd('tca').why), 'nothing, one letter and a non-word are refused, the non-word by name');
+  ok(Rd('carts').ok && Rd('carts').pts === (3 + 1 * 2 + 1 + 2 + 1 * 3) * 2, 'CARTS: (c3 + a1x2 + r1 + t2 + s1x3) x 2 = 22');
+  ok(!Rd('catch').ok && /not the tiles/.test(Rd('catch').why) && !Rd('teeth').ok && !P.rowCan(rack, 'chatters'), 'a word needing a tile not held, or the same tile twice, or more than seven tiles, is refused');
+  ok(P.rowCan('aabcdef', 'baa') && !P.rowCan('abcdefg', 'baa') && P.rowPts('.......', 'quiz') === 9 + 3 + 1 + 8, 'a letter held twice may be used twice; plain squares add the tile values (QUIZ = 21)');
+  ok(P.wordScore(0, 30) === 0 && P.wordScore(15, 30) === 50 && P.wordScore(30, 30) === 100 && P.wordScore(41, 30) === 100, 'Seven Tiles scoring: the share of par, capped at 100');
+  ok(P.WORD_SECS === undefined && P.NUM_SECS === undefined && P.SPLIT_SECS === undefined && P.PNAME.word === 'Seven Tiles', 'the game is named Seven Tiles, and the rules file holds no clock for any game');
+  console.log(`seven tiles: ${days.length} racks solved again in ${((Date.now() - t) / 1000).toFixed(1)} s | mean par ${(parSum / days.length).toFixed(1)}`); }
 
 // ---- Number Target
 { const steps = {};

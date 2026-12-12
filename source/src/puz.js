@@ -3,15 +3,15 @@
 
    The five games, always in this order:
      line   One Line        draw one path through every cell, passing the numbered stops in order
-     word   Word Board      a part-filled board, seven tiles and a clock: place the best-scoring word
+     word   Seven Tiles     seven letter tiles and one row: spell the best-scoring word
      num    Number Target   six number tiles and a target: combine them to hit it or land close
      card   Card Square     sixteen cards arrive one at a time; every row and column scores as a four-card hand
      split  Split It        cut a shape into two equal halves with one straight line
 
-   Every game is worth 0 to 100 points, so a day is worth 500. */
+   Every game is worth 0 to 100 points, so a day is worth 500. No game has a clock, and no score depends on time: the three clocks
+   and One Line's time penalty were taken out on the first day, when the owner found that "the pressure is too high". */
 export const PGAMES = ['line', 'word', 'num', 'card', 'split'];
-export const PNAME = { line: 'One Line', word: 'Word Board', num: 'Number Target', card: 'Card Square', split: 'Split It' };
-export const WORD_SECS = 45, NUM_SECS = 60, SPLIT_SECS = 30; // the three clocks
+export const PNAME = { line: 'One Line', word: 'Seven Tiles', num: 'Number Target', card: 'Card Square', split: 'Split It' };
 export const pband = s => s >= 85 ? 2 : s >= 40 ? 1 : 0; // the same three squares as the trivia run
 
 /* ------------------------------------------------------------------ One Line
@@ -34,47 +34,32 @@ export function lineCanStep(p, path, c) {
 export const lineDone = (p, path) => path.length === p.n * p.n && path[path.length - 1] === p.stops[p.stops.length - 1];
 // is this whole path legal and complete? (used on the stored answer, and on a finished game)
 export function lineCheck(p, path) { const sofar = []; for (const c of path) { if (!lineCanStep(p, sofar, c)) return false; sofar.push(c); } return lineDone(p, sofar); }
-// solved: 100 inside half a minute, then 10 less for each further half minute down to 50; each hint costs 15. Not solved: nothing.
-export function lineScore(secs, hints, solved) { if (!solved) return 0; const t = secs <= 30 ? 100 : Math.max(50, 100 - 10 * Math.ceil((secs - 30) / 30)); return Math.max(10, t - 15 * (hints || 0)); }
+// solved: 100, less 15 for each hint, and never under 10. Not solved: nothing. Time plays no part.
+export function lineScore(hints, solved) { return solved ? Math.max(10, 100 - 15 * (hints || 0)) : 0; }
 
-/* ------------------------------------------------------------------ Word Board
-   A 7 by 7 board, part filled, and a rack of seven tiles. A play puts one or more rack tiles in a single row or column so that they
-   make one unbroken word with the letters already there, touching at least one of them; every other word the new tiles complete must
-   be a word too. Tile values and bonus squares are this game's own (see WB below): the values come from how often each letter turns up
-   in common English words, and the bonus squares sit in a pattern made for this board. Bonus squares count only under a new tile. */
-export const WB = { N: 7,
+/* ------------------------------------------------------------------ Seven Tiles
+   Seven letter tiles and one row of seven squares. A word is spelled from the first square, left to right, with some or all of the
+   tiles. Nothing else is on the row, so there is nothing to join and nowhere to aim: the whole game is finding the word. Each tile has
+   a value, and three of the squares carry a bonus. Tile values are this game's own: they come from how often each letter turns up in
+   common English words. (This game replaced Word Board, a 7 by 7 board with free placement, on its first day: see the README.) */
+export const TILES = { N: 7,
   // rarer letter, bigger number: 1.5 x log2(how often e appears / how often the letter appears) in the 17,773 common words of two to
   // seven letters (build/words/common.txt), rounded and kept between 1 and 9. test/puz-unit.js recomputes the table from that file.
-  VAL: { a: 1, e: 1, i: 1, r: 1, s: 1, d: 2, l: 2, n: 2, o: 2, t: 2, c: 3, g: 3, m: 3, p: 3, u: 3, b: 4, f: 4, h: 4, y: 4, k: 5, v: 5, w: 5, j: 8, x: 8, z: 8, q: 9 },
-  // 2L and 3L multiply the tile; 2W doubles the word. Sixteen squares in a four-way pattern made for a 7 by 7 board:
-  // triple letter in the corners, double word one step in from each corner, double letter at the middle of each edge and around the centre
-  PREM: { 0: '3L', 6: '3L', 42: '3L', 48: '3L', 8: '2W', 12: '2W', 36: '2W', 40: '2W', 3: '2L', 21: '2L', 27: '2L', 45: '2L', 16: '2L', 18: '2L', 30: '2L', 32: '2L' } };
-// read a set of newly placed tiles, [{ i, ch }], against a board string ('.' for empty). isWord says whether a string is a word.
-export function wbRead(board, placed, isWord) {
-  const N = WB.N, bad = why => ({ ok: false, why, pts: 0, words: [] });
-  if (!placed.length) return bad('Place a tile');
-  const at = new Map(placed.map(t => [t.i, t.ch]));
-  if (at.size !== placed.length || placed.some(t => board[t.i] !== '.')) return bad('That square is taken');
-  const L = i => at.get(i) || (board[i] !== '.' ? board[i] : ''), row = i => Math.floor(i / N), col = i => i % N;
-  const rows = new Set(placed.map(t => row(t.i))), cols = new Set(placed.map(t => col(t.i)));
-  if (rows.size > 1 && cols.size > 1) return bad('Keep the tiles in one row or one column');
-  // the run of letters through cell i in one direction (step 1 across, N down)
-  const run = (i, step) => { let a = i, b = i; const same = (x, y) => step === 1 ? row(x) === row(y) : true;
-    while (a - step >= 0 && same(a - step, i) && L(a - step)) a -= step; while (b + step < N * N && same(b + step, i) && L(b + step)) b += step;
-    const cells = []; for (let c = a; c <= b; c += step) cells.push(c); return cells; };
-  const first = placed[0].i;
-  let step = rows.size === 1 && cols.size === 1 ? (run(first, 1).length >= run(first, N).length ? 1 : N) : rows.size === 1 ? 1 : N;
-  const main = run(first, step);
-  if (placed.some(t => !main.includes(t.i))) return bad('Leave no gaps between the tiles');
-  if (main.length < 2) return bad('A word needs at least two letters');
-  const lines = [main]; for (const t of placed) { const x = run(t.i, step === 1 ? N : 1); if (x.length > 1) lines.push(x); }
-  if (!lines.some(cells => cells.some(c => !at.has(c)))) return bad('Join the letters already on the board');
-  const words = lines.map(cells => { let pts = 0, mult = 1; for (const c of cells) { const pr = at.has(c) ? WB.PREM[c] : null; pts += WB.VAL[L(c)] * (pr === '2L' ? 2 : pr === '3L' ? 3 : 1); if (pr === '2W') mult *= 2; } return { w: cells.map(L).join(''), pts: pts * mult, cells }; });
-  const wrong = words.find(x => !isWord(x.w));
-  if (wrong) return { ok: false, why: `${wrong.w.toUpperCase()} is not in the word list`, pts: 0, words };
-  return { ok: true, pts: words.reduce((a, x) => a + x.pts, 0), words, main: words[0].w };
+  VAL: { a: 1, e: 1, i: 1, r: 1, s: 1, d: 2, l: 2, n: 2, o: 2, t: 2, c: 3, g: 3, m: 3, p: 3, u: 3, b: 4, f: 4, h: 4, y: 4, k: 5, v: 5, w: 5, j: 8, x: 8, z: 8, q: 9 } };
+// a row's bonus squares, one character a square: 'd' doubles the tile on it, 't' triples it, 'w' doubles the whole word, '.' is plain
+export const BONUS = { d: ['2L', 'double letter'], t: ['3L', 'triple letter'], w: ['2W', 'double word'] };
+// can the word be spelled with these tiles, each used at most once?
+export function rowCan(rack, w) { if (!w || w.length > TILES.N) return false; const have = {}; for (const ch of rack) have[ch] = (have[ch] || 0) + 1; for (const ch of w) { if (!have[ch]) return false; have[ch]--; } return true; }
+// the points for a word laid from the first square
+export function rowPts(bonus, w) { let pts = 0, mult = 1; for (let k = 0; k < w.length; k++) { const b = bonus[k]; pts += TILES.VAL[w[k]] * (b === 'd' ? 2 : b === 't' ? 3 : 1); if (b === 'w') mult *= 2; } return pts * mult; }
+// read what is on the row. isWord says whether a string is a word.
+export function rowRead(rack, bonus, w, isWord) {
+  const bad = why => ({ ok: false, why, pts: 0, w });
+  if (!w) return bad('Tap tiles to spell a word'); if (!rowCan(rack, w)) return bad('Those are not the tiles you hold');
+  if (w.length < 2) return bad('A word needs at least two letters'); if (!isWord(w)) return bad(`${w.toUpperCase()} is not in the word list`);
+  return { ok: true, pts: rowPts(bonus, w), w };
 }
-// points for the game: the share of par reached, where par is the best play whose main word is a common one
+// points for the game: the share of par reached, where par is the best everyday word of five letters or fewer
 export const wordScore = (pts, par) => Math.max(0, Math.min(100, Math.round(100 * pts / par)));
 // the word list arrives as one string per length, the words packed end to end in alphabetical order
 export function lexLookup(LEX) { return w => { const s = LEX[w.length]; if (!s) return false; const k = w.length; let lo = 0, hi = s.length / k - 1; while (lo <= hi) { const m = (lo + hi) >> 1, x = s.substr(m * k, k); if (x === w) return true; if (x < w) lo = m + 1; else hi = m - 1; } return false; }; }

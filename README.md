@@ -155,20 +155,37 @@ A mobile-first educational arcade. Open it on a phone:
   deals only its own rating, the kinds taking turns; if a game has nothing left at a level the nearest rating steps in.
   The ratings are first estimates made from the questions themselves, like the written rounds' difficulty figures.
   The daily run and the single games do not use the ladder, so no past or future daily changes.
+- **Good Score and Great Score** (December 11, 2026): the owner's benchmark for Daily Trivia is that "anything over 500 is a good
+  score", with more credit at 1,000. A total of 500 to 999 earns one star and the words Good Score; 1,000 or more earns two stars
+  and Great Score, shown as a filled gold banner. The marks appear on the result screen, beside each score on the Daily Trivia
+  leaderboard (with a key under the list), beside past days on Your Record, on the Games card ("Finished with 740 points: a good
+  score.") and at the end of the first line of the share text ("Daily Vibe Trivia № 7: 760 pts ★"). The start
+  screen says what the marks are before a run begins. Nothing about scoring changed. Not changed: the picture cards made for
+  shared links, which carry no star. `test/kudos.js` checks 499, 500, 999, 1,000 and 1,340.
 - **Daily Puzzles** (December 11, 2026): a second daily run, built at the owner's request for games "less oriented to trivia" and
   "more oriented to numbers, words, logic, puzzles". Five games, always the same five in the same order, the same puzzles for
   everyone that day, 100 points each (500 a day). № 1 is December 11, 2026. It has its own card on the Games tab, its own
   leaderboard tab and its own share text ("Daily Vibe Puzzles № 1: 372 of 500" and five squares).
+  **No game has a clock.** The first version timed three of the games (the word game 45 seconds, Number Target 60, Split It 30) and
+  took points off One Line for every half minute past the first. The owner played it on the first day and wrote "the daily
+  puzzles should be timerless - the pressure is too high", so the clocks and the time penalty came out the same day. No time is
+  shown, kept or scored anywhere in Daily Puzzles; a game ends only when the player solves it, locks it in or gives up.
   1. **One Line.** A 6 by 6 grid. Drag one path from 1 through every cell, meeting the numbered stops in order and ending on the
-     last; thick bars are walls. Solved inside 30 seconds scores 100, each further half minute costs 10 down to 50, a hint
-     (three more cells of the true path) costs 15, giving up scores 0. In the style of LinkedIn's Zip; the puzzles are this game's own.
-  2. **Word Board.** A part-filled 7 by 7 board, seven tiles, 45 seconds. Tap a square, then tiles, to write across or down.
-     The best valid word placed counts, scored as a share of par, where par is the best play whose main word is a common word.
-     Tile values and bonus squares are this game's own: values come from letter frequency in 17,773 common words
-     (1.5 x log2 of how often E appears over how often the letter does, from 1 to 9), and the sixteen bonus squares sit in a
-     pattern made for this board. The owner's brief said 30 seconds; 45 is used because placing tiles on a phone takes time
-     (`WORD_SECS` in `src/puz.js`).
-  3. **Number Target.** Six number tiles (one or two of 25, 50, 75, 100, the rest 1 to 10) and a three-digit target, 60 seconds.
+     last; thick bars are walls. Solving it scores 100, a hint (three more cells of the true path) costs 15, giving up scores 0.
+     In the style of LinkedIn's Zip; the puzzles are this game's own.
+  2. **Seven Tiles.** Seven letter tiles and one row of seven squares. Tap tiles to spell a word along the row;
+     tap a tile on the row to take it back. Every word is checked and scored as it is spelled, and the best one counts, so there
+     is nothing to place and nothing to submit; Lock in ends the game (Give up, if no word has been spelled). Each tile has a value; one square doubles the tile on it (2L), one triples it (3L),
+     and the fourth square doubles the whole word (2W), so a word of four letters or more is doubled. Par is the best everyday
+     word of five letters or fewer; the score is the share of par reached, up to 100. Tile values are this game's own: they come
+     from letter frequency in 17,773 common words (1.5 x log2 of how often E appears over how often the letter does, from 1 to 9).
+     Every day's tiles spell at least 15 everyday words of three letters or more, at least 8 of four or more and 3 of five or
+     more, and at least 3 everyday words score within 15% of par. Across the 400 stored days a typical four-letter everyday word
+     scores 67 of 100 and a typical five-letter one 88 (the middle day's middle word).
+     **This game replaced Word Board on December 11, 2026, the day it launched.** Word Board was a part-filled 7 by 7 board
+     where tiles were placed with a cursor and every crossing had to be a word; the owner played it and called it "much too hard
+     and clunky". A day-1 result earned on the board keeps its score; a board game left half played starts again as Seven Tiles.
+  3. **Number Target.** Six number tiles (one or two of 25, 50, 75, 100, the rest 1 to 10) and a three-digit target.
      Any two tiles combine with + − × ÷ into one; whole numbers above zero only. The closest tile made counts: exact 100,
      within 2 scores 85, within 5 scores 70, within 10 scores 50, within 25 scores 25. Every day's target can be made exactly
      and needs three or four steps at the least. The format is the numbers round of the television game Countdown.
@@ -178,24 +195,26 @@ A mobile-first educational arcade. Open it on a phone:
      search over arrangements with the whole deal in view; reaching par scores 100. A stand-in for a careful player, run on
      24 deals, averaged 54% of that strong total (from 32% to 80%), which is why par sits at 60%. The idea is the old
      solitaire Poker Squares.
-  5. **Split It.** A shape with six to ten corners. Draw one straight line to cut it into two equal parts, 30 seconds, and the
+  5. **Split It.** A shape with six to ten corners. Draw one straight line to cut it into two equal parts, and the
      split is shown only after it is locked in. Within half a point of 50/50 scores 100; each point further off costs 9.
   **How the puzzles are made and checked.** `node build/puzzles.js` makes 400 days ahead of time from seeds (the game's name
   and the day number), so the same command always gives the same puzzles, and writes `dist/puzzles.js`. Nothing is made on a
   player's phone. `test/puz-unit.js` then solves every stored day again with the rules in `src/puz.js`, the same file the
-  screens use: each One Line is proved to have exactly one path; every legal play on each Word Board is listed again and par
-  and the top play recomputed; each Number Target is re-solved for its fewest steps; the hand counts behind the Card Square
+  screens use: each One Line is proved to have exactly one path; every word each day's seven tiles can spell is found again by brute
+  force over the shipped list, scored, and par and the top word recomputed; each Number Target is re-solved for its fewest steps; the hand counts behind the Card Square
   points are counted over all 10,626 four-card hands; each Split It outline is checked not to cross itself and a level
   halving line is found. `test/puzzles.js` plays all five in a phone-sized browser with the stored answers and checks the rules,
-  the three clocks, refreshes in the middle of each game, the result and the share text.
-  **Word list.** `dist/lex.js` (51,948 words of two to seven letters) loads when Word Board opens. Sources and licenses are in
+  that nothing ends by itself (games saved by the timed version a second before its limit stay open), refreshes in the middle of
+  each game, the result and the share text.
+  **Word list.** `dist/lex.js` (51,948 words of two to seven letters) loads when Seven Tiles opens. Sources and licenses are in
   `source/build/words/README.md`: ENABLE for what may be played (public domain as generally documented; the copy's own README
-  states no license), SCOWL sizes 10 to 35 for common words (its copyright notice is kept beside the lists), and the LDNOOBW
-  list (CC-BY-4.0) for 101 words that stay playable but are never laid out or shown by the game.
+  states no license), SCOWL sizes 10 to 35 for common words and sizes 10 and 20 for the 6,003 everyday words that set par (its copyright notice
+  is kept beside the lists), and the LDNOOBW
+  list (CC-BY-4.0) for 101 words that stay playable but are never shown by the game.
   **Database.** One migration, `daily_puzzles_board` (at the end of `supabase.sql`): the scores table and its two functions accept
   a third mode, `puzzle`, 0 to 500 points with a five-square pattern the score must fit. A day's first puzzle score stays.
-  **Limits.** Card Square's "strong total" is the best a search found, not a proven maximum. Par for Word Board depends on
-  which words count as common. A puzzle result shares as text and a link to the site, not as a picture card. A puzzle day
+  **Limits.** Card Square's "strong total" is the best a search found, not a proven maximum. Par for Seven Tiles depends on
+  which words count as everyday words. A puzzle result shares as text and a link to the site, not as a picture card. A puzzle day
   already played on another phone is not yet recognized the way a trivia day is, though the board keeps the first score.
   Puzzle data runs to day 400 (January 14, 2028); run the build with a larger number before then.
 - **Hints encouraged, Final Clue flagged as hard** (December 11, 2026). On that day 12 of the 30 rounds played scored 0 and three of six players lost their wager, one of them nearly the whole score. Now: the start screen and How To Play tell players to take a hint when unsure (20 points against a round that can be lost whole) and that the Final Clue is the hardest question of the day and has no hints. A player still on a question 20 seconds after its reading time, with no hint taken, sees both hint buttons light up with one line on the price. A round under 40 with no hint taken, where hints were on offer, gets one line on its reveal, the first two times in a day. A finished run with two or more such rounds says so once. The wager screen carries the warning and the player's own record ("So far you have answered 1 of 3 Final Clues right"), and its slider now starts at a quarter of the score, not half. The No Hints Used badge stays. `test/hints.js` checks all of it.

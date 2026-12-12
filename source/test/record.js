@@ -21,7 +21,7 @@ async function answer(T) {
   T.ok(await page.locator('.cal i').count() === 28 && await page.locator('.cal i.on').count() === 2 && await page.locator('.cal i.now').count() === 1 && await page.locator('.cal i.pre').count() === 23 && /2 daily trivia runs played on the day/.test(await page.locator('.cal').getAttribute('aria-label')), 'the four-week calendar marks the two days played, today, and the days before the game began');
   const byg = (await page.locator('.rows.byg li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()); T.ok(byg.includes('Geography Detective 4 rounds 74 avg') && byg.includes('Language Detective 2 rounds 40 avg'), 'averages by game: ' + byg.join(' | '));
   const past = (await page.locator('.rows.past li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim());
-  T.ok(past.length === 4 && /^№4 Tue, Dec 8 not played Play$/.test(past[0]) && /^№3 Mon, Dec 7 .* 200$/.test(past[1]) && /^№2 Sun, Dec 6 not played Play$/.test(past[2]) && /^№1 Sat, Dec 5 .* 640$/.test(past[3]), 'past dailies list each day back to the first: ' + past.join(' | '));
+  T.ok(past.length === 4 && /^№4 Tue, Dec 8 not played Play$/.test(past[0]) && /^№3 Mon, Dec 7 .* 200$/.test(past[1]) && /^№2 Sun, Dec 6 not played Play$/.test(past[2]) && /^№1 Sat, Dec 5 .* ★640$/.test(past[3]), 'past dailies list each day back to the first: ' + past.join(' | '));
   await T.shot('r-home');
   // play Daily Trivia № 4 late
   await page.locator('.rows.past .btn').first().click(); await page.waitForTimeout(500);

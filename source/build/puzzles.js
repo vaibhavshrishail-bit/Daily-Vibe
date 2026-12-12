@@ -1,11 +1,11 @@
 /* Makes every day's Daily Puzzles ahead of time and checks each one by solving it.
-     node build/puzzles.js [days]      writes dist/puzzles.js (the puzzles) and dist/lex.js (the word list the Word Board checks against)
+     node build/puzzles.js [days]      writes dist/puzzles.js (the puzzles) and dist/lex.js (the word list Seven Tiles checks against)
    Each puzzle comes from a seed made of the game's name and the day number, so the same command always makes the same puzzles.
    Nothing is made on a player's phone: the game deals what this script stored, and test/puz-unit.js checks every stored day again.
 
    What "checked" means for each game:
      One Line        a search proves the stored path is the only path that satisfies the stops and walls
-     Word Board      every legal play on the board is listed; par is the best play whose main word is a common word
+     Seven Tiles     every word the tiles can spell is listed and scored; par is the best everyday word of five letters or fewer
      Number Target   a search finds the fewest steps that reach the target exactly; days needing three or four steps are kept
      Card Square     a long search over arrangements finds a strong total for the sixteen cards; par is a set share of it
      Split It        the shape is a simple polygon (its corners go once round a centre), of fair size */
@@ -15,7 +15,7 @@ esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/puz.js')], bundle: true, 
 const P = require('./.puz.cjs');
 const DAYS = +process.argv[2] || 400, DAY1 = '2026-12-11';
 const words = f => fs.readFileSync(path.join(__dirname, 'words', f), 'utf8').split('\n').filter(Boolean);
-const VALID = words('valid.txt'), COMMON = words('common.txt'), SKIP = new Set(words('skip.txt')), VSET = new Set(VALID), CSET = new Set(COMMON);
+const VALID = words('valid.txt'), COMMON = words('common.txt'), SKIP = new Set(words('skip.txt')), EVERY = words('everyday.txt'), VSET = new Set(VALID), CSET = new Set(COMMON), ESET = new Set(EVERY);
 // ---- a seeded source of numbers: the same seed always gives the same run
 const hash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const rng = seed => { let a = hash(seed); return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -67,49 +67,32 @@ function genLine(seed, n = 6) {
   throw new Error('no One Line puzzle for ' + seed);
 }
 
-/* ================================================================== Word Board */
-const N7 = P.WB.N, BYLEN = {}; for (const w of VALID) (BYLEN[w.length] ||= []).push(w);
+/* ================================================================== Seven Tiles */
 const isWord = w => VSET.has(w);
-// every legal play of the rack on the board, each read by the same function the game screen uses
-function wbPlays(board, rack) {
-  const out = [], have = {}; for (const ch of rack) have[ch] = (have[ch] || 0) + 1;
-  for (const step of [1, N7]) for (let line = 0; line < N7; line++) for (let s = 0; s < N7; s++) for (let L = 2; s + L <= N7; L++) {
-    const cells = []; for (let k = 0; k < L; k++) cells.push(step === 1 ? line * N7 + s + k : (s + k) * N7 + line);
-    const before = s > 0 ? (step === 1 ? cells[0] - 1 : cells[0] - N7) : -1, after = s + L < N7 ? (step === 1 ? cells[L - 1] + 1 : cells[L - 1] + N7) : -1;
-    if ((before >= 0 && board[before] !== '.') || (after >= 0 && board[after] !== '.')) continue;
-    const empty = cells.filter(c => board[c] === '.'); if (!empty.length || empty.length > rack.length) continue;
-    const side = c => step === 1 ? [c - N7, c + N7].filter(x => x >= 0 && x < 49) : [c % N7 ? c - 1 : -1, c % N7 < N7 - 1 ? c + 1 : -1].filter(x => x >= 0);
-    if (empty.length === L && !empty.some(c => side(c).some(x => board[x] !== '.'))) continue; // would touch nothing
-    next: for (const w of BYLEN[L] || []) { const need = {};
-      for (let k = 0; k < L; k++) { const b = board[cells[k]]; if (b !== '.') { if (b !== w[k]) continue next; } else { need[w[k]] = (need[w[k]] || 0) + 1; if (need[w[k]] > (have[w[k]] || 0)) continue next; } }
-      const placed = empty.map(c => ({ i: c, ch: w[cells.indexOf(c)] })), r = P.wbRead(board, placed, isWord);
-      if (r.ok && r.main === w) out.push({ w, i: cells[0], d: step === 1 ? 'a' : 'd', pts: r.pts, placed, words: r.words.map(x => x.w) }); } }
-  return out;
-}
+// every word the tiles can spell, with its points on this row: each read by the same functions the game screen uses
+function rowPlays(rack, bonus) { const out = []; for (const w of VALID) if (P.rowCan(rack, w)) { const r = P.rowRead(rack, bonus, w, isWord); if (r.ok) out.push({ w, pts: r.pts }); } return out; }
 const LETTERS = (() => { const f = {}; for (const w of COMMON) for (const ch of w) f[ch] = (f[ch] || 0) + 1; return f; })();
 const BAG = (() => { const total = Object.values(LETTERS).reduce((a, b) => a + b, 0), bag = []; for (const ch of Object.keys(LETTERS).sort()) for (let k = 0; k < Math.max(1, Math.round(100 * LETTERS[ch] / total)); k++) bag.push(ch); return bag; })();
-const SEEDW = COMMON.filter(w => w.length >= 3 && w.length <= 6);
-function boardRuns(b) { const runs = []; for (const step of [1, N7]) for (let line = 0; line < N7; line++) { let w = ''; for (let k = 0; k <= N7; k++) { const ch = k < N7 ? b[step === 1 ? line * N7 + k : k * N7 + line] : '.'; if (ch !== '.') w += ch; else { if (w.length > 1) runs.push(w); w = ''; } } } return runs; }
+// what a day's tiles must offer, so that the game is about choosing a word and not about finding any word at all
+const ROW = { EVERY: 15, FOUR: 8, FIVE: 3, NEAR: 3, NEAR_SHARE: 0.85, WORD_SQ: 3 };
+const rowBest = a => a.reduce((m, p) => p.pts > m.pts || (p.pts === m.pts && p.w < m.w) ? p : m);
+// the measures of one rack on one row: everything genWord keeps and test/puz-unit.js checks again
+function rowFacts(rack, bonus) {
+  const all = rowPlays(rack, bonus), clean = all.filter(p => !SKIP.has(p.w)), ev = clean.filter(p => ESET.has(p.w) && p.w.length >= 3), n = L => ev.filter(p => p.w.length >= L).length;
+  const short = ev.filter(p => p.w.length <= 5), par = short.length ? rowBest(short) : null;
+  return { all, clean, ev, four: n(4), five: n(5), par, top: clean.length ? rowBest(clean) : null, near: par ? ev.filter(p => p.pts >= ROW.NEAR_SHARE * par.pts).length : 0 };
+}
 function genWord(seed) {
-  for (let attempt = 0; attempt < 600; attempt++) { const rnd = rng(`${seed}:${attempt}`), b = Array(49).fill('.');
-    const put = (w, i, step) => { const cells = [...w].map((ch, k) => i + k * step); if (cells.some((c, k) => b[c] !== '.' && b[c] !== w[k])) return 0; let fresh = 0; cells.forEach((c, k) => { if (b[c] === '.') { b[c] = w[k]; fresh++; } }); return fresh; };
-    const w1 = pick(rnd, SEEDW.filter(w => w.length >= 4)); put(w1, 21 + Math.floor(rnd() * (N7 - w1.length + 1)), 1); // the first word lies along the middle row
-    const want = 2 + (rnd() < 0.45 ? 1 : 0); let added = 0;
-    for (let t = 0; t < 400 && added < want; t++) { const w = pick(rnd, SEEDW), k = Math.floor(rnd() * w.length), filled = b.map((ch, i) => ch === '.' ? -1 : i).filter(i => i >= 0), c = pick(rnd, filled);
-      if (b[c] !== w[k]) continue; const step = rnd() < 0.5 ? 1 : N7, r = Math.floor(c / N7), col = c % N7, start = step === 1 ? c - k : c - k * N7;
-      if (step === 1 ? (col - k < 0 || col - k + w.length > N7) : (r - k < 0 || r - k + w.length > N7)) continue;
-      const keep = b.slice(); if (put(w, start, step) < 2 || !boardRuns(b).every(x => CSET.has(x))) { b.splice(0, 49, ...keep); continue; } added++; }
-    const tiles = b.filter(ch => ch !== '.').length; if (added < want || tiles < 9 || tiles > 17) continue;
-    const board = b.join('');
-    for (let rk = 0; rk < 12; rk++) { const rack = shuffle(rnd, BAG).slice(0, 7), vow = rack.filter(ch => 'aeiou'.includes(ch)).length, cnt = {}; rack.forEach(ch => { cnt[ch] = (cnt[ch] || 0) + 1; });
-      if (vow < 2 || vow > 4 || Object.values(cnt).some(v => v > 2) || rack.filter(ch => 'jqxz'.includes(ch)).length > 1) continue;
-      const plays = wbPlays(board, rack.join('')), clean = plays.filter(p => !p.words.some(w => SKIP.has(w))), fair = clean.filter(p => CSET.has(p.w) && p.w.length >= 3);
-      if (plays.length < 40 || fair.length < 15) continue;
-      const best = a => a.reduce((m, p) => p.pts > m.pts || (p.pts === m.pts && (p.w < m.w || (p.w === m.w && p.i < m.i))) ? p : m), par = best(fair), top = best(clean);
-      if (par.pts < 14 || par.pts > 60) continue;
-      const lean = p => ({ w: p.w, i: p.i, d: p.d, pts: p.pts });
-      return { b: board, rack: rack.sort().join(''), par: par.pts, play: lean(par), top: lean(top), count: plays.length }; } }
-  throw new Error('no Word Board for ' + seed);
+  for (let attempt = 0; attempt < 5000; attempt++) { const rnd = rng(`${seed}:${attempt}`);
+    const rack = shuffle(rnd, BAG).slice(0, 7).sort(), vow = rack.filter(ch => 'aeiou'.includes(ch)).length, cnt = {}; rack.forEach(ch => { cnt[ch] = (cnt[ch] || 0) + 1; });
+    if (vow < 2 || vow > 3 || Object.values(cnt).some(v => v > 2) || rack.filter(ch => 'jqxz'.includes(ch)).length > 1) continue;
+    // the bonus squares: double word always on the fourth square, so any word of four letters or more is doubled and a short word
+    // is not; double letter and triple letter on two of the other first six squares, which is what changes from day to day
+    const wi = ROW.WORD_SQ, rest = shuffle(rnd, [0, 1, 2, 3, 4, 5].filter(x => x !== wi)), sq = Array(7).fill('.'); sq[wi] = 'w'; sq[rest[0]] = 'd'; sq[rest[1]] = 't';
+    const bonus = sq.join(''), F = rowFacts(rack.join(''), bonus);
+    if (F.ev.length < ROW.EVERY || F.four < ROW.FOUR || F.five < ROW.FIVE || F.near < ROW.NEAR) continue;
+    return { rack: rack.join(''), bonus, par: F.par.pts, parw: F.par.w, top: { w: F.top.w, pts: F.top.pts }, count: F.clean.length, ev: F.ev.length }; }
+  throw new Error('no Seven Tiles rack for ' + seed);
 }
 
 /* ================================================================== Number Target */
@@ -173,10 +156,10 @@ if (require.main === module) {
   for (let d = 1; d <= DAYS; d++) days.push({ line: genLine('line:' + d), word: genWord('word:' + d), num: genNum('num:' + d), card: genCard('card:' + d), split: genSplit('split:' + d) });
   fs.writeFileSync(path.join(OUT, 'puzzles.js'), '/* Daily Puzzles: every day\'s five puzzles, made and checked by build/puzzles.js */\nwindow.OXBOW_PUZ=' + JSON.stringify({ day1: DAY1, days }) + ';\n');
   const lex = {}; for (const w of VALID) lex[w.length] = (lex[w.length] || '') + w;
-  fs.writeFileSync(path.join(OUT, 'lex.js'), '/* The Word Board word list: words of two to seven letters, packed by length in alphabetical order. Sources and licenses: build/words/README.md */\nwindow.OXBOW_LEX=' + JSON.stringify(lex) + ';\n');
+  fs.writeFileSync(path.join(OUT, 'lex.js'), '/* The Seven Tiles word list: words of two to seven letters, packed by length in alphabetical order. Sources and licenses: build/words/README.md */\nwindow.OXBOW_LEX=' + JSON.stringify(lex) + ';\n');
   const sz = f => Math.round(fs.statSync(path.join(OUT, f)).size / 1024);
   console.log(`${DAYS} days of puzzles in ${((Date.now() - t0) / 1000).toFixed(1)} s | puzzles.js ${sz('puzzles.js')} KB, lex.js ${sz('lex.js')} KB`);
   const avg = f => (days.reduce((a, d) => a + f(d), 0) / days.length).toFixed(1);
-  console.log(`one line: ${avg(d => d.line.stops.length)} stops, ${avg(d => d.line.walls.length)} walls | word board: par ${avg(d => d.word.par)}, top ${avg(d => d.word.top.pts)}, ${avg(d => d.word.count)} plays | numbers: ${avg(d => d.num.sol.length)} steps | cards: best ${avg(d => d.card.best)}, par ${avg(d => d.card.par)} | split: ${avg(d => d.split.pts.length)} corners`);
+  console.log(`one line: ${avg(d => d.line.stops.length)} stops, ${avg(d => d.line.walls.length)} walls | seven tiles: par ${avg(d => d.word.par)}, top ${avg(d => d.word.top.pts)}, ${avg(d => d.word.count)} words, ${avg(d => d.word.ev)} everyday | numbers: ${avg(d => d.num.sol.length)} steps | cards: best ${avg(d => d.card.best)}, par ${avg(d => d.card.par)} | split: ${avg(d => d.split.pts.length)} corners`);
 }
-module.exports = { genLine, genWord, genNum, genCard, genSplit, lineOther, wbPlays, numSolve, cardBest, rng, DECK, VALID, COMMON, SKIP, LETTERS, DAY1 };
+module.exports = { genLine, genWord, genNum, genCard, genSplit, lineOther, rowPlays, rowFacts, ROW, numSolve, cardBest, rng, DECK, VALID, COMMON, EVERY, SKIP, LETTERS, DAY1 };
