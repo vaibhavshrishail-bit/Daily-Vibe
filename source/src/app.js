@@ -1227,7 +1227,6 @@ function render() {
 const speedRules = () => SPEED.map(t => `+${t[1]} within ${t[0]} seconds`).join(', ');
 function startUI(D) {
   const parts = [tabs('daily'), metaRow(`Daily Trivia № ${D.n}`, dayLabel()), el('<h1 class="h1">Today’s trivia</h1>'),
-    P('explain', 'Five rounds from five different games, then a Final Clue with a wager. Everyone gets the same run today.'),
     el(`<ul class="rules"><li><b>Not sure? Take a hint.</b> ${esc(HINT_PRICE)} A right answer after two hints can still earn the speed bonus.</li><li><b>The Final Clue is the hardest question of the day.</b> It has no hints, so wager what you can afford to lose.</li><li><b>500 points or more is a good score.</b> 1,000 or more is a great one.</li></ul>`),
     el(`<div class="card"><h3>Speed bonus</h3><ul class="speedtiers">${SPEED.map(t => `<li><b>+${t[1]}</b> <span>${esc(t[2])}</span> <span>within ${t[0]} seconds</span></li>`).join('')}<li><b>+0</b> <span>Slow Solve</span> <span>after 30 seconds</span></li></ul><p class="fine">Every question begins with reading time: a quarter of a second for every word on screen. It counts down beside the answer button, and the clock starts at 0:00 only when it runs out. The bonus needs 60 points or more on the round. The Final Clue has no clock.</p></div>`)];
   mount(parts); dock(button('Start the clock', () => { D.go = 1; save(); render(); }));
