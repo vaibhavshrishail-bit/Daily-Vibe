@@ -1,6 +1,7 @@
 // Shared pieces: storage, the daily schedule, scoring, answer matching.
 import SHELF from './shelf.json';
 import DIFF from './difficulty.json';
+import DECOYS from './decoys.json';
 import LEDGER from './served.json';
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -225,11 +226,26 @@ export const us = s => String(s)
 export const norm = s => us(String(s).toLowerCase()).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’'`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
   .replace(/^(what|who|where)\s+(is|are|was|were)\s+/, '').replace(/^(the|a|an)\s+/, '').trim();
 function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
-export function matches(guess, accept) {
+/* A different real name is not a typo. A typed question can carry a list of wrong answers that sit inside the typo allowance of the right
+   one, or contain it: EVERGREEN (the company) for EVER GIVEN (the ship), GREAT WESTERN for GREAT EASTERN, PIERRE CURIE where MARIE CURIE is
+   wanted. The lists are in decoys.json, made and checked by build/decoys.js against a full word list and every name this game knows.
+   Such an answer is refused, alone or inside a longer answer, and a slip counts as a typo of the right answer only when it is closer to
+   that answer than to any of the wrong ones (EVERGREN is a slip of EVERGREEN, not of EVER GIVEN). */
+export const decoysOf = F => (F && (DECOYS.not[F.id] || (F.fill && DECOYS.not['cap:' + F.answer]))) || [];
+// the listed wrong answer a guess gives, alone or inside a longer answer; null if it gives none
+export function decoyIn(guess, reject) { const g = norm(guess); if (!g || !reject || !reject.length) return null; const padded = ' ' + g + ' ';
+  for (const r of reject) { const t = norm(r); if (t && (g === t || (t.length >= 5 && padded.includes(' ' + t + ' ')))) return r; } return null; }
+// what the reveal says about a refused answer of that kind: the note on file for the question, or nothing
+export const decoySay = (F, guess) => (F && decoyIn(guess, decoysOf(F)) && DECOYS.say[F.id]) || '';
+export function matches(guess, accept, reject = []) {
   const g = norm(guess); if (!g) return false;
-  return accept.some(a => { const t = norm(a); if (g === t) return true;
+  const A = accept.map(norm); if (A.includes(g)) return true;
+  if (decoyIn(guess, reject)) return false;
+  const R = reject.map(norm);
+  return A.some(t => {
     if (/^\d+$/.test(t)) { const nums = g.match(/\d+/g) || []; return nums.length === 1 && nums[0] === t; } // a number is never matched loosely: 2061 is not 2062, but “in 2061” is fine
-    const slack = t.length <= 4 ? 0 : t.length <= 8 ? 1 : 2; if (lev(g, t) <= slack) return true; return t.length >= 5 && (' ' + g + ' ').includes(' ' + t + ' '); });
+    const slack = t.length <= 4 ? 0 : t.length <= 8 ? 1 : 2, d = lev(g, t); if (d <= slack) return !R.some(r => lev(g, r) <= d); // a slip of the right answer, unless it is as near to a wrong one
+    return t.length >= 5 && (' ' + g + ' ').includes(' ' + t + ' '); });
 }
 export const miles = km => km * 0.621371;
 export const offText = km => km < 1 ? 'on the spot' : `${fmt(km < 20 ? km : Math.round(km / (km < 200 ? 1 : km < 2000 ? 10 : 50)) * (km < 200 ? 1 : km < 2000 ? 10 : 50), km < 20 ? 1 : 0)} km (${fmt(miles(km), km < 20 ? 1 : 0)} mi) off`;

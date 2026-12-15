@@ -155,6 +155,28 @@ A mobile-first educational arcade. Open it on a phone:
   deals only its own rating, the kinds taking turns; if a game has nothing left at a level the nearest rating steps in.
   The ratings are first estimates made from the questions themselves, like the written rounds' difficulty figures.
   The daily run and the single games do not use the ladder, so no past or future daily changes.
+- **A different name is not a typo** (December 15, 2026). The Final Clue is the one place a player types words, and the checker
+  forgives small typos: one wrong letter in an answer of five to eight letters, two in a longer one. On Daily Trivia № 11 the
+  answer was Ever Given. The owner typed "Evergreen", the company that operates the ship, and it was counted, because EVERGREEN is
+  two letters from EVERGIVEN. Another player typed "evergreeen", three letters away, and was refused. The same wrong idea got two
+  different results, decided by letter count.
+  **The rule now:** typos are still forgiven, but a wrong answer that is itself a different real name or word is refused, alone or
+  inside a longer answer, and a slip counts only if it is nearer the right answer than any such wrong one (EVERGREN is a slip of
+  EVERGREEN). A player refused this way is told so and is not offered the spelling appeal; for Ever Given the reveal explains that
+  Evergreen is the company and the name on the hull (checked in Wikipedia's Ever Given article, now cited on the question).
+  **How the wrong answers are found:** `node build/decoys.js` puts all 172,823 words of the ENABLE list, and every country,
+  capital and city name and Final Clue answer the game knows, through the checker for each of the 255 typed questions (87 written
+  Final Clues and 168 computed capital clues). A name that passes is refused automatically (Kingstown for Kingston, Guinea-Bissau
+  for Bissau, New Amsterdam for Amsterdam). A dictionary word that passes needs a ruling by hand in `build/decoys-review.json`:
+  "not" if it answers the question differently (WANDERING for MEANDERING), "ok" if it could only be a slip (SOUL for SEOUL, PLAGUE
+  for PRAGUE). 285 words are ruled slips and 42 answers are refused across 19 questions, including wrong answers no word list
+  would find and that were reasoned out question by question (GREAT WESTERN for GREAT EASTERN, NORTHEAST PASSAGE for NORTHWEST
+  PASSAGE, PIERRE CURIE where Marie is wanted, JUSTINIAN II). A word with no ruling stops that script, and `test/decoys.js` fails
+  if `src/decoys.json` is not what the script produces, so a new or edited typed question cannot ship unreviewed.
+  **Also:** the answer box now turns iPhone autocorrect off, so the phone cannot swap a typed answer for a dictionary word.
+  **Limits:** the hand-reasoned list is my judgment of what a player might plausibly confuse; a confusable I did not think of, and
+  that is not a dictionary word or a place the game knows, would still pass as a typo. Results already recorded are not
+  re-judged: the owner's 846 for that day stands unless he asks for it to be changed. `test/final.js` plays the case in a browser.
 - **Good Score and Great Score** (December 11, 2026): the owner's benchmark for Daily Trivia is that "anything over 500 is a good
   score", with more credit at 1,000. A total of 500 to 999 earns one star and the words Good Score; 1,000 or more earns two stars
   and Great Score, shown as a filled gold banner. The marks appear on the result screen, beside each score on the Daily Trivia

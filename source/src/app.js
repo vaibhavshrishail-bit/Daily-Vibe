@@ -1,6 +1,6 @@
 import { geoDistance, geoContains } from 'd3-geo';
 import { diffOf, plated, FINAL_MIN } from './core.js';
-import { $, $$, el, esc, clamp, KM, fmt, store, BANK, ROUND, MODES, dayKey, dayNo, dayLabel, dailyPlan, findFinal, HINT_COST, cap, pinPct, linePct, estPct, score, band, parseNumber, matches, offText, kmToLine, orderPct, sortPct, matchPct, speedTier, SPEED, SPEED_FROM, readSecs, pastRounds } from './core.js';
+import { $, $$, el, esc, clamp, KM, fmt, store, BANK, ROUND, MODES, dayKey, dayNo, dayLabel, dailyPlan, findFinal, HINT_COST, cap, pinPct, linePct, estPct, score, band, parseNumber, matches, decoysOf, decoyIn, decoySay, offText, kmToLine, orderPct, sortPct, matchPct, speedTier, SPEED, SPEED_FROM, readSecs, pastRounds } from './core.js';
 import { land, isolines, pathsOf } from './topo.mjs';
 import { Globe } from './globe.js';
 import { EXP } from './exp.js';
@@ -1313,16 +1313,17 @@ function finalUI(D) {
     mount(parts); dock(button('Lock wager and see the clue', () => { D.fs = 'clue'; save(); sfx.pin(); render(); }));
   } else if (D.fs === 'clue') {
     parts.push(P('sub', `${esc(F.category)}. You wagered <b>${fmt(D.wager)}</b>${D.wager ? `: right makes your score <b>${fmt(bank + D.wager)}</b>, wrong makes it <b>${fmt(bank - D.wager)}</b>` : ''}.`), el(`<p class="clue">${esc(F.clue)}</p>`));
-    const box = el(`<div class="entry"><input id="final-answer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Your answer" placeholder="Your answer" value="${esc(D.ft || '')}"></div>`), i = $('input', box);
-    const submit = () => { const t = i.value.trim(); if (!t) return; const ok = matches(t, F.accept); D.fin = { text: t, ok }; D.fs = 'done'; D.total = Math.max(0, bank + (ok ? D.wager : -D.wager)); save(); (ok ? sfx.good : sfx.miss)(); render(); };
+    const box = el(`<div class="entry"><input id="final-answer" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Your answer" placeholder="Your answer" value="${esc(D.ft || '')}"></div>`), i = $('input', box);
+    const submit = () => { const t = i.value.trim(); if (!t) return; const ok = matches(t, F.accept, decoysOf(F)); D.fin = { text: t, ok }; D.fs = 'done'; D.total = Math.max(0, bank + (ok ? D.wager : -D.wager)); save(); (ok ? sfx.good : sfx.miss)(); render(); };
     const lock = button('Submit answer', submit); lock.disabled = !i.value.trim();
     i.addEventListener('input', () => { D.ft = i.value; lock.disabled = !i.value.trim(); save(); }); i.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
-    parts.push(box, P('fine', 'Spelling is judged kindly. No need to phrase it as a question.'));
+    parts.push(box, P('fine', 'Spelling is judged kindly, but a different name is not a typo. No need to phrase it as a question.'));
     mount(parts); dock(lock);
   } else {
-    const ok = D.fin.ok;
-    parts.push(el(`<div class="stamp">${ok ? '+' : '−'}${fmt(D.wager)}<small>${ok ? 'wager won' : 'wager lost'}</small></div>`), el(`<h1 class="verdict">${ok ? 'Correct: ' : 'It was: '}${esc(F.answer)}</h1>`), P('sub', `You wrote: <b>${esc(D.fin.text)}</b>${D.fin.appeal ? ' (counted on appeal)' : ''}`), el(`<p class="clue">${esc(F.clue)}</p>`), P('explain', esc(F.explain)), ...deepBlock(F), sourcesBlock(F));
-    if (!ok) { const a = button('My answer was right: count it', () => { D.fin.ok = true; D.fin.appeal = true; D.total = bank + D.wager; save(); render(); }, 'ghost small'); a.style.alignSelf = 'flex-start'; parts.push(a, P('fine', 'For a spelling the checker missed. An appeal is marked in your shared result.')); }
+    // an answer refused as a different name (Evergreen for Ever Given) is told why, and is not offered the spelling appeal
+    const ok = D.fin.ok, dec = !ok && !!decoyIn(D.fin.text, decoysOf(F));
+    parts.push(el(`<div class="stamp">${ok ? '+' : '−'}${fmt(D.wager)}<small>${ok ? 'wager won' : 'wager lost'}</small></div>`), el(`<h1 class="verdict">${ok ? 'Correct: ' : 'It was: '}${esc(F.answer)}</h1>`), P('sub', `You wrote: <b>${esc(D.fin.text)}</b>${D.fin.appeal ? ' (counted on appeal)' : ''}`), ...(dec ? [P('sub', esc(otherName(F, D.fin.text)))] : []), el(`<p class="clue">${esc(F.clue)}</p>`), P('explain', esc(F.explain)), ...deepBlock(F), sourcesBlock(F));
+    if (!ok && !dec) { const a = button('My answer was right: count it', () => { D.fin.ok = true; D.fin.appeal = true; D.total = bank + D.wager; save(); render(); }, 'ghost small'); a.style.alignSelf = 'flex-start'; parts.push(a, P('fine', 'For a spelling the checker missed. An appeal is marked in your shared result.')); }
     mount(parts); dock(button(D.late ? 'See the result' : 'See today’s result', () => { D.done = true; delete D.cur; if (!D.late) { lifeDaily(D, Object.keys(S.daily).find(q => S.daily[q] === D) || today()); checkBadges(); } save(); if (!D.late) queueScore('daily', today(), D.total, pattern(D)); syncNow(true); render(); }));
   }
 }
@@ -1336,6 +1337,8 @@ const KUDOS = [null, { name: 'Good Score', at: 500, say: '500 points or more.' }
 const kudos = total => total >= KUDOS[2].at ? 2 : total >= KUDOS[1].at ? 1 : 0;
 const starHTML = total => { const k = kudos(total); return k ? `<span class="kstar k${k}" role="img" aria-label="${KUDOS[k].name}">${'★'.repeat(k)}</span>` : ''; };
 const kudosBanner = total => { const k = kudos(total); return k ? el(`<div class="kudos k${k}"><span class="kstar" aria-hidden="true">${'★'.repeat(k)}</span><p><b>${KUDOS[k].name}</b> ${KUDOS[k].say}</p></div>`) : null; };
+// what a player is told when a typed answer was refused as a different name: the note on file, or a plain statement
+const otherName = (F, text) => decoySay(F, text) || `“${text}” is a different answer, not a misspelling of ${F.answer}.`;
 function shareText(D, place) {
   const streak = dayStreak(), speed = D.results.reduce((a, r) => a + (r.bonus || 0), 0);
   const bits = [...(D.late ? ['played late, for practice'] : []), ...(place ? [`${ord(place.rank)} of ${fmt(place.total)}`] : []), ...(streak >= 2 && !D.late ? [`${streak}-day streak`] : []), ...(speed ? [`speed bonus +${speed}`] : []), ...(D.fin.appeal ? ['final counted on appeal'] : [])];
@@ -1444,7 +1447,7 @@ function reviewUI(D, i, fromGames) {
     CUR = { r: { id: F.id, mode: 'final', prompt: F.clue }, ctx: { left: where + ', review', sv: {} } };
     parts.push(metaRow(where, 'Review'), exit, P('sub', `The category was <b>${esc(F.category)}</b>.`), el(`<p class="clue">${esc(F.clue)}</p>`),
       el(`<div class="stamp">${ok ? '+' : '−'}${fmt(D.wager)}<small>${ok ? 'wager won' : 'wager lost'}</small></div>`), el(`<h1 class="verdict">Answer: ${esc(F.answer)}</h1>`),
-      P('sub', `You wrote: <b>${esc(D.fin.text)}</b>${D.fin.appeal ? ' (counted on appeal)' : ''}`), P('explain', esc(F.explain)), ...deepBlock(F), sourcesBlock(F));
+      P('sub', `You wrote: <b>${esc(D.fin.text)}</b>${D.fin.appeal ? ' (counted on appeal)' : ''}`), ...(!ok && decoyIn(D.fin.text, decoysOf(F)) ? [P('sub', esc(otherName(F, D.fin.text)))] : []), P('explain', esc(F.explain)), ...deepBlock(F), sourcesBlock(F));
   } else {
     const res = D.results[i], r = getRound(res.id), said = res.said || {}, e = r.engine || r.mode;
     if (r.views && !plated()) return withPlates(() => reviewUI(D, i, fromGames));

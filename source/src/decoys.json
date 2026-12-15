@@ -1,0 +1,88 @@
+{
+ "_note": "Made by build/decoys.js from build/decoys-review.json. Wrong answers that sit inside the typo allowance of a typed question, or contain its answer: the checker refuses them. Do not edit by hand.",
+ "not": {
+  "f-meander": [
+   "maunder",
+   "maundering",
+   "wander",
+   "wandering",
+   "wanders"
+  ],
+  "f-eastriver": [
+   "west river"
+  ],
+  "f-punjab": [
+   "east river"
+  ],
+  "f-chlorophyll": [
+   "cladophyll",
+   "sporophyll"
+  ],
+  "f-eastern": [
+   "great western",
+   "greatwestern",
+   "ss great western"
+  ],
+  "f-curie": [
+   "eve curie",
+   "irene curie",
+   "irene joliot curie",
+   "p curie",
+   "pierre curie"
+  ],
+  "f-galileo": [
+   "vincenzo galilei"
+  ],
+  "f-hagia": [
+   "justinian 2",
+   "justinian ii",
+   "justinian the second"
+  ],
+  "f-amundsen": [
+   "ne passage",
+   "north east passage",
+   "northeast passage",
+   "northeastern passage"
+  ],
+  "f-vivaldi": [
+   "new amsterdam"
+  ],
+  "f-milkweed": [
+   "milkwood",
+   "milkwoods"
+  ],
+  "f-ever-given": [
+   "ever green",
+   "evergreen",
+   "evergreen line",
+   "evergreen marine",
+   "evergreen ship"
+  ],
+  "f-meridian": [
+   "state of washington",
+   "washington state"
+  ],
+  "cap:Vienna": [
+   "siena",
+   "sienna"
+  ],
+  "cap:Manama": [
+   "panama"
+  ],
+  "cap:Bissau": [
+   "guinea bissau"
+  ],
+  "cap:Kingston": [
+   "kingstown"
+  ],
+  "cap:Kingstown": [
+   "kingston"
+  ],
+  "cap:São Tomé": [
+   "sao tome and principe"
+  ]
+ },
+ "say": {
+  "f-ever-given": "Evergreen is the company that operates the ship, and the name painted in large letters along its hull. The ship itself is named Ever Given."
+ }
+}
